@@ -1,0 +1,8 @@
+original/
+decompiled/
+.gradle/
+build/
+.idea/
+local.properties
+*.keystore
+.DS_Store
