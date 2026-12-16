@@ -1,0 +1,241 @@
+package pub.kinopub.venomoose.player
+
+import android.content.Context
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import pub.kinopub.venomoose.api.ApiClient
+import pub.kinopub.venomoose.model.StreamUrls
+import java.util.Locale
+import kotlin.math.abs
+
+/**
+ * Media3 ExoPlayer wrapper tuned for Sony BRAVIA (weak CPU, Android TV 12).
+ *
+ * Decisions:
+ *  - Hardware decoding only: extension renderers off, no software fallback.
+ *    Software decode + software audio DSP is the slow path on this SoC.
+ *  - Audio loudness normalization is NOT software DSP in-app: ITU-R BS.1770
+ *    FFT normalization is too slow for the BRAVIA CPU, and the old app
+ *    (com.kinopub 1.34) had no normalization at all (grep of decompiled
+ *    sources: no LoudnessEnhancer/Equalizer under com.kinopub). The TV
+ *    system loudness path is the fast option; the app requests the movie
+ *    audio path via CONTENT_TYPE_MOVIE so the system pipeline applies.
+ *    In-app normalization would need a LoudnessEnhancer on the player
+ *    audio session - tracked in STATUS.md, unverified on this Media3.
+ *  - Buffer 10-30 s for slow network + CPU (DefaultLoadControl).
+ *  - Progress reported every 30 s from a coroutine scope, no extra threads.
+ *
+ * Stream URL choice follows the old app (v5/g0.java): pick the file by
+ * quality (best = largest height), then the URL by streaming type
+ * (default hls4, fallback hls; hls2; http).
+ */
+@OptIn(UnstableApi::class)
+class VenomoosePlayer(
+    private val context: Context,
+    private val apiClient: ApiClient,
+) : Player.Listener {
+
+    companion object {
+        private const val PROGRESS_REPORT_MS = 30_000L
+        private const val MIN_BUFFER_MS = 10_000
+        private const val MAX_BUFFER_MS = 30_000
+    }
+
+    enum class State { IDLE, LOADING, BUFFERING, PLAYING, PAUSED, ERROR, COMPLETED }
+
+    data class PlaybackItem(
+        val itemId: Int,
+        val videoId: Int? = null,
+        val seasonId: Int? = null,
+        val title: String = "",
+    )
+
+    var onStateChange: ((State) -> Unit)? = null
+    var onError: ((Exception) -> Unit)? = null
+    var onPlaybackComplete: (() -> Unit)? = null
+
+    private var player: ExoPlayer? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var reportingJob: Job? = null
+    private var currentItem: PlaybackItem? = null
+    private var lastReportedPosition = 0L
+
+    fun initialize() {
+        val renderers = DefaultRenderersFactory(context)
+        renderers.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
+        renderers.setEnableDecoderFallback(false)
+
+        val audioAttributes = AudioAttributes.Builder()
+            .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MOVIE)
+            .build()
+
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(MIN_BUFFER_MS, MAX_BUFFER_MS, 5_000, 10_000)
+            .build()
+
+        player = ExoPlayer.Builder(context, renderers)
+            .setAudioAttributes(audioAttributes, true)
+            .setLoadControl(loadControl)
+            .build()
+
+        player?.addListener(this)
+        onStateChange?.invoke(State.IDLE)
+    }
+
+    override fun onPlaybackStateChanged(playbackState: Int) {
+        val state = when (playbackState) {
+            Player.STATE_BUFFERING -> State.BUFFERING
+            Player.STATE_READY -> if (player?.isPlaying == true) State.PLAYING else State.PAUSED
+            Player.STATE_ENDED -> State.COMPLETED
+            else -> State.IDLE
+        }
+        onStateChange?.invoke(state)
+        if (state == State.COMPLETED) {
+            savePositionToServer()
+            onPlaybackComplete?.invoke()
+        }
+    }
+
+    override fun onPlayerError(error: PlaybackException) {
+        onError?.invoke(error)
+        onStateChange?.invoke(State.ERROR)
+    }
+
+    fun play(metadata: PlaybackItem, streamUrls: StreamUrls, preferredType: String = "hls4") {
+        currentItem = metadata
+        lastReportedPosition = 0L
+
+        val url = selectUrl(streamUrls, preferredType)
+        if (url == null) {
+            onError?.invoke(IllegalStateException("No available stream URLs for type $preferredType"))
+            onStateChange?.invoke(State.ERROR)
+            return
+        }
+
+        player?.setMediaItem(MediaItem.fromUri(url))
+        player?.prepare()
+        player?.playWhenReady = true
+
+        startReporting()
+        onStateChange?.invoke(State.LOADING)
+    }
+
+    private fun selectUrl(streamUrls: StreamUrls, type: String): String? {
+        fun String?.nonEmpty(): String? = this?.takeIf { it.isNotEmpty() }
+        return when (type.lowercase(Locale.US)) {
+            "hls4" -> streamUrls.hls4.nonEmpty() ?: streamUrls.hls.nonEmpty()
+            "hls2" -> streamUrls.hls2.nonEmpty() ?: streamUrls.hls4.nonEmpty()
+            "hls" -> streamUrls.hls.nonEmpty()
+            "http" -> streamUrls.http.nonEmpty() ?: streamUrls.hls4.nonEmpty()
+            else -> streamUrls.hls4.nonEmpty() ?: streamUrls.hls.nonEmpty()
+        }
+    }
+
+    fun pause() {
+        player?.playWhenReady = false
+        savePositionToServer()
+    }
+
+    fun resume() {
+        player?.playWhenReady = true
+    }
+
+    fun seekTo(positionMs: Long) {
+        player?.seekTo(positionMs)
+    }
+
+    fun setVolume(volume: Float) {
+        player?.volume = volume
+    }
+
+    fun release() {
+        savePositionToServer()
+        reportingJob?.cancel()
+        reportingJob = null
+        player?.release()
+        player = null
+        scope.cancel()
+        onStateChange = null
+        onError = null
+        onPlaybackComplete = null
+        currentItem = null
+    }
+
+    fun getPlayer(): ExoPlayer? = player
+
+    // --- Progress reporting (server sync) ---
+
+    private fun startReporting() {
+        reportingJob?.cancel()
+        reportingJob = scope.launch {
+            while (true) {
+                delay(PROGRESS_REPORT_MS)
+                val p = player ?: return@launch
+                val pos = p.currentPosition
+                if (abs(pos - lastReportedPosition) >= PROGRESS_REPORT_MS) {
+                    currentItem?.let { reportProgress(it, pos) }
+                    lastReportedPosition = pos
+                }
+            }
+        }
+    }
+
+    private fun savePositionToServer() {
+        val metadata = currentItem ?: return
+        player?.let { reportProgress(metadata, it.currentPosition) }
+    }
+
+    private fun reportProgress(metadata: PlaybackItem, positionMs: Long) {
+        val timeSeconds = (positionMs / 1000).toInt()
+        scope.launch {
+            try {
+                when {
+                    metadata.videoId != null && metadata.seasonId != null ->
+                        apiClient.catalog.markTimeSerial(
+                            metadata.itemId, metadata.seasonId!!, metadata.videoId!!, timeSeconds
+                        )
+                    metadata.videoId != null ->
+                        apiClient.catalog.markTime(metadata.itemId, metadata.videoId!!, timeSeconds)
+                }
+            } catch (_: Exception) {
+                // Progress sync must never break playback.
+            }
+        }
+    }
+
+    fun toggleWatched(metadata: PlaybackItem, watched: Boolean) {
+        val status = if (watched) 1 else -1
+        scope.launch {
+            try {
+                apiClient.catalog.toggleWatched(metadata.itemId, metadata.seasonId, metadata.videoId, status)
+            } catch (_: Exception) {
+                // Swallowed: watch state sync must not break playback.
+            }
+        }
+    }
+
+    fun toggleWatchlist(itemId: Int) {
+        scope.launch {
+            try {
+                apiClient.catalog.toggleWatchlist(itemId)
+            } catch (_: Exception) {
+                // Swallowed.
+            }
+        }
+    }
+}

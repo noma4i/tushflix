@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Item card layout for BrowseFragment rows. -->
+<!-- Each card: poster image + title + year. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="8dp">
+
+    <ImageView
+        android:id="@+id/card_poster"
+        android:layout_width="160dp"
+        android:layout_height="240dp"
+        android:scaleType="centerCrop"
+        android:src="@drawable/tv_banner" />
+
+    <TextView
+        android:id="@+id/card_title"
+        android:layout_width="160dp"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:textColor="@color/venomoose_text"
+        android:textSize="14sp" />
+
+    <TextView
+        android:id="@+id/card_year"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textColor="@color/venomoose_text"
+        android:textSize="12sp"
+        android:visibility="visible" />
+
+</LinearLayout>

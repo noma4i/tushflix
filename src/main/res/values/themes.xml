@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark TV theme. Material dark, no action bar. -->
+    <style name="Theme.Venomoose" parent="Theme.MaterialComponents.NoActionBar">
+        <item name="colorPrimary">@color/venomoose_accent</item>
+        <item name="colorOnPrimary">@color/venomoose_text</item>
+        <item name="android:colorBackground">@color/venomoose_background</item>
+        <item name="android:windowBackground">@color/venomoose_background</item>
+    </style>
+
+    <style name="Theme.Venomoose.NoActionBar" parent="Theme.Venomoose" />
+
+    <style name="Theme.Venomoose.Launcher" parent="Theme.Venomoose">
+        <item name="android:windowFullscreen">true</item>
+    </style>
+
+</resources>

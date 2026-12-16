@@ -3,6 +3,13 @@ decompiled/
 .gradle/
 build/
 .idea/
+.kotlin/
 local.properties
+secrets.properties
+keystore.properties
 *.keystore
+obfuscation.map
 .DS_Store
+SPEC.md
+STATUS.md
+local-tokens/

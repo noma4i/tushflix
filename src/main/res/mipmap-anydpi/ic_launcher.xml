@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher icon fallback for API < 26 (vector, native support since API 21). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#1a1a2e"
+        android:pathData="M0,0h108v108h-108z" />
+    <path
+        android:fillColor="#e94560"
+        android:pathData="M30,28L54,80L78,28L68,28L54,62L40,28Z" />
+</vector>

@@ -1,0 +1,155 @@
+package pub.kinopub.venomoose.ui
+
+import android.content.Intent
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.TextView
+import androidx.leanback.app.BrowseFragment
+import androidx.leanback.widget.ArrayObjectAdapter
+import androidx.leanback.widget.HeaderItem
+import androidx.leanback.widget.ListRow
+import androidx.leanback.widget.ListRowPresenter
+import androidx.leanback.widget.OnItemViewClickedListener
+import androidx.leanback.widget.Presenter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import pub.kinopub.venomoose.R
+import pub.kinopub.venomoose.VenomooseApp
+import pub.kinopub.venomoose.api.PaginationResponse
+import pub.kinopub.venomoose.model.Item
+
+/**
+ * Main catalog screen: horizontal rows of cards by content type.
+ * Rows: movie, serial, 3D, concert, documovie, docuserial, tvshow.
+ * Shortcuts (fresh, popular, hot): later step, see STATUS.md.
+ * Card click opens InfoActivity. Rows load in parallel via coroutines.
+ *
+ * Leanback 1.0.0 BrowseFragment is a framework android.app.Fragment
+ * (javap: BrandedFragment extends android.app.Fragment): no androidx
+ * lifecycle here, so rows use an own coroutine scope and `activity`.
+ */
+class BrowseFragment : BrowseFragment() {
+
+    companion object {
+        val ROW_TYPES = listOf("movie", "serial", "3D", "concert", "documovie", "docuserial", "tvshow")
+    }
+
+    private var rowsAdapter: ArrayObjectAdapter? = null
+    private var scope: CoroutineScope? = null
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+
+        val adapter = ArrayObjectAdapter(ListRowPresenter())
+        rowsAdapter = adapter
+        setAdapter(adapter)
+
+        setOnItemViewClickedListener(
+            OnItemViewClickedListener { _, item, _, _ ->
+                val act = activity
+                if (item is Item && act != null) {
+                    startActivity(Intent(act, InfoActivity::class.java).apply {
+                        putExtra("item_id", item.id ?: 0)
+                    })
+                }
+            }
+        )
+
+        if (scope == null) {
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        }
+        loadAllRows()
+    }
+
+    private fun loadAllRows() {
+        val app = activity?.application as? VenomooseApp ?: return
+        val catalog = app.apiClient.catalog
+        val coroutineScope = scope ?: return
+
+        coroutineScope.launch {
+            ROW_TYPES.forEachIndexed { index, type ->
+                launch {
+                    try {
+                        val response = catalog.getItems(type = type, page = index + 1)
+                        addRow(type, response)
+                    } catch (_: Exception) {
+                        // Row stays empty on error; the catalog must not crash.
+                    }
+                }
+            }
+        }
+    }
+
+    private fun addRow(type: String, response: PaginationResponse) {
+        val items = response.items ?: return
+        if (items.isEmpty()) return
+
+        val rowAdapter = ArrayObjectAdapter(ItemCardPresenter())
+        rowAdapter.addAll(0, items)
+
+        val header = HeaderItem(type.hashCode().toLong(), getString(titleResFor(type)))
+        rowsAdapter?.add(ListRow(header, rowAdapter))
+    }
+
+    private fun titleResFor(type: String): Int = when (type) {
+        "movie" -> R.string.row_movies
+        "serial" -> R.string.row_serials
+        "3D" -> R.string.row_3d
+        "concert" -> R.string.row_concerts
+        "documovie" -> R.string.row_documentary
+        "docuserial" -> R.string.row_documentary_series
+        "tvshow" -> R.string.row_tv_shows
+        else -> R.string.app_name
+    }
+
+    override fun onDestroy() {
+        scope?.cancel()
+        scope = null
+        rowsAdapter = null
+        super.onDestroy()
+    }
+}
+
+/**
+ * Card presenter: poster + title + year.
+ * Poster loading (Coil): later step; banner placeholder for now.
+ * Leanback 1.0.0 Presenter abstract members (javap): onCreateViewHolder,
+ * onBindViewHolder(ViewHolder, Object), onUnbindViewHolder.
+ */
+class ItemCardPresenter : Presenter() {
+
+    override fun onCreateViewHolder(parent: ViewGroup): ViewHolder {
+        val view = LayoutInflater.from(parent.context).inflate(R.layout.card_item, parent, false)
+        return ViewHolder(view)
+    }
+
+    override fun onBindViewHolder(viewHolder: ViewHolder, item: Any?) {
+        val card = viewHolder.view
+        val poster = card.findViewById<ImageView>(R.id.card_poster)
+        val title = card.findViewById<TextView>(R.id.card_title)
+        val year = card.findViewById<TextView>(R.id.card_year)
+
+        if (item is Item) {
+            title.text = item.title ?: ""
+            year.text = item.year?.toString() ?: ""
+            poster.setImageResource(R.drawable.tv_banner)
+        } else {
+            poster.setImageResource(0)
+            title.text = ""
+            year.text = ""
+        }
+    }
+
+    override fun onUnbindViewHolder(viewHolder: ViewHolder) {
+        val card = viewHolder.view
+        card.findViewById<ImageView>(R.id.card_poster).setImageResource(0)
+        card.findViewById<TextView>(R.id.card_title).text = ""
+        card.findViewById<TextView>(R.id.card_year).text = ""
+    }
+}

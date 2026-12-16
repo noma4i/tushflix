@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Venomoose</string>
+    <string name="browse_title">Каталог</string>
+    <string name="search_title">Поиск</string>
+    <string name="bookmarks_title">Закладки</string>
+    <string name="collections_title">Подборки</string>
+    <string name="history_title">История</string>
+    <string name="watching_title">Смотрю</string>
+    <string name="tv_title">TV-каналы</string>
+    <string name="settings_title">Настройки</string>
+    <string name="activate_title">Активация</string>
+    <string name="activate_message">Перейдите на %s и введите код %s</string>
+    <string name="error_no_network">Нет подключения к сети</string>
+    <string name="error_auth">Ошибка авторизации</string>
+    <string name="error_server">Сервер недоступен</string>
+    <string name="loading">Загрузка…</string>
+    <string name="retry">Повторить</string>
+    <string name="back">Назад</string>
+    <string name="play">Воспроизвести</string>
+    <string name="pause">Пауза</string>
+    <string name="next_episode">Следующий эпизод</string>
+    <string name="add_bookmark">Добавить в закладки</string>
+    <string name="remove_bookmark">Удалить из закладок</string>
+    <string name="mark_watched">Отметить просмотренным</string>
+    <string name="mark_unwatched">Убрать отметку</string>
+    <string name="search_hint">Название, актёр, режиссёр</string>
+    <string name="search_label">Поиск</string>
+
+    <!-- Catalog row titles -->
+    <string name="row_movies">Фильмы</string>
+    <string name="row_serials">Сериалы</string>
+    <string name="row_3d">3D</string>
+    <string name="row_concerts">Концерты</string>
+    <string name="row_documentary">Документальное кино</string>
+    <string name="row_documentary_series">Документальные сериалы</string>
+    <string name="row_tv_shows">ТВ-шоу</string>
+</resources>
