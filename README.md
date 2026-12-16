@@ -22,6 +22,7 @@ Non-goals: copying the old code line by line. The decompiled code is a reference
 | `decompiled/jadx/` | jadx Java sources + resources (`jadx --show-bad-code`, 60 errors) | no |
 | `decompiled/apktool/` | apktool output: `AndroidManifest.xml`, `res/`, `smali*/`, `assets/` | no |
 | `OLD_APP.md` | What the old app does: screens, API, auth, libraries | yes |
+| `API.md` | Full API spec: transport, auth, endpoints, models, playback, defects | yes |
 | `app/` | New Kotlin project (not created yet) | yes |
 
 ### Restore the original APK and decompiled sources
