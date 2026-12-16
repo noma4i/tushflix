@@ -101,9 +101,19 @@ dependencies {
     // RecyclerView (Leanback lists)
     implementation("androidx.recyclerview:recyclerview:1.4.0")
 
-    // Media3 ExoPlayer + UI
+    // Image loading (posters)
+    implementation("io.coil-kt:coil:2.7.0")
+
+    // Media3 ExoPlayer + UI (HLS module: .m3u8 playback)
     implementation("androidx.media3:media3-exoplayer:1.5.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
+
+    // MediaLayer: owner media library for images and video streaming.
+    // Disabled 2026-12-19: release 3.69.0 requires minSdk 33 + compileSdk 37;
+    // target TV (Sony BRAVIA, Android TV 12) is API 31. Decision pending with
+    // owner: rebuild media layer with minSdk 31, or override, or drop.
+    // implementation("com.noma4i:medialayer:3.69.0")
 
     // Ktor client + kotlinx.serialization
     implementation("io.ktor:ktor-client-android:3.0.3")

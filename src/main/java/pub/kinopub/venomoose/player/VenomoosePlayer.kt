@@ -50,6 +50,7 @@ class VenomoosePlayer(
 ) : Player.Listener {
 
     companion object {
+        private const val TAG = "VenomoosePlayer"
         private const val PROGRESS_REPORT_MS = 30_000L
         private const val MIN_BUFFER_MS = 10_000
         private const val MAX_BUFFER_MS = 30_000
@@ -104,6 +105,7 @@ class VenomoosePlayer(
             Player.STATE_ENDED -> State.COMPLETED
             else -> State.IDLE
         }
+        android.util.Log.i(TAG, "playback state: $state")
         onStateChange?.invoke(state)
         if (state == State.COMPLETED) {
             savePositionToServer()
@@ -112,6 +114,7 @@ class VenomoosePlayer(
     }
 
     override fun onPlayerError(error: PlaybackException) {
+        android.util.Log.e(TAG, "playback error", error)
         onError?.invoke(error)
         onStateChange?.invoke(State.ERROR)
     }

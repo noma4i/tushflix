@@ -21,6 +21,10 @@ import pub.kinopub.venomoose.player.VenomoosePlayer
  */
 class PlayerActivity : FragmentActivity() {
 
+    companion object {
+        private const val TAG = "VenomoosePlayer"
+    }
+
     private lateinit var binding: ActivityPlayerBinding
     private var player: VenomoosePlayer? = null
 
@@ -33,7 +37,16 @@ class PlayerActivity : FragmentActivity() {
         setContentView(binding.root)
 
         val app = application as VenomooseApp
-        player = VenomoosePlayer(this, app.apiClient).apply { initialize() }
+        player = VenomoosePlayer(this, app.apiClient).apply {
+            onError = { error ->
+                Toast.makeText(
+                    this@PlayerActivity,
+                    getString(R.string.error_playback, error.message ?: error.toString()),
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+            initialize()
+        }
         binding.playerView.player = player?.getPlayer()
 
         val itemId = intent.getIntExtra("item_id", 0)
@@ -46,11 +59,13 @@ class PlayerActivity : FragmentActivity() {
             try {
                 val item = app.apiClient.catalog.getItemDetails(itemId).item
                 if (item == null) {
+                    android.util.Log.w(TAG, "loadAndPlay: empty item for id=$itemId")
                     Toast.makeText(this@PlayerActivity, R.string.error_server, Toast.LENGTH_LONG).show()
                     return@launch
                 }
                 startPlayback(item)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                android.util.Log.e(TAG, "loadAndPlay failed for id=$itemId", e)
                 Toast.makeText(this@PlayerActivity, R.string.error_server, Toast.LENGTH_LONG).show()
             }
         }
@@ -63,6 +78,11 @@ class PlayerActivity : FragmentActivity() {
         val urls = file?.urls
 
         if (media == null || urls == null) {
+            android.util.Log.w(
+                TAG,
+                "startPlayback: no stream for id=${item.id}, videos=${item.videos?.size}, " +
+                    "seasons=${item.seasons?.size}, media=${media != null}, urls=${urls != null}",
+            )
             Toast.makeText(this, R.string.error_server, Toast.LENGTH_LONG).show()
             return
         }

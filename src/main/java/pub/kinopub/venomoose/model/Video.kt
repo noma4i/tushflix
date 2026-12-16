@@ -15,10 +15,12 @@ data class MediaItem(
     @SerialName("title") val title: String? = "",
     @SerialName("thumbnail") val thumbnail: String? = "",
     @SerialName("duration") val duration: Long? = 0,
-    @SerialName("tracks") val tracks: List<AudioTrack>? = emptyList(),
+    // Live api/v1/items/{id} sends tracks as a count (int), not a list.
+    @SerialName("tracks") val tracks: Int? = 0,
     @SerialName("number") val number: Int? = 0,
-    @SerialName("ac3") val ac3: Boolean? = false,
-    @SerialName("watched") val watched: Boolean? = false,
+    // Live ac3 and watched are ints (0/1 and -1/0/1), not booleans.
+    @SerialName("ac3") val ac3: Int? = 0,
+    @SerialName("watched") val watched: Int? = 0,
     @SerialName("watching") val watching: WatchMark? = null,
     @SerialName("audios") val audios: List<AudioTrack>? = emptyList(),
     @SerialName("subtitles") val subtitles: List<Subtitle>? = emptyList(),

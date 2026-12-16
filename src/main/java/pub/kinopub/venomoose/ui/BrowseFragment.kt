@@ -14,6 +14,7 @@ import androidx.leanback.widget.ListRow
 import androidx.leanback.widget.ListRowPresenter
 import androidx.leanback.widget.OnItemViewClickedListener
 import androidx.leanback.widget.Presenter
+import coil.load
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -138,7 +139,13 @@ class ItemCardPresenter : Presenter() {
         if (item is Item) {
             title.text = item.title ?: ""
             year.text = item.year?.toString() ?: ""
-            poster.setImageResource(R.drawable.tv_banner)
+            val url = item.posters?.medium?.takeIf { it.isNotBlank() }
+                ?: item.posters?.small.orEmpty()
+            if (url.isNotBlank()) {
+                poster.load(url)
+            } else {
+                poster.setImageResource(R.drawable.tv_banner)
+            }
         } else {
             poster.setImageResource(0)
             title.text = ""

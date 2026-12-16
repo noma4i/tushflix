@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import coil.load
 import kotlinx.coroutines.launch
 import pub.kinopub.venomoose.R
 import pub.kinopub.venomoose.VenomooseApp
@@ -74,6 +75,10 @@ class InfoActivity : FragmentActivity() {
         binding.infoPlot.text = item.plot ?: ""
         binding.infoCast.text = item.cast ?: ""
         binding.infoDirector.text = item.director ?: ""
-        // Poster loading (Coil): later step; placeholder in layout.
+        val posterUrl = item.posters?.big?.takeIf { it.isNotBlank() }
+            ?: item.posters?.medium.orEmpty()
+        if (posterUrl.isNotBlank()) {
+            binding.infoPoster.load(posterUrl)
+        }
     }
 }
