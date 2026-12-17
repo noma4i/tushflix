@@ -105,6 +105,7 @@ dependencies {
 
     // Image loading (posters)
     implementation("io.coil-kt:coil:2.7.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     // Media3 ExoPlayer + UI (HLS module: .m3u8 playback)
     implementation("androidx.media3:media3-exoplayer:1.5.1")
