@@ -27,6 +27,16 @@ class InfoActivity : FragmentActivity() {
         binding = ActivityInfoBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        // Content entrance: fade + rise once per open.
+        binding.infoContent.alpha = 0f
+        binding.infoContent.translationY = 48f
+        binding.infoContent.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(260)
+            .setInterpolator(android.view.animation.DecelerateInterpolator())
+            .start()
+
         binding.btnPlay.setOnClickListener {
             val id = currentItem?.id ?: 0
             if (id > 0) {
@@ -77,8 +87,12 @@ class InfoActivity : FragmentActivity() {
         binding.infoDirector.text = item.director ?: ""
         val posterUrl = item.posters?.big?.takeIf { it.isNotBlank() }
             ?: item.posters?.medium.orEmpty()
+        val backdropUrl = item.posters?.wide?.takeIf { it.isNotBlank() } ?: posterUrl
+        if (backdropUrl.isNotBlank()) {
+            binding.infoBackdrop.load(backdropUrl) { crossfade(400) }
+        }
         if (posterUrl.isNotBlank()) {
-            binding.infoPoster.load(posterUrl)
+            binding.infoPoster.load(posterUrl) { crossfade(300) }
         }
     }
 }

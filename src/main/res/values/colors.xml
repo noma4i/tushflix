@@ -4,5 +4,7 @@
     <color name="venomoose_surface">#16213e</color>
     <color name="venomoose_accent">#e94560</color>
     <color name="venomoose_text">#f0f0f0</color>
+    <color name="venomoose_text_muted">#9aa0b4</color>
     <color name="venomoose_focused">#ffffff</color>
+    <color name="venomoose_card_bg">#16213e</color>
 </resources>

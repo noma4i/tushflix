@@ -38,10 +38,14 @@ class HistoryActivity : FragmentActivity() {
 
         list = findViewById(R.id.history_list)
         emptyView = findViewById(R.id.history_empty)
+        // Loading state until the first page arrives (no silent blank screen).
+        emptyView.setText(R.string.loading)
+        emptyView.visibility = View.VISIBLE
 
         adapter = HistoryAdapter()
         list.layoutManager = LinearLayoutManager(this)
         list.adapter = adapter
+        list.alpha = 0f
         list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
                 val lm = rv.layoutManager as LinearLayoutManager
@@ -62,12 +66,21 @@ class HistoryActivity : FragmentActivity() {
             try {
                 val response = app.apiClient.catalog.getHistory(requestPage)
                 val items = response.history ?: emptyList()
+                val firstPage = entries.isEmpty()
                 entries.addAll(items)
                 page = requestPage + 1
+                emptyView.setText(R.string.history_empty)
                 emptyView.visibility = if (entries.isEmpty()) View.VISIBLE else View.GONE
                 adapter.notifyDataSetChanged()
-            } catch (_: Exception) {
-                // List stays as is; scroll retry loads again.
+                if (firstPage) {
+                    // First page arrives: fade the list in.
+                    list.animate().alpha(1f).setDuration(240).start()
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("VenomooseHistory", "loadPage failed page=$requestPage", e)
+                // Show the error state instead of a silently empty screen.
+                emptyView.setText(R.string.error_server)
+                emptyView.visibility = View.VISIBLE
             } finally {
                 loading = false
             }

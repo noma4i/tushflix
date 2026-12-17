@@ -1,123 +1,151 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Item details screen (InfoActivity). TV layout: poster left, metadata
-     right, action buttons fixed at the bottom. Only the text column
-     scrolls, so the screen stays logical on a TV without long scrolls. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Item details screen (InfoActivity). TV layout: wide backdrop art with
+     scrim behind, poster left, metadata right, buttons fixed at bottom. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="24dp">
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/info_backdrop"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0.45"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop"
+        android:src="@drawable/tv_banner" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/info_scrim" />
 
     <LinearLayout
+        android:id="@+id/info_content"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:orientation="horizontal">
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="@dimen/screen_margin_h">
 
-        <ImageView
-            android:id="@+id/info_poster"
-            android:layout_width="240dp"
-            android:layout_height="match_parent"
-            android:layout_marginEnd="24dp"
-            android:adjustViewBounds="false"
-            android:scaleType="centerCrop"
-            android:src="@drawable/tv_banner" />
-
-        <ScrollView
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
             android:layout_weight="1"
-            android:fillViewport="true">
+            android:orientation="horizontal">
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical">
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="@dimen/info_poster_width"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="32dp"
+                app:cardBackgroundColor="@color/venomoose_card_bg"
+                app:cardCornerRadius="@dimen/card_corner"
+                app:cardElevation="0dp"
+                xmlns:app="http://schemas.android.com/apk/res-auto">
 
-                <TextView
-                    android:id="@+id/info_title"
+                <ImageView
+                    android:id="@+id/info_poster"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textColor="@color/venomoose_text"
-                    android:textSize="24sp"
-                    android:textStyle="bold" />
+                    android:layout_height="match_parent"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/tv_banner" />
+            </com.google.android.material.card.MaterialCardView>
+
+            <ScrollView
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:fillViewport="true"
+                android:scrollbars="none">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:orientation="horizontal">
+                    android:orientation="vertical">
 
                     <TextView
-                        android:id="@+id/info_year"
-                        android:layout_width="wrap_content"
+                        android:id="@+id/info_title"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:textColor="@color/venomoose_text"
-                        android:textSize="16sp" />
+                        android:textSize="@dimen/text_title"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/info_year"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textColor="@color/venomoose_text_muted"
+                            android:textSize="@dimen/text_meta" />
+
+                        <TextView
+                            android:id="@+id/info_rating"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="16dp"
+                            android:textColor="@color/venomoose_accent"
+                            android:textSize="@dimen/text_meta" />
+                    </LinearLayout>
 
                     <TextView
-                        android:id="@+id/info_rating"
-                        android:layout_width="wrap_content"
+                        android:id="@+id/info_genres"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="16dp"
-                        android:textColor="@color/venomoose_accent"
-                        android:textSize="16sp" />
+                        android:layout_marginTop="8dp"
+                        android:textColor="@color/venomoose_text_muted"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:id="@+id/info_plot"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:textColor="@color/venomoose_text"
+                        android:textSize="@dimen/text_body" />
+
+                    <TextView
+                        android:id="@+id/info_cast"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:textColor="@color/venomoose_text_muted"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:id="@+id/info_director"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textColor="@color/venomoose_text_muted"
+                        android:textSize="15sp" />
                 </LinearLayout>
+            </ScrollView>
+        </LinearLayout>
 
-                <TextView
-                    android:id="@+id/info_genres"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:textColor="@color/venomoose_text"
-                    android:textSize="14sp" />
-
-                <TextView
-                    android:id="@+id/info_plot"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:textColor="@color/venomoose_text"
-                    android:textSize="16sp" />
-
-                <TextView
-                    android:id="@+id/info_cast"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:textColor="@color/venomoose_text"
-                    android:textSize="14sp" />
-
-                <TextView
-                    android:id="@+id/info_director"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:textColor="@color/venomoose_text"
-                    android:textSize="14sp" />
-            </LinearLayout>
-        </ScrollView>
-    </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:orientation="horizontal">
-
-        <Button
-            android:id="@+id/btn_play"
-            android:layout_width="0dp"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/play" />
+            android:layout_marginTop="16dp"
+            android:orientation="horizontal">
 
-        <Button
-            android:id="@+id/btn_bookmark"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
-            android:layout_weight="1"
-            android:text="@string/add_bookmark" />
+            <Button
+                android:id="@+id/btn_play"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/play" />
+
+            <Button
+                android:id="@+id/btn_bookmark"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="16dp"
+                android:layout_weight="1"
+                android:text="@string/add_bookmark" />
+        </LinearLayout>
     </LinearLayout>
-</LinearLayout>
+</FrameLayout>

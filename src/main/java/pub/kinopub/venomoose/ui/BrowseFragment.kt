@@ -139,6 +139,11 @@ class ItemCardPresenter : Presenter() {
 
     override fun onCreateViewHolder(parent: ViewGroup): ViewHolder {
         val view = LayoutInflater.from(parent.context).inflate(R.layout.card_item, parent, false)
+        // Focus feedback: scale up while focused (TV design: focus = scale + outline).
+        view.setOnFocusChangeListener { v, focused ->
+            val target = if (focused) 1.06f else 1f
+            v.animate().scaleX(target).scaleY(target).setDuration(150).start()
+        }
         return ViewHolder(view)
     }
 

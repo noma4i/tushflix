@@ -137,11 +137,13 @@ class PlayerActivity : FragmentActivity() {
             }
             p.trackSelectionParameters = builder.build()
         }
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.tracks_title)
             .setView(view)
             .setPositiveButton(android.R.string.ok, null)
-            .show()
+            .create()
+        dialog.window?.setWindowAnimations(R.style.VenomooseDialogAnim)
+        dialog.show()
     }
 
     override fun onDestroy() {

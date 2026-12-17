@@ -1,22 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One history row: poster, title, year, watched progress. -->
+<!-- One history row: rounded poster, title, meta line, accent progress. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?android:attr/selectableItemBackground"
+    android:background="@drawable/history_row_bg"
     android:focusable="true"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingTop="8dp"
-    android:paddingBottom="8dp">
+    android:paddingTop="@dimen/history_row_spacing"
+    android:paddingBottom="@dimen/history_row_spacing">
 
-    <ImageView
-        android:id="@+id/history_poster"
-        android:layout_width="64dp"
-        android:layout_height="96dp"
+    <com.google.android.material.card.MaterialCardView
+        android:layout_width="@dimen/history_poster_width"
+        android:layout_height="@dimen/history_poster_height"
         android:layout_marginEnd="16dp"
-        android:scaleType="centerCrop"
-        android:src="@drawable/tv_banner" />
+        app:cardBackgroundColor="@color/venomoose_card_bg"
+        app:cardCornerRadius="8dp"
+        app:cardElevation="0dp">
+
+        <ImageView
+            android:id="@+id/history_poster"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="centerCrop"
+            android:src="@drawable/tv_banner" />
+    </com.google.android.material.card.MaterialCardView>
 
     <LinearLayout
         android:layout_width="0dp"
@@ -28,6 +37,8 @@
             android:id="@+id/history_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:textColor="@color/venomoose_text"
             android:textSize="18sp" />
 
@@ -36,8 +47,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:textColor="@color/venomoose_text"
-            android:textSize="14sp" />
+            android:textColor="@color/venomoose_text_muted"
+            android:textSize="@dimen/text_meta" />
 
         <ProgressBar
             android:id="@+id/history_progress"
@@ -45,6 +56,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:max="100" />
+            android:max="100"
+            android:progressBackgroundTint="@color/venomoose_card_bg"
+            android:progressTint="@color/venomoose_accent" />
     </LinearLayout>
 </LinearLayout>
