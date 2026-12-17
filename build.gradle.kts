@@ -1,9 +1,8 @@
 import java.util.Properties
 
 plugins {
-    id("com.android.application") version "8.7.3"
-    id("org.jetbrains.kotlin.android") version "2.1.20"
-    kotlin("plugin.serialization") version "2.1.20"
+    id("com.android.application") version "9.5.3"
+    kotlin("plugin.serialization") version "2.4.21"
 }
 
 // Local secrets (gitignored). Template: secrets.properties.example.
@@ -22,7 +21,7 @@ if (keystoreFile.exists()) {
 
 android {
     namespace = "pub.kinopub.venomoose"
-    compileSdk = 35
+    compileSdk = 37
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
@@ -74,13 +73,16 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
         viewBinding = true
         buildConfig = true
+    }
+}
+
+// AGP 9 has built-in Kotlin support; jvmTarget via the kotlin extension.
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
@@ -110,10 +112,9 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.5.1")
 
     // MediaLayer: owner media library for images and video streaming.
-    // Disabled 2026-12-19: release 3.69.0 requires minSdk 33 + compileSdk 37;
-    // target TV (Sony BRAVIA, Android TV 12) is API 31. Decision pending with
-    // owner: rebuild media layer with minSdk 31, or override, or drop.
-    // implementation("com.noma4i:medialayer:3.69.0")
+    // minSdk 33 vs target TV API 31: owner chose force install 2026-12-19
+    // (tools:overrideLibrary in AndroidManifest.xml). Runtime risk accepted.
+    implementation("com.noma4i:medialayer:3.69.0")
 
     // Ktor client + kotlinx.serialization
     implementation("io.ktor:ktor-client-android:3.0.3")
