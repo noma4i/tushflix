@@ -15,6 +15,7 @@
     <string name="error_auth">Ошибка авторизации</string>
     <string name="error_server">Сервер недоступен</string>
     <string name="error_playback">Ошибка воспроизведения: %1$s</string>
+    <string name="tracks_title">Дорожки и качество</string>
     <string name="loading">Загрузка…</string>
     <string name="retry">Повторить</string>
     <string name="back">Назад</string>

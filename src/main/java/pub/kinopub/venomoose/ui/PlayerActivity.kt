@@ -2,10 +2,13 @@ package pub.kinopub.venomoose.ui
 
 import android.content.pm.ActivityInfo
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.WindowManager
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import androidx.media3.ui.TrackSelectionView
 import kotlinx.coroutines.launch
 import pub.kinopub.venomoose.R
 import pub.kinopub.venomoose.VenomooseApp
@@ -96,6 +99,49 @@ class PlayerActivity : FragmentActivity() {
             ),
             urls,
         )
+    }
+
+    /**
+     * Track and quality picker: audio, subtitles and video renditions in one
+     * dialog (Media3 TrackSelectionView). Opened with the MENU key; the
+     * default controls settings menu only lists speed and audio.
+     */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_MENU) {
+            showTrackDialog()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    private fun showTrackDialog() {
+        val p = player?.getPlayer() ?: return
+        val view = TrackSelectionView(this)
+        view.setAllowAdaptiveSelections(true)
+        view.setShowDisableOption(true)
+        view.setTrackNameProvider { format ->
+            format.label?.takeIf { it.isNotBlank() }
+                ?: format.language
+                ?: getString(R.string.tracks_title)
+        }
+        view.init(
+            p.currentTracks.groups,
+            true,
+            p.trackSelectionParameters.overrides,
+            Comparator { a, b -> (b.height ?: 0).compareTo(a.height ?: 0) },
+        ) { isDisabled, overrides ->
+            val builder = p.trackSelectionParameters.buildUpon()
+            builder.clearOverrides()
+            if (!isDisabled) {
+                overrides.values.forEach { override -> builder.addOverride(override) }
+            }
+            p.trackSelectionParameters = builder.build()
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.tracks_title)
+            .setView(view)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
     }
 
     override fun onDestroy() {
