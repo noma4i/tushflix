@@ -2,5 +2,5 @@
 <!-- Card outline: accent when focused, invisible otherwise. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:color="@color/venomoose_accent" android:state_focused="true" />
-    <item android:color="@android:color/transparent" />
+    <item android:color="@color/venomoose_card_stroke_idle" />
 </selector>

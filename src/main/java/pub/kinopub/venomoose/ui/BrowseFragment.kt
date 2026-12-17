@@ -55,8 +55,20 @@ class BrowseFragment : BrowseFragment() {
             OnItemViewClickedListener { _, item, _, _ ->
                 val act = activity
                 when {
-                    item is HistoryMarker && act != null ->
-                        startActivity(Intent(act, HistoryActivity::class.java))
+                    item is MenuCard && act != null -> when (item.target) {
+                        MenuTarget.HISTORY ->
+                            startActivity(Intent(act, HistoryActivity::class.java))
+                        MenuTarget.SEARCH ->
+                            startActivity(Intent(act, SearchActivity::class.java))
+                        MenuTarget.BOOKMARKS ->
+                            startActivity(Intent(act, BookmarksActivity::class.java))
+                        MenuTarget.COLLECTIONS ->
+                            startActivity(Intent(act, CollectionsActivity::class.java))
+                        MenuTarget.TV ->
+                            startActivity(Intent(act, TVActivity::class.java))
+                        MenuTarget.SETTINGS ->
+                            startActivity(Intent(act, SettingsActivity::class.java))
+                    }
                     item is Item && act != null ->
                         startActivity(Intent(act, InfoActivity::class.java).apply {
                             putExtra("item_id", item.id ?: 0)
@@ -68,15 +80,18 @@ class BrowseFragment : BrowseFragment() {
         if (scope == null) {
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         }
-        addHistoryRow()
+        addMenuRows()
         loadAllRows()
     }
 
-    /** First catalog row: single card that opens the account watch history. */
-    private fun addHistoryRow() {
+    /**
+     * Top shelf: one horizontal row of menu cards (sections). Content rows
+     * follow below; the leanback sidebar mirrors the row headers.
+     */
+    private fun addMenuRows() {
         val rowAdapter = ArrayObjectAdapter(ItemCardPresenter())
-        rowAdapter.add(HistoryMarker)
-        val header = HeaderItem("history".hashCode().toLong(), getString(R.string.history_title))
+        MENU_TARGETS.forEach { target -> rowAdapter.add(MenuCard(target)) }
+        val header = HeaderItem("menu".hashCode().toLong(), getString(R.string.menu_row_title))
         rowsAdapter?.add(ListRow(header, rowAdapter))
     }
 
@@ -163,9 +178,9 @@ class ItemCardPresenter : Presenter() {
             } else {
                 poster.setImageResource(R.drawable.tv_banner)
             }
-        } else if (item is HistoryMarker) {
-            title.text = card.context.getString(R.string.history_title)
-            year.text = card.context.getString(R.string.history_row_hint)
+        } else if (item is MenuCard) {
+            title.text = card.context.getString(menuTitleRes(item.target))
+            year.text = ""
             poster.setImageResource(R.drawable.tv_banner)
         } else {
             poster.setImageResource(0)
@@ -182,5 +197,26 @@ class ItemCardPresenter : Presenter() {
     }
 }
 
-/** Marker card in the first catalog row; click opens HistoryActivity. */
-object HistoryMarker
+/** Left menu sections; click on a marker card opens the section screen. */
+enum class MenuTarget { HISTORY, SEARCH, BOOKMARKS, COLLECTIONS, TV, SETTINGS }
+
+/** Marker card in a menu row; holds the section to open. */
+data class MenuCard(val target: MenuTarget)
+
+private val MENU_TARGETS = listOf(
+    MenuTarget.HISTORY,
+    MenuTarget.SEARCH,
+    MenuTarget.BOOKMARKS,
+    MenuTarget.COLLECTIONS,
+    MenuTarget.TV,
+    MenuTarget.SETTINGS,
+)
+
+private fun menuTitleRes(target: MenuTarget): Int = when (target) {
+    MenuTarget.HISTORY -> R.string.history_title
+    MenuTarget.SEARCH -> R.string.search_title
+    MenuTarget.BOOKMARKS -> R.string.bookmarks_title
+    MenuTarget.COLLECTIONS -> R.string.collections_title
+    MenuTarget.TV -> R.string.tv_title
+    MenuTarget.SETTINGS -> R.string.settings_title
+}

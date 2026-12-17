@@ -14,6 +14,7 @@ import pub.kinopub.venomoose.R
 import pub.kinopub.venomoose.VenomooseApp
 import pub.kinopub.venomoose.databinding.ActivityPlayerBinding
 import pub.kinopub.venomoose.model.Item
+import pub.kinopub.venomoose.model.StreamUrls
 import pub.kinopub.venomoose.player.VenomoosePlayer
 
 /**
@@ -52,6 +53,15 @@ class PlayerActivity : FragmentActivity() {
         }
         binding.playerView.player = player?.getPlayer()
 
+        val streamUrl = intent.getStringExtra("stream_url")
+        if (!streamUrl.isNullOrBlank()) {
+            // TV channel or direct stream: play without item details.
+            player?.play(
+                VenomoosePlayer.PlaybackItem(itemId = 0, title = getString(R.string.tv_title)),
+                StreamUrls(http = streamUrl, hls = streamUrl, hls2 = streamUrl, hls4 = streamUrl),
+            )
+            return
+        }
         val itemId = intent.getIntExtra("item_id", 0)
         if (itemId > 0) loadAndPlay(itemId)
     }

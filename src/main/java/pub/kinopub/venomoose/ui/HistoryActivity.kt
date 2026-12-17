@@ -44,6 +44,7 @@ class HistoryActivity : FragmentActivity() {
 
         adapter = HistoryAdapter()
         list.layoutManager = LinearLayoutManager(this)
+        attachTouchFocusSync(list)
         list.adapter = adapter
         list.alpha = 0f
         list.addOnScrollListener(object : RecyclerView.OnScrollListener() {

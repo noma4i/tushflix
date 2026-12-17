@@ -31,6 +31,23 @@
     <string name="search_hint">Название, актёр, режиссёр</string>
     <string name="search_label">Поиск</string>
 
+    <string name="menu_row_title">Меню</string>
+
+    <!-- List screens -->
+    <string name="search_action">Найти</string>
+    <string name="search_empty">Ничего не найдено</string>
+    <string name="bookmarks_empty">Закладок нет</string>
+    <string name="bookmarks_count">%1$d шт.</string>
+    <string name="collections_empty">Подборок нет</string>
+    <string name="collections_watchers">%1$d смотрят</string>
+    <string name="tv_empty">Каналы недоступны</string>
+    <string name="settings_user">Аккаунт: %1$s</string>
+    <string name="settings_sub_active">Подписка активна до %1$s</string>
+    <string name="settings_sub_active_plain">Подписка активна</string>
+    <string name="settings_sub_none">Без подписки</string>
+    <string name="settings_version">Версия %1$s</string>
+    <string name="settings_logout">Выйти из аккаунта</string>
+
     <!-- Catalog row titles -->
     <string name="row_movies">Фильмы</string>
     <string name="row_serials">Сериалы</string>

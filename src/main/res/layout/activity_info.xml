@@ -72,7 +72,7 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="@dimen/space_md"
                         android:orientation="horizontal">
 
                         <TextView
@@ -95,7 +95,7 @@
                         android:id="@+id/info_genres"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="@dimen/space_md"
                         android:textColor="@color/venomoose_text_muted"
                         android:textSize="15sp" />
 
@@ -103,7 +103,7 @@
                         android:id="@+id/info_plot"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp"
+                        android:layout_marginTop="@dimen/space_xl"
                         android:textColor="@color/venomoose_text"
                         android:textSize="@dimen/text_body" />
 
@@ -111,7 +111,7 @@
                         android:id="@+id/info_cast"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="@dimen/space_lg"
                         android:textColor="@color/venomoose_text_muted"
                         android:textSize="15sp" />
 
