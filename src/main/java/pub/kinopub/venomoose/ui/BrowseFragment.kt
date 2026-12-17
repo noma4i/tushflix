@@ -54,10 +54,13 @@ class BrowseFragment : BrowseFragment() {
         setOnItemViewClickedListener(
             OnItemViewClickedListener { _, item, _, _ ->
                 val act = activity
-                if (item is Item && act != null) {
-                    startActivity(Intent(act, InfoActivity::class.java).apply {
-                        putExtra("item_id", item.id ?: 0)
-                    })
+                when {
+                    item is HistoryMarker && act != null ->
+                        startActivity(Intent(act, HistoryActivity::class.java))
+                    item is Item && act != null ->
+                        startActivity(Intent(act, InfoActivity::class.java).apply {
+                            putExtra("item_id", item.id ?: 0)
+                        })
                 }
             }
         )
@@ -65,7 +68,16 @@ class BrowseFragment : BrowseFragment() {
         if (scope == null) {
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         }
+        addHistoryRow()
         loadAllRows()
+    }
+
+    /** First catalog row: single card that opens the account watch history. */
+    private fun addHistoryRow() {
+        val rowAdapter = ArrayObjectAdapter(ItemCardPresenter())
+        rowAdapter.add(HistoryMarker)
+        val header = HeaderItem("history".hashCode().toLong(), getString(R.string.history_title))
+        rowsAdapter?.add(ListRow(header, rowAdapter))
     }
 
     private fun loadAllRows() {
@@ -146,6 +158,10 @@ class ItemCardPresenter : Presenter() {
             } else {
                 poster.setImageResource(R.drawable.tv_banner)
             }
+        } else if (item is HistoryMarker) {
+            title.text = card.context.getString(R.string.history_title)
+            year.text = card.context.getString(R.string.history_row_hint)
+            poster.setImageResource(R.drawable.tv_banner)
         } else {
             poster.setImageResource(0)
             title.text = ""
@@ -160,3 +176,6 @@ class ItemCardPresenter : Presenter() {
         card.findViewById<TextView>(R.id.card_year).text = ""
     }
 }
+
+/** Marker card in the first catalog row; click opens HistoryActivity. */
+object HistoryMarker

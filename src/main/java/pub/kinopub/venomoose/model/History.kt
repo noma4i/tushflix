@@ -47,7 +47,8 @@ data class HistoryItem(
     @SerialName("countries") val countries: List<IdTitle>? = emptyList(),
     @SerialName("langs") val langs: Int? = 0,
     @SerialName("quality") val quality: Int? = 0,
-    @SerialName("ac3") val ac3: Boolean? = false,
+    // Live api/v1/history sends item.ac3 as int (like catalog Item).
+    @SerialName("ac3") val ac3: Int? = 0,
     @SerialName("duration") val duration: Duration? = Duration(),
     @SerialName("imdb") val imdb: Int? = 0,
     @SerialName("imdb_rating") val imdbRating: String? = "",
@@ -103,8 +104,9 @@ data class HistoryMedia(
     @SerialName("title") val title: String? = "",
     @SerialName("thumbnail") val thumbnail: String? = "",
     @SerialName("duration") val duration: Long? = 0,
-    @SerialName("tracks") val tracks: List<AudioTrack>? = emptyList(),
-    @SerialName("ac3") val ac3: Boolean? = false,
+    // Live api/v1/history sends tracks as a count and ac3 as int (like MediaItem).
+    @SerialName("tracks") val tracks: Int? = 0,
+    @SerialName("ac3") val ac3: Int? = 0,
     @SerialName("audios") val audios: List<AudioTrack>? = emptyList(),
     @SerialName("files") val files: List<HistoryFile>? = emptyList(),
     @SerialName("subtitles") val subtitles: List<HistorySubtitle>? = emptyList()

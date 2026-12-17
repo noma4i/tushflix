@@ -6,6 +6,8 @@
     <string name="bookmarks_title">Закладки</string>
     <string name="collections_title">Подборки</string>
     <string name="history_title">История</string>
+    <string name="history_empty">История просмотра пуста</string>
+    <string name="history_row_hint">Продолжение просмотра</string>
     <string name="watching_title">Смотрю</string>
     <string name="tv_title">TV-каналы</string>
     <string name="settings_title">Настройки</string>
