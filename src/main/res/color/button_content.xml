@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Button text and icon: black on the white focused fill, white otherwise. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="@android:color/black" android:state_focused="true" />
+    <item android:color="@color/tushflix_focused" />
+</selector>

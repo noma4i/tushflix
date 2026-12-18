@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bottom scrim over the backdrop: clear at the top, background at the bottom. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="270"
+        android:endColor="@color/tushflix_background"
+        android:startColor="@color/tushflix_scrim_end"
+        android:type="linear" />
+</shape>

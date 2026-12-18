@@ -1,11 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="tushflix_background">#10101c</color>
-    <color name="tushflix_surface">#16213e</color>
-    <color name="tushflix_accent">#e94560</color>
-    <color name="tushflix_text">#f0f0f0</color>
-    <color name="tushflix_text_muted">#a6acc2</color>
+    <color name="tushflix_background">#0b0b0f</color>
+    <color name="tushflix_accent">#d92b17</color>
+    <color name="tushflix_accent_pressed">#801c0c</color>
+    <color name="tushflix_brand_cream">#fff5d9</color>
+    <color name="tushflix_brand_orange">#e84a10</color>
+    <color name="tushflix_text">#f5f5f7</color>
+    <color name="tushflix_text_muted">#9a9aa5</color>
     <color name="tushflix_focused">#ffffff</color>
-    <color name="tushflix_card_bg">#1d2742</color>
-    <color name="tushflix_card_stroke_idle">#22ffffff</color>
+    <color name="tushflix_card_bg">#1c1c22</color>
+    <color name="tushflix_card_stroke_idle">#00ffffff</color>
+    <color name="tushflix_chip_bg">#26ffffff</color>
+    <color name="tushflix_nav_bg">#e60b0b0f</color>
+    <color name="tushflix_scrim_start">#ff0b0b0f</color>
+    <color name="tushflix_scrim_end">#000b0b0f</color>
 </resources>

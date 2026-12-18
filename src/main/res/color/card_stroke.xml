@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Card outline: accent when focused, invisible otherwise. -->
+<!-- Card outline: white when focused, invisible otherwise. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:color="@color/tushflix_accent" android:state_focused="true" />
+    <item android:color="@color/tushflix_focused" android:state_focused="true" />
     <item android:color="@color/tushflix_card_stroke_idle" />
 </selector>

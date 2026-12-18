@@ -11,11 +11,17 @@
     <dimen name="row_header_margin_top">24dp</dimen>
     <dimen name="row_header_margin_bottom">12dp</dimen>
 
-    <dimen name="card_width">168dp</dimen>
-    <dimen name="card_height">252dp</dimen>
-    <dimen name="card_corner">10dp</dimen>
-    <dimen name="card_spacing">10dp</dimen>
+    <dimen name="card_width">132dp</dimen>
+    <dimen name="card_height">198dp</dimen>
+    <dimen name="card_corner">8dp</dimen>
+    <dimen name="card_spacing">6dp</dimen>
     <dimen name="card_stroke_width">3dp</dimen>
+
+    <dimen name="nav_rail_collapsed">72dp</dimen>
+    <dimen name="nav_rail_expanded">232dp</dimen>
+    <dimen name="hero_height">300dp</dimen>
+    <dimen name="button_height">44dp</dimen>
+    <dimen name="button_corner">22dp</dimen>
 
     <dimen name="info_poster_width">260dp</dimen>
     <dimen name="history_poster_width">76dp</dimen>
@@ -27,4 +33,7 @@
     <dimen name="text_card_title">15sp</dimen>
     <dimen name="text_meta">16sp</dimen>
     <dimen name="text_body">17sp</dimen>
+    <dimen name="text_hero_title">34sp</dimen>
+    <dimen name="text_hero_meta">15sp</dimen>
+    <dimen name="text_hero_plot">16sp</dimen>
 </resources>

@@ -35,6 +35,9 @@
     <string name="search_label">Поиск</string>
 
     <string name="menu_row_title">Меню</string>
+    <string name="nav_home">Главная</string>
+    <string name="info_cast_label">В ролях</string>
+    <string name="info_director_label">Режиссёр</string>
 
     <!-- List screens -->
     <string name="search_action">Найти</string>
