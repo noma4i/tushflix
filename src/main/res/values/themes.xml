@@ -1,30 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Dark TV theme. Material dark, no action bar. -->
-    <style name="Theme.Venomoose" parent="Theme.MaterialComponents.NoActionBar">
-        <item name="colorPrimary">@color/venomoose_accent</item>
-        <item name="colorOnPrimary">@color/venomoose_text</item>
-        <item name="android:colorBackground">@color/venomoose_background</item>
-        <item name="android:windowBackground">@color/venomoose_background</item>
-        <item name="android:windowAnimationStyle">@style/VenomooseActivityAnim</item>
+    <style name="Theme.Tushflix" parent="Theme.MaterialComponents.NoActionBar">
+        <item name="colorPrimary">@color/tushflix_accent</item>
+        <item name="colorOnPrimary">@color/tushflix_text</item>
+        <item name="android:colorBackground">@color/tushflix_background</item>
+        <item name="android:windowBackground">@color/tushflix_background</item>
+        <item name="android:windowAnimationStyle">@style/TushflixActivityAnim</item>
     </style>
 
     <!-- Smooth screen transitions: slide + fade, no jumps. -->
-    <style name="VenomooseActivityAnim" parent="@android:style/Animation.Activity">
+    <style name="TushflixActivityAnim" parent="@android:style/Animation.Activity">
         <item name="android:activityOpenEnterAnimation">@anim/slide_in_right</item>
         <item name="android:activityOpenExitAnimation">@anim/slide_out_left</item>
         <item name="android:activityCloseEnterAnimation">@anim/slide_in_right</item>
         <item name="android:activityCloseExitAnimation">@anim/slide_out_left</item>
     </style>
 
-    <style name="VenomooseDialogAnim">
+    <style name="TushflixDialogAnim">
         <item name="android:windowEnterAnimation">@anim/dialog_in</item>
         <item name="android:windowExitAnimation">@anim/dialog_out</item>
     </style>
 
-    <style name="Theme.Venomoose.NoActionBar" parent="Theme.Venomoose" />
+    <style name="Theme.Tushflix.NoActionBar" parent="Theme.Tushflix" />
 
-    <style name="Theme.Venomoose.Launcher" parent="Theme.Venomoose">
+    <style name="Theme.Tushflix.Launcher" parent="Theme.Tushflix">
         <item name="android:windowFullscreen">true</item>
     </style>
 

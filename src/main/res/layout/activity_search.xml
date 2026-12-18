@@ -19,8 +19,8 @@
             android:hint="@string/search_hint"
             android:imeOptions="actionSearch"
             android:inputType="text"
-            android:textColor="@color/venomoose_text"
-            android:textColorHint="@color/venomoose_text_muted"
+            android:textColor="@color/tushflix_text"
+            android:textColorHint="@color/tushflix_text_muted"
             android:textSize="@dimen/text_meta" />
 
         <Button
@@ -36,7 +36,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:textColor="@color/venomoose_text"
+        android:textColor="@color/tushflix_text"
         android:textSize="@dimen/text_meta"
         android:visibility="gone" />
 

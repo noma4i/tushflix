@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="venomoose_background">#10101c</color>
-    <color name="venomoose_surface">#16213e</color>
-    <color name="venomoose_accent">#e94560</color>
-    <color name="venomoose_text">#f0f0f0</color>
-    <color name="venomoose_text_muted">#a6acc2</color>
-    <color name="venomoose_focused">#ffffff</color>
-    <color name="venomoose_card_bg">#1d2742</color>
-    <color name="venomoose_card_stroke_idle">#22ffffff</color>
+    <color name="tushflix_background">#10101c</color>
+    <color name="tushflix_surface">#16213e</color>
+    <color name="tushflix_accent">#e94560</color>
+    <color name="tushflix_text">#f0f0f0</color>
+    <color name="tushflix_text_muted">#a6acc2</color>
+    <color name="tushflix_focused">#ffffff</color>
+    <color name="tushflix_card_bg">#1d2742</color>
+    <color name="tushflix_card_stroke_idle">#22ffffff</color>
 </resources>

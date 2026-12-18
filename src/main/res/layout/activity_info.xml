@@ -36,7 +36,7 @@
                 android:layout_width="@dimen/info_poster_width"
                 android:layout_height="match_parent"
                 android:layout_marginEnd="32dp"
-                app:cardBackgroundColor="@color/venomoose_card_bg"
+                app:cardBackgroundColor="@color/tushflix_card_bg"
                 app:cardCornerRadius="@dimen/card_corner"
                 app:cardElevation="0dp"
                 xmlns:app="http://schemas.android.com/apk/res-auto">
@@ -65,7 +65,7 @@
                         android:id="@+id/info_title"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/venomoose_text"
+                        android:textColor="@color/tushflix_text"
                         android:textSize="@dimen/text_title"
                         android:textStyle="bold" />
 
@@ -79,7 +79,7 @@
                             android:id="@+id/info_year"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:textColor="@color/venomoose_text_muted"
+                            android:textColor="@color/tushflix_text_muted"
                             android:textSize="@dimen/text_meta" />
 
                         <TextView
@@ -87,7 +87,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="16dp"
-                            android:textColor="@color/venomoose_accent"
+                            android:textColor="@color/tushflix_accent"
                             android:textSize="@dimen/text_meta" />
                     </LinearLayout>
 
@@ -96,7 +96,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/space_md"
-                        android:textColor="@color/venomoose_text_muted"
+                        android:textColor="@color/tushflix_text_muted"
                         android:textSize="15sp" />
 
                     <TextView
@@ -104,7 +104,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/space_xl"
-                        android:textColor="@color/venomoose_text"
+                        android:textColor="@color/tushflix_text"
                         android:textSize="@dimen/text_body" />
 
                     <TextView
@@ -112,7 +112,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/space_lg"
-                        android:textColor="@color/venomoose_text_muted"
+                        android:textColor="@color/tushflix_text_muted"
                         android:textSize="15sp" />
 
                     <TextView
@@ -120,7 +120,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:textColor="@color/venomoose_text_muted"
+                        android:textColor="@color/tushflix_text_muted"
                         android:textSize="15sp" />
                 </LinearLayout>
             </ScrollView>

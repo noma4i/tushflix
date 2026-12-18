@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Venomoose</string>
+    <string name="app_name">Tushflix</string>
+    <string name="app_slogan">место где тушат сериалы</string>
     <string name="browse_title">Каталог</string>
     <string name="search_title">Поиск</string>
     <string name="bookmarks_title">Закладки</string>
@@ -39,7 +40,7 @@
     <string name="search_action">Найти</string>
     <string name="search_empty">Ничего не найдено</string>
     <string name="bookmarks_empty">Закладок нет</string>
-    <string name="upload_channel_title">Venomoose</string>
+    <string name="upload_channel_title">Tushflix</string>
     <string name="upload_channel_text">Фоновая загрузка файлов</string>
     <string name="bookmarks_count">%1$d шт.</string>
     <string name="collections_empty">Подборок нет</string>

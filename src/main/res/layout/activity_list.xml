@@ -10,7 +10,7 @@
         android:id="@+id/screen_title"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:textColor="@color/venomoose_text"
+        android:textColor="@color/tushflix_text"
         android:textSize="@dimen/text_title"
         android:textStyle="bold" />
 
@@ -19,7 +19,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:textColor="@color/venomoose_text"
+        android:textColor="@color/tushflix_text"
         android:textSize="@dimen/text_meta"
         android:visibility="gone" />
 

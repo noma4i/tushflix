@@ -7,7 +7,7 @@
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:layout_margin="@dimen/card_spacing"
-    app:cardBackgroundColor="@color/venomoose_card_bg"
+    app:cardBackgroundColor="@color/tushflix_card_bg"
     app:cardCornerRadius="@dimen/card_corner"
     app:cardElevation="0dp"
     app:strokeColor="@color/card_stroke"
@@ -33,7 +33,7 @@
             android:layout_marginTop="8dp"
             android:ellipsize="end"
             android:maxLines="2"
-            android:textColor="@color/venomoose_text"
+            android:textColor="@color/tushflix_text"
             android:textSize="@dimen/text_card_title" />
 
         <TextView
@@ -41,7 +41,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:textColor="@color/venomoose_text_muted"
+            android:textColor="@color/tushflix_text_muted"
             android:textSize="13sp" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

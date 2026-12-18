@@ -17,4 +17,4 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "venomoose"
+rootProject.name = "tushflix"

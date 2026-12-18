@@ -1,13 +1,13 @@
-## ProGuard rules for venomoose
+## ProGuard rules for tushflix
 
 # Keep API interfaces (Retrofit-style annotation parsing)
--keepnames interface pub.kinopub.venomoose.api.** { *; }
+-keepnames interface pub.tushflix.api.** { *; }
 
 # Keep data classes (kotlinx.serialization + Gson fallback)
--keepclassmembers class pub.kinopub.venomoose.model.** {
+-keepclassmembers class pub.tushflix.model.** {
     <fields>;
 }
--keep class pub.kinopub.venomoose.model.** { *; }
+-keep class pub.tushflix.model.** { *; }
 
 # Obfuscation mapping stays readable for crash reports
 -optimizationpasses 3

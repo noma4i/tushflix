@@ -1,4 +1,6 @@
-# venomoose
+# Tushflix
+
+место где тушат сериалы
 
 Rewrite of the abandoned kino.pub Android TV client (`com.kinopub` 1.34) in Kotlin.
 The old app still runs on the Sony BRAVIA TV, but nobody maintains it.

@@ -10,7 +10,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/history_title"
-        android:textColor="@color/venomoose_text"
+        android:textColor="@color/tushflix_text"
         android:textSize="24sp"
         android:textStyle="bold" />
 
@@ -20,7 +20,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
         android:text="@string/history_empty"
-        android:textColor="@color/venomoose_text"
+        android:textColor="@color/tushflix_text"
         android:textSize="16sp"
         android:visibility="gone" />
 

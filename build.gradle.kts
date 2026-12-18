@@ -20,12 +20,12 @@ if (keystoreFile.exists()) {
 }
 
 android {
-    namespace = "pub.kinopub.venomoose"
+    namespace = "pub.tushflix"
     compileSdk = 37
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
-        applicationId = "pub.kinopub.venomoose"
+        applicationId = "pub.tushflix"
         // DBlayer needs lifecycle 2.11 (minSdk 23). TV-only app: devices are API 31.
         minSdk = 23
         targetSdk = 31

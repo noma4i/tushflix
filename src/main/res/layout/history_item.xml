@@ -16,7 +16,7 @@
         android:layout_width="@dimen/history_poster_width"
         android:layout_height="@dimen/history_poster_height"
         android:layout_marginEnd="16dp"
-        app:cardBackgroundColor="@color/venomoose_card_bg"
+        app:cardBackgroundColor="@color/tushflix_card_bg"
         app:cardCornerRadius="8dp"
         app:cardElevation="0dp">
 
@@ -40,7 +40,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/venomoose_text"
+            android:textColor="@color/tushflix_text"
             android:textSize="18sp" />
 
         <TextView
@@ -48,7 +48,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:textColor="@color/venomoose_text_muted"
+            android:textColor="@color/tushflix_text_muted"
             android:textSize="@dimen/text_meta" />
 
         <ProgressBar
@@ -58,7 +58,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:max="100"
-            android:progressBackgroundTint="@color/venomoose_card_bg"
-            android:progressTint="@color/venomoose_accent" />
+            android:progressBackgroundTint="@color/tushflix_card_bg"
+            android:progressTint="@color/tushflix_accent" />
     </LinearLayout>
 </LinearLayout>

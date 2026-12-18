@@ -22,7 +22,7 @@
         android:required="false" />
 
     <application
-        android:name=".VenomooseApp"
+        android:name=".TushflixApp"
         android:allowBackup="true"
         android:banner="@drawable/tv_banner"
         android:fullBackupContent="true"
@@ -32,13 +32,13 @@
         android:largeHeap="true"
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
-        android:theme="@style/Theme.Venomoose">
+        android:theme="@style/Theme.Tushflix">
 
         <activity
             android:name=".ui.LaunchActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.Venomoose.Launcher"
+            android:theme="@style/Theme.Tushflix.Launcher"
             android:windowSoftInputMode="stateHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -85,7 +85,7 @@
             android:screenOrientation="sensorLandscape"
             android:supportsPictureInPicture="true"
             android:taskAffinity=".PlayerActivity"
-            android:theme="@style/Theme.Venomoose.NoActionBar" />
+            android:theme="@style/Theme.Tushflix.NoActionBar" />
 
         <activity
             android:name=".ui.SeasonActivity"
