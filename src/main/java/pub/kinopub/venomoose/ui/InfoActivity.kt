@@ -119,7 +119,8 @@ class InfoActivity : FragmentActivity() {
             try {
                 app.apiClient.catalog.addBookmarkItem(itemId, folderId)
                 Toast.makeText(this@InfoActivity, R.string.bookmark_added, Toast.LENGTH_SHORT).show()
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                android.util.Log.e("VenomooseBookmark", "add failed item=$itemId folder=$folderId", e)
                 Toast.makeText(this@InfoActivity, R.string.error_server, Toast.LENGTH_SHORT).show()
             }
         }

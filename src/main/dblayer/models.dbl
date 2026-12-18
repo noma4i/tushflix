@@ -1,0 +1,13 @@
+model HistoryEntry, storage: :local do
+  attribute :apiId, :int
+  attribute :title, :string, null: true
+  attribute :poster, :string, null: true
+  attribute :year, :int, null: true
+  attribute :time, :int, default: 0
+  attribute :duration, :int, default: 0
+  attribute :finished, :bool, default: false
+  index :apiId
+  scope :recent do
+    order time: :desc
+  end
+end

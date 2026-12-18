@@ -2,9 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- MediaLayer declares minSdk 33; target TV is API 31. Owner accepted
-         the force-install risk on 2026-12-19. -->
-    <uses-sdk tools:overrideLibrary="com.noma4i.medialayer" />
+    <!-- MediaLayer and DBlayer declare minSdk 33; target TV is API 31.
+         Owner accepted the force-install risk on 2026-12-19. -->
+    <uses-sdk tools:overrideLibrary="com.noma4i.medialayer,com.noma4i.dblayer" />
 
     <!-- Network only — no storage, no Firebase, no ad ID -->
     <uses-permission android:name="android.permission.INTERNET" />

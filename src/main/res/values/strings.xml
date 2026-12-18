@@ -39,6 +39,8 @@
     <string name="search_action">Найти</string>
     <string name="search_empty">Ничего не найдено</string>
     <string name="bookmarks_empty">Закладок нет</string>
+    <string name="upload_channel_title">Venomoose</string>
+    <string name="upload_channel_text">Фоновая загрузка файлов</string>
     <string name="bookmarks_count">%1$d шт.</string>
     <string name="collections_empty">Подборок нет</string>
     <string name="collections_watchers">%1$d смотрят</string>

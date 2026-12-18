@@ -26,7 +26,8 @@ android {
 
     defaultConfig {
         applicationId = "pub.kinopub.venomoose"
-        minSdk = 21
+        // DBlayer needs lifecycle 2.11 (minSdk 23). TV-only app: devices are API 31.
+        minSdk = 23
         targetSdk = 31
         versionCode = 1
         versionName = "1.0"
@@ -36,6 +37,11 @@ android {
             "OAUTH_CLIENT_SECRET",
             "\"${secretsProperties.getProperty("oauth.client.secret", "")}\""
         )
+
+        // Native libraries of MediaLayer and DBlayer: TV and emulator are arm64.
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
     }
 
     signingConfigs {
@@ -116,6 +122,12 @@ dependencies {
     // minSdk 33 vs target TV API 31: owner chose force install 2026-12-19
     // (tools:overrideLibrary in AndroidManifest.xml). Runtime risk accepted.
     implementation("com.noma4i:medialayer:3.69.0")
+
+    // DBlayer: owner local storage library (SQLite, live rows, local-first).
+    // minSdk 33 like MediaLayer; same overrideLibrary decision.
+    implementation("com.noma4i:dblayer:6.59.7")
+    // Generated models carry @Immutable from Compose runtime annotations.
+    implementation("androidx.compose.runtime:runtime:1.7.6")
 
     // Ktor client + kotlinx.serialization
     implementation("io.ktor:ktor-client-android:3.0.3")

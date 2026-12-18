@@ -13,23 +13,27 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
+import com.noma4i.dblayer.eq
+import com.noma4i.dblayer.models.HistoryEntry as DbHistoryEntry
 import kotlinx.coroutines.launch
 import pub.kinopub.venomoose.R
 import pub.kinopub.venomoose.VenomooseApp
+import pub.kinopub.venomoose.data.DblayerStore
 import pub.kinopub.venomoose.model.HistoryEntry
 
 /**
- * Watch history from the account: vertical list of entries with poster,
- * title, year and watched progress. Page loads on scroll to the end.
+ * Watch history: local-first screen. Rows come from the DBlayer SQLite
+ * store; a REST page upserts into the store and the list re-reads it.
  * Row click opens InfoActivity for the item.
  */
 class HistoryActivity : FragmentActivity() {
 
     private lateinit var list: RecyclerView
     private lateinit var emptyView: TextView
-    private val entries = mutableListOf<HistoryEntry>()
+    private val rows = mutableListOf<DbHistoryEntry>()
     private var page = 1
     private var loading = false
+    private var renderedOnce = false
     private lateinit var adapter: HistoryAdapter
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,7 +42,7 @@ class HistoryActivity : FragmentActivity() {
 
         list = findViewById(R.id.history_list)
         emptyView = findViewById(R.id.history_empty)
-        // Loading state until the first page arrives (no silent blank screen).
+        // Loading state until the first read lands (no silent blank screen).
         emptyView.setText(R.string.loading)
         emptyView.visibility = View.VISIBLE
 
@@ -50,12 +54,30 @@ class HistoryActivity : FragmentActivity() {
         list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
                 val lm = rv.layoutManager as LinearLayoutManager
-                if (!loading && lm.findLastCompletelyVisibleItemPosition() >= entries.size - 3) {
+                if (!loading && lm.findLastCompletelyVisibleItemPosition() >= rows.size - 3) {
                     loadPage()
                 }
             }
         })
+        lifecycleScope.launch {
+            DblayerStore.ready.await()
+            renderDb()
+        }
         loadPage()
+    }
+
+    private suspend fun renderDb() {
+        val loaded = DbHistoryEntry.recent.read()
+        rows.clear()
+        rows.addAll(loaded)
+        emptyView.setText(R.string.history_empty)
+        emptyView.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
+        adapter.notifyDataSetChanged()
+        if (!renderedOnce && rows.isNotEmpty()) {
+            renderedOnce = true
+            // First rows arrive: fade the list in.
+            list.animate().alpha(1f).setDuration(240).start()
+        }
     }
 
     private fun loadPage() {
@@ -67,24 +89,37 @@ class HistoryActivity : FragmentActivity() {
             try {
                 val response = app.apiClient.catalog.getHistory(requestPage)
                 val items = response.history ?: emptyList()
-                val firstPage = entries.isEmpty()
-                entries.addAll(items)
+                items.forEach { upsert(it) }
                 page = requestPage + 1
-                emptyView.setText(R.string.history_empty)
-                emptyView.visibility = if (entries.isEmpty()) View.VISIBLE else View.GONE
-                adapter.notifyDataSetChanged()
-                if (firstPage) {
-                    // First page arrives: fade the list in.
-                    list.animate().alpha(1f).setDuration(240).start()
-                }
+                renderDb()
             } catch (e: Exception) {
                 android.util.Log.e("VenomooseHistory", "loadPage failed page=$requestPage", e)
-                // Show the error state instead of a silently empty screen.
-                emptyView.setText(R.string.error_server)
-                emptyView.visibility = View.VISIBLE
+                if (rows.isEmpty()) {
+                    // Error state only when the local store has nothing to show.
+                    emptyView.setText(R.string.error_server)
+                    emptyView.visibility = View.VISIBLE
+                }
             } finally {
                 loading = false
             }
+        }
+    }
+
+    private suspend fun upsert(entry: HistoryEntry) {
+        val item = entry.item ?: return
+        val apiId = (item.id ?: 0).toLong()
+        if (apiId <= 0L) return
+        val existing = DbHistoryEntry.where(DbHistoryEntry.apiId eq apiId).read()
+        val poster = item.posters?.small?.takeIf { it.isNotBlank() }
+            ?: entry.media?.thumbnail.orEmpty()
+        val year = item.year?.toLong()
+        val time = (entry.time ?: 0).toLong()
+        val duration = entry.media?.duration ?: 0L
+        val finished = item.finished == true
+        if (existing.isEmpty()) {
+            DbHistoryEntry.create(apiId, item.title, poster, year, time, duration, finished)
+        } else {
+            existing[0].update(apiId = apiId, time = time, duration = duration, finished = finished)
         }
     }
 
@@ -109,22 +144,20 @@ class HistoryActivity : FragmentActivity() {
             return EntryVH(view)
         }
 
-        override fun getItemCount(): Int = entries.size
+        override fun getItemCount(): Int = rows.size
 
         override fun onBindViewHolder(holder: EntryVH, position: Int) {
-            val entry = entries[position]
-            val item = entry.item
-            holder.title.text = item?.title.orEmpty()
+            val row = rows[position]
+            holder.title.text = row.title.orEmpty()
 
-            val year = item?.year?.toString().orEmpty()
-            val watched = entry.time ?: 0
-            val total = (entry.media?.duration ?: 0L).toInt()
+            val year = row.year?.toString().orEmpty()
+            val watched = row.time.toInt()
+            val total = row.duration.toInt()
             holder.meta.text = listOf(year, watchedText(watched, total))
                 .filter { it.isNotBlank() }
                 .joinToString(" · ")
 
-            val url = item?.posters?.small?.takeIf { it.isNotBlank() }
-                ?: entry.media?.thumbnail.orEmpty()
+            val url = row.poster.orEmpty()
             if (url.isNotBlank()) {
                 holder.poster.load(url)
             } else {
@@ -132,7 +165,7 @@ class HistoryActivity : FragmentActivity() {
             }
             holder.progress.progress = if (total > 0) watched * 100 / total else 0
 
-            val itemId = item?.id ?: 0
+            val itemId = row.apiId.toInt()
             holder.itemView.setOnClickListener {
                 if (itemId > 0) {
                     startActivity(Intent(this@HistoryActivity, InfoActivity::class.java).apply {

@@ -129,9 +129,11 @@ data class WatchingListResponse(
 
 @Serializable
 data class WatchStateResponse(
-    val status: Int?,
-    val watched: Int?,
-    val watching: pub.kinopub.venomoose.model.WatchMark?
+    // bookmarks/add answers {"status":200} only: nullable fields still
+    // need defaults or kotlinx.serialization rejects the missing keys.
+    val status: Int? = null,
+    val watched: Int? = null,
+    val watching: pub.kinopub.venomoose.model.WatchMark? = null
 )
 
 @Serializable
