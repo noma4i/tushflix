@@ -25,6 +25,8 @@
     <string name="pause">Пауза</string>
     <string name="next_episode">Следующий эпизод</string>
     <string name="add_bookmark">Добавить в закладки</string>
+    <string name="bookmark_pick_folder">Выберите папку</string>
+    <string name="bookmark_added">Добавлено в закладки</string>
     <string name="remove_bookmark">Удалить из закладок</string>
     <string name="mark_watched">Отметить просмотренным</string>
     <string name="mark_unwatched">Убрать отметку</string>
@@ -47,6 +49,29 @@
     <string name="settings_sub_none">Без подписки</string>
     <string name="settings_version">Версия %1$s</string>
     <string name="settings_logout">Выйти из аккаунта</string>
+
+    <!-- Seasons, episodes, comments, watching, filter, speedtest -->
+    <string name="seasons_title">Сезоны</string>
+    <string name="season_row">Сезон %1$s</string>
+    <string name="episodes_count">%1$d эп.</string>
+    <string name="seasons_empty">Сезонов нет</string>
+    <string name="episodes_title">Эпизоды</string>
+    <string name="episodes_empty">Эпизодов нет</string>
+    <string name="comments_title">Комментарии</string>
+    <string name="comments_empty">Комментариев нет</string>
+    <string name="isee_title">Смотрю</string>
+    <string name="isee_empty">Список просмотра пуст</string>
+    <string name="filter_title">Фильтр</string>
+    <string name="filter_genre_row">Жанр: %1$s</string>
+    <string name="filter_quality_row">Качество: %1$s</string>
+    <string name="filter_show">Показать результаты</string>
+    <string name="filter_results">Результаты</string>
+    <string name="speedtest_title">Замер скорости</string>
+    <string name="speedtest_run">Замерить</string>
+    <string name="speedtest_api">API: %1$s мс</string>
+    <string name="speedtest_cdn">CDN: %1$s МБ/с</string>
+    <string name="seasons_button">Сезоны</string>
+    <string name="episodes_button">Эпизоды</string>
 
     <!-- Catalog row titles -->
     <string name="row_movies">Фильмы</string>

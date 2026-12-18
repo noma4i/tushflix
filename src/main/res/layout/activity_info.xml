@@ -147,5 +147,37 @@
                 android:layout_weight="1"
                 android:text="@string/add_bookmark" />
         </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_sm"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btn_seasons"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/seasons_button"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btn_episodes"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="16dp"
+                android:layout_weight="1"
+                android:text="@string/episodes_button"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btn_comments"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="16dp"
+                android:layout_weight="1"
+                android:text="@string/comments_title" />
+        </LinearLayout>
     </LinearLayout>
 </FrameLayout>

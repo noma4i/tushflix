@@ -86,7 +86,12 @@ class PlayerActivity : FragmentActivity() {
 
     private fun startPlayback(item: Item) {
         val season = item.seasons?.firstOrNull()
-        val media = item.videos?.firstOrNull() ?: season?.episodes?.firstOrNull()
+        val videoId = intent.getIntExtra("video_id", 0)
+        val media = if (videoId > 0) {
+            item.videos?.firstOrNull { it.id == videoId } ?: item.videos?.firstOrNull()
+        } else {
+            item.videos?.firstOrNull()
+        } ?: season?.episodes?.firstOrNull()
         val file = media?.files?.maxByOrNull { it.height ?: 0 }
         val urls = file?.urls
 

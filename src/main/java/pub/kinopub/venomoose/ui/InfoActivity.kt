@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import androidx.appcompat.app.AlertDialog
 import coil.load
 import kotlinx.coroutines.launch
 import pub.kinopub.venomoose.R
@@ -47,7 +48,22 @@ class InfoActivity : FragmentActivity() {
         }
 
         binding.btnBookmark.setOnClickListener {
-            Toast.makeText(this, R.string.add_bookmark, Toast.LENGTH_SHORT).show()
+            showFolderPicker()
+        }
+        binding.btnSeasons.setOnClickListener {
+            startActivity(Intent(this, SeasonActivity::class.java).apply {
+                putExtra("item_id", currentItem?.id ?: 0)
+            })
+        }
+        binding.btnEpisodes.setOnClickListener {
+            startActivity(Intent(this, VideoActivity::class.java).apply {
+                putExtra("item_id", currentItem?.id ?: 0)
+            })
+        }
+        binding.btnComments.setOnClickListener {
+            startActivity(Intent(this, CommentsActivity::class.java).apply {
+                putExtra("item_id", currentItem?.id ?: 0)
+            })
         }
 
         val itemId = intent.getIntExtra("item_id", 0)
@@ -71,6 +87,44 @@ class InfoActivity : FragmentActivity() {
         }
     }
 
+    private fun showFolderPicker() {
+        val itemId = currentItem?.id ?: 0
+        if (itemId <= 0) {
+            Toast.makeText(this, R.string.error_server, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val app = application as VenomooseApp
+        lifecycleScope.launch {
+            val folders = try {
+                app.apiClient.catalog.getBookmarks().items ?: emptyList()
+            } catch (_: Exception) {
+                emptyList()
+            }
+            if (folders.isEmpty()) {
+                Toast.makeText(this@InfoActivity, R.string.bookmarks_empty, Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            AlertDialog.Builder(this@InfoActivity)
+                .setTitle(R.string.bookmark_pick_folder)
+                .setItems(folders.map { it.title ?: "" }.toTypedArray()) { _, which ->
+                    addBookmark(itemId, folders[which].id ?: 0)
+                }
+                .show()
+        }
+    }
+
+    private fun addBookmark(itemId: Int, folderId: Int) {
+        val app = application as VenomooseApp
+        lifecycleScope.launch {
+            try {
+                app.apiClient.catalog.addBookmarkItem(itemId, folderId)
+                Toast.makeText(this@InfoActivity, R.string.bookmark_added, Toast.LENGTH_SHORT).show()
+            } catch (_: Exception) {
+                Toast.makeText(this@InfoActivity, R.string.error_server, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     private fun bind(item: Item) {
         binding.infoTitle.text = item.title ?: ""
         binding.infoYear.text = item.year?.toString() ?: ""
@@ -87,6 +141,10 @@ class InfoActivity : FragmentActivity() {
         binding.infoDirector.text = item.director ?: ""
         val posterUrl = item.posters?.big?.takeIf { it.isNotBlank() }
             ?: item.posters?.medium.orEmpty()
+        binding.btnSeasons.visibility =
+            if (!item.seasons.isNullOrEmpty()) android.view.View.VISIBLE else android.view.View.GONE
+        binding.btnEpisodes.visibility =
+            if ((item.videos?.size ?: 0) > 1) android.view.View.VISIBLE else android.view.View.GONE
         val backdropUrl = item.posters?.wide?.takeIf { it.isNotBlank() } ?: posterUrl
         if (backdropUrl.isNotBlank()) {
             binding.infoBackdrop.load(backdropUrl) { crossfade(400) }

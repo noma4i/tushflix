@@ -66,6 +66,10 @@ class BrowseFragment : BrowseFragment() {
                             startActivity(Intent(act, CollectionsActivity::class.java))
                         MenuTarget.TV ->
                             startActivity(Intent(act, TVActivity::class.java))
+                        MenuTarget.SEEING ->
+                            startActivity(Intent(act, ISeeActivity::class.java))
+                        MenuTarget.FILTER ->
+                            startActivity(Intent(act, FilterActivity::class.java))
                         MenuTarget.SETTINGS ->
                             startActivity(Intent(act, SettingsActivity::class.java))
                     }
@@ -198,17 +202,19 @@ class ItemCardPresenter : Presenter() {
 }
 
 /** Left menu sections; click on a marker card opens the section screen. */
-enum class MenuTarget { HISTORY, SEARCH, BOOKMARKS, COLLECTIONS, TV, SETTINGS }
+enum class MenuTarget { HISTORY, SEARCH, BOOKMARKS, COLLECTIONS, TV, SEEING, FILTER, SETTINGS }
 
 /** Marker card in a menu row; holds the section to open. */
 data class MenuCard(val target: MenuTarget)
 
 private val MENU_TARGETS = listOf(
     MenuTarget.HISTORY,
+    MenuTarget.SEEING,
     MenuTarget.SEARCH,
     MenuTarget.BOOKMARKS,
     MenuTarget.COLLECTIONS,
     MenuTarget.TV,
+    MenuTarget.FILTER,
     MenuTarget.SETTINGS,
 )
 
@@ -218,5 +224,7 @@ private fun menuTitleRes(target: MenuTarget): Int = when (target) {
     MenuTarget.BOOKMARKS -> R.string.bookmarks_title
     MenuTarget.COLLECTIONS -> R.string.collections_title
     MenuTarget.TV -> R.string.tv_title
+    MenuTarget.SEEING -> R.string.isee_title
+    MenuTarget.FILTER -> R.string.filter_title
     MenuTarget.SETTINGS -> R.string.settings_title
 }

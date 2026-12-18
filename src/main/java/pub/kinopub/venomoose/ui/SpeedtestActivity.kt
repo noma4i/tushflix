@@ -1,15 +1,86 @@
 package pub.kinopub.venomoose.ui
 
 import android.os.Bundle
+import android.widget.Button
+import android.widget.TextView
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import pub.kinopub.venomoose.R
+import pub.kinopub.venomoose.VenomooseApp
+import pub.kinopub.venomoose.api.ApiClient
+import java.util.concurrent.TimeUnit
 
 /**
- * Server speed test. Old app: SpeedtestActivity (singleTop).
- * Optional — skip in initial release.
+ * Speed check: API round trip and poster download speed from the CDN.
  */
-class SpeedtestActivity : androidx.fragment.app.FragmentActivity() {
+class SpeedtestActivity : FragmentActivity() {
+
+    private lateinit var apiRow: TextView
+    private lateinit var cdnRow: TextView
+    private lateinit var runButton: Button
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .build()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_speedtest)
+        setContentView(R.layout.activity_settings)
+        findViewById<TextView>(R.id.screen_title).setText(R.string.speedtest_title)
+        apiRow = findViewById(R.id.settings_user)
+        cdnRow = findViewById(R.id.settings_subscription)
+        findViewById<TextView>(R.id.settings_version).visibility = android.view.View.GONE
+        runButton = findViewById(R.id.settings_logout)
+        runButton.setText(R.string.speedtest_run)
+        runButton.setOnClickListener { run() }
+    }
+
+    private fun run() {
+        runButton.isEnabled = false
+        apiRow.setText(R.string.loading)
+        cdnRow.setText("")
+        val app = application as VenomooseApp
+        lifecycleScope.launch {
+            try {
+                val apiMs = measureApi(app)
+                apiRow.text = getString(R.string.speedtest_api, apiMs)
+                val cdn = measureCdn(app)
+                cdnRow.text = getString(R.string.speedtest_cdn, cdn)
+            } catch (_: Exception) {
+                cdnRow.setText(R.string.error_server)
+            } finally {
+                runButton.isEnabled = true
+            }
+        }
+    }
+
+    private suspend fun measureApi(app: VenomooseApp): Long = withContext(Dispatchers.IO) {
+        var total = 0L
+        repeat(3) {
+            val started = System.nanoTime()
+            client.newCall(Request.Builder().url("${ApiClient.BASE_URL}/api/v1/items/main?page=1").build())
+                .execute().use { response -> response.body?.string() }
+            total += (System.nanoTime() - started) / 1_000_000
+        }
+        total / 3
+    }
+
+    private suspend fun measureCdn(app: VenomooseApp): String = withContext(Dispatchers.IO) {
+        val items = app.apiClient.catalog.getItems(type = "movie", page = 1).items ?: emptyList()
+        val url = items.firstOrNull()?.posters?.medium?.takeIf { it.isNotBlank() }
+        if (url == null) return@withContext getString(R.string.error_server)
+        val started = System.nanoTime()
+        val bytes = client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+            response.body?.bytes() ?: ByteArray(0)
+        }
+        val elapsedSec = (System.nanoTime() - started) / 1_000_000_000.0
+        if (elapsedSec <= 0 || bytes.isEmpty()) return@withContext getString(R.string.error_server)
+        val mibPerSec = bytes.size / (1024.0 * 1024.0) / elapsedSec
+        "%.2f".format(mibPerSec)
     }
 }
