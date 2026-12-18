@@ -7,9 +7,8 @@ import pub.tushflix.TushflixApp
 import pub.tushflix.databinding.ActivityLaunchBinding
 
 /**
- * Launcher activity. Checks activation status and navigates accordingly.
- * Old app: LaunchActivity (singleTop, exported).
- * If not activated -> ActivateActivity. If activated -> RootActivity.
+ * Launcher activity (singleTop, exported). Checks activation status and
+ * navigates: not activated -> ActivateActivity, activated -> RootActivity.
  */
 class LaunchActivity : androidx.appcompat.app.AppCompatActivity() {
 

@@ -29,19 +29,16 @@ import kotlin.math.abs
  *  - Hardware decoding only: extension renderers off, no software fallback.
  *    Software decode + software audio DSP is the slow path on this SoC.
  *  - Audio loudness normalization is NOT software DSP in-app: ITU-R BS.1770
- *    FFT normalization is too slow for the BRAVIA CPU, and the old app
- *    (com.kinopub 1.34) had no normalization at all (grep of decompiled
- *    sources: no LoudnessEnhancer/Equalizer under com.kinopub). The TV
- *    system loudness path is the fast option; the app requests the movie
- *    audio path via CONTENT_TYPE_MOVIE so the system pipeline applies.
+ *    FFT normalization is too slow for the BRAVIA CPU. The TV system
+ *    loudness path is the fast option; the app requests the movie audio
+ *    path via CONTENT_TYPE_MOVIE so the system pipeline applies.
  *    In-app normalization would need a LoudnessEnhancer on the player
- *    audio session - tracked in STATUS.md, unverified on this Media3.
+ *    audio session - unverified on this Media3.
  *  - Buffer 10-30 s for slow network + CPU (DefaultLoadControl).
  *  - Progress reported every 30 s from a coroutine scope, no extra threads.
  *
- * Stream URL choice follows the old app (v5/g0.java): pick the file by
- * quality (best = largest height), then the URL by streaming type
- * (default hls4, fallback hls; hls2; http).
+ * Stream URL choice: pick the file by quality (best = largest height),
+ * then the URL by streaming type (default hls4, fallback hls; hls2; http).
  */
 @OptIn(UnstableApi::class)
 class TushflixPlayer(

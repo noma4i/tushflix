@@ -18,10 +18,9 @@ import pub.tushflix.model.StreamUrls
 import pub.tushflix.player.TushflixPlayer
 
 /**
- * Fullscreen player. Old app: PlayerActivity (singleTop, excludeFromRecents,
- * Picture-in-Picture, sensorLandscape). Media3 PlayerView provides controls.
- * Movie: plays item.videos[0]. Series: first season, first episode
- * (season/episode picker: later step, STATUS.md).
+ * Fullscreen player (singleTop, excludeFromRecents, sensorLandscape).
+ * Media3 PlayerView provides controls. Movie: plays item.videos[0].
+ * Series: first season, first episode, or the video_id extra.
  */
 class PlayerActivity : FragmentActivity() {
 

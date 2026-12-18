@@ -18,11 +18,9 @@ import io.ktor.serialization.kotlinx.json.json
  *  - oauth: no token, api/oauth2
  *  - api2:  no token, api2/v1.1
  *
- * Base URL: http://cdn-service.online (old app c6/a.java:778, reversed Base64).
- * Timeouts from the old app (120/60, 30/30, 20/15 s) are a TODO: the Ktor 3
- * engine timeout API is unverified; defaults apply until a device run proves
- * the right call. No request logging: the old app logged tokens in plain
- * text (API.md defect 7) - the rewrite does not replicate that.
+ * Base URL: http://cdn-service.online.
+ * Timeouts: Ktor defaults apply until a device run proves the right call.
+ * No request logging: tokens must stay out of logs.
  */
 class ApiClient private constructor(private val context: Context) {
 

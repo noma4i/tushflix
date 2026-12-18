@@ -4,10 +4,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * Episode or video within an item (movie / series episode).
- * Maps to v5/u (Episode) and v5/q1 (Video) — same fields.
- * Old app used both: Item.videos -> List<Video>, Season.episodes -> List<Episode>.
- * They have identical fields: we keep one class with two type aliases.
+ * Episode or video within an item (movie / series episode). The API sends
+ * the same shape for both; one class with two type aliases covers them.
  */
 @Serializable
 data class MediaItem(

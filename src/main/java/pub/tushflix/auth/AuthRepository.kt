@@ -8,10 +8,9 @@ import pub.tushflix.data.TokenStore
 
 /**
  * OAuth2 device flow + token persistence.
- * Old app behavior (API.md section 2):
- *  - poll every (interval + 3) s until expires_in; window 600 s
- *  - token expiry stored as now + expires_in - 60 s (n5/c.java:80)
- *  - refresh failure clears both tokens (x0/l.java)
+ *  - poll every (interval + 3) s until the 600 s window ends
+ *  - token expiry stored as now + expires_in - 60 s
+ *  - refresh failure clears both tokens
  * Device notification (device/notify) lives in MainRepository; the
  * activation screen calls it after saving tokens.
  */
@@ -35,9 +34,7 @@ class AuthRepository(
 
     /**
      * Poll until the user activates on the website or the window ends.
-     * Server errors keep the loop running until the deadline (old app
-     * ignored 429/504; the pending-state contract is undocumented,
-     * API.md section 8 open items).
+     * Server errors keep the loop running until the deadline.
      */
     suspend fun pollForToken(deviceCode: String, username: String, interval: Int): Token {
         val deadline = System.currentTimeMillis() + MAX_ACTIVATION_MS
@@ -78,7 +75,7 @@ class AuthRepository(
 
     fun clearTokens() = tokens.clear()
 
-    /** Refresh; on failure clear tokens (old app x0/l.java behavior). */
+    /** Refresh; on failure clear tokens. */
     suspend fun refreshToken(): Token? {
         val stored = getRefreshToken() ?: return null
         return try {

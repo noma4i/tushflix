@@ -1,5 +1,3 @@
-original/
-decompiled/
 .gradle/
 build/
 .idea/
@@ -10,6 +8,3 @@ keystore.properties
 *.keystore
 obfuscation.map
 .DS_Store
-SPEC.md
-STATUS.md
-local-tokens/

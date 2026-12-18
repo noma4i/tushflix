@@ -40,7 +40,7 @@ class MainRepository(
     suspend fun getDeviceInfo(): DeviceResponse =
         client.get("${ApiClient.BASE_URL}/api/v1/device/info").body()
 
-    /** Old app left this response untyped (Object). */
+    /** Server response shape is free-form here; kept untyped. */
     suspend fun getDeviceRaw(): HttpResponse =
         client.get("${ApiClient.BASE_URL}/api/v1/device/device")
 
@@ -81,9 +81,8 @@ class MainRepository(
     // --- Catalog ---
 
     /**
-     * One catalog query. The old app had three getItems overloads; two of
-     * them clash on the JVM (same erased signature), so optional parameters
-     * replace them. `conditions` repeats as conditions[]=<expr>.
+     * One catalog query with optional parameters instead of overloads.
+     * `conditions` repeats as conditions[]=<expr>.
      */
     suspend fun getItems(
         type: String,
@@ -165,7 +164,7 @@ class MainRepository(
             parameter("id", id.toString())
         }.body()
 
-    /** Old app left this response untyped (Object). */
+    /** Server response shape is free-form here; kept untyped. */
     suspend fun getTrailerUrl(sid: String): HttpResponse =
         client.get("${ApiClient.BASE_URL}/api/v1/items/trailer") {
             parameter("sid", sid)

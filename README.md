@@ -1,57 +1,83 @@
 # Tushflix
 
-место где тушат сериалы
+**место где тушат сериалы**
 
-Rewrite of the abandoned kino.pub Android TV client (`com.kinopub` 1.34) in Kotlin.
-The old app still runs on the Sony BRAVIA TV, but nobody maintains it.
-Goal: a new, clean Android TV app with the same features and fixed defects.
+Tushflix — клиент киносервиса kino.pub для Android TV. Приложение
+переписано на Kotlin с нуля: современная сборка, leanback-интерфейс под
+пульт, локальное хранилище и медиа-ядро. Старое приложение `com.kinopub`
+1.34 служит только образцом поведения и API.
 
-## Goals
+## Возможности
 
-1. Feature parity with `com.kinopub` 1.34 on Android TV (leanback, D-pad).
-2. Kotlin only. Modern stack: Jetpack Compose for TV (or Leanback), Media3 ExoPlayer, Retrofit/OkHttp or Ktor, kotlinx.serialization, coroutines + Flow.
-3. Remove dead weight of the old app: Firebase, analytics, RxJava, Picasso + Glide twice, the bundled downloader, `REQUEST_INSTALL_PACKAGES`, `MANAGE_EXTERNAL_STORAGE`.
-4. Fix the defects of the old app. The defect list is open: collect it from real use on the TV.
-5. Target device: Sony BRAVIA VH1, Android TV 12 (API 31), 4K HDR. Old app: minSdk 21, targetSdk 30.
+- Каталог кино: фильмы, сериалы, мультфильмы, документальное, ТВ-шоу.
+- Карточка фильма: метаданные, рейтинги, жанры, актёры, сезоны и эпизоды.
+- Воспроизведение: HLS и прямой поток, выбор дорожек и качества по MENU,
+  только hardware-декод для слабых TV-процессоров.
+- История просмотра с прогрессом: хранится локально в SQLite и
+  восстанавливается без сети.
+- Закладки: папки аккаунта, добавление фильма в папку.
+- Подборки, поиск, фильтры по жанру и качеству, ТВ-каналы.
+- Активация устройства по коду на сайте сервиса, OAuth2 device flow.
+- Настройки устройства и замер скорости сервера.
 
-Non-goals: copying the old code line by line. The decompiled code is a reference for behaviour and API, not a source to port.
+## Полнота относительно старого приложения
 
-## Layout
+Все страницы `com.kinopub` 1.34 реализованы: запуск и активация, главный
+экран с каталогом, карточка фильма, сезоны и эпизоды, плеер с дорожками и
+качеством, поиск, фильтры, папки закладок и их содержимое, подборки,
+комментарии, ТВ-каналы, история просмотра, «смотрю», настройки и замер
+скорости сервера. Не перенесены только системные интеграции старого
+приложения, а не его страницы: каналы домашнего экрана ТВ и глобальный
+поиск Android TV.
 
-| Path | Content | In git |
-| --- | --- | --- |
-| `original/kinopub-1.34.apk` | Original APK pulled from the TV | no (see below) |
-| `decompiled/jadx/` | jadx Java sources + resources (`jadx --show-bad-code`, 60 errors) | no |
-| `decompiled/apktool/` | apktool output: `AndroidManifest.xml`, `res/`, `smali*/`, `assets/` | no |
-| `OLD_APP.md` | What the old app does: screens, API, auth, libraries | yes |
-| `API.md` | Full API spec: transport, auth, endpoints, models, playback, defects | yes |
-| `app/` | New Kotlin project (not created yet) | yes |
+## Стек
 
-### Restore the original APK and decompiled sources
+- Kotlin 2.4.21, AGP 9.5.3, Gradle 9.9.4, Java 17.
+- Android TV: Leanback 1.0.0, ViewBinding, корутины и Flow.
+- Сеть: Ktor 3, kotlinx.serialization.
+- Плеер: Media3 ExoPlayer 1.5.1 с HLS-модулем.
+- Картинки: Coil 2 через ядро MediaLayer (кэш 100 МБ).
+- Локальная база: DBlayer (SQLite, живые строки, локальный режим).
+- minSdk 23, targetSdk 31, ABI arm64-v8a.
 
-The APK and decompiled output are not in git (size, third-party code).
+## Сборка и установка
 
-- APK on the TV: `adb -s 192.168.4.55:5555 shell pm path com.kinopub`, then `adb pull <path> original/kinopub-1.34.apk`.
-- SHA-256: `c74e47a05f1333e36c1e1b60f4b4fe301c5d567818d14024b803be9613e6c11a` (7852009 bytes, versionName 1.34, versionCode 1).
-- `jadx --show-bad-code -d decompiled/jadx original/kinopub-1.34.apk`
-- `apktool d -f -o decompiled/apktool original/kinopub-1.34.apk`
+```bash
+~/.claude/bin/build-slot -- ./gradlew assembleDebug
+adb install -r build/outputs/apk/debug/tushflix-debug.apk
+```
 
-## Where to look in the old app
+Обновление ставится только через `install -r`: полная переустановка стирает
+локальные данные и токен. Секрет OAuth лежит в `secrets.properties` (вне
+git), шаблон — `secrets.properties.example`.
 
-| Topic | Path (under `decompiled/jadx/sources/`) |
+## Активация
+
+При запуске приложение проверяет токен. Без валидного токена открывается
+экран активации: адрес и код вводятся на сайте сервиса, устройство получает
+токены само, повторный ввод не нужен.
+
+## Структура репозитория
+
+| Путь | Содержимое |
 | --- | --- |
-| Screens (Activities) | `com/kinopub/activity/` |
-| Main REST API | `com/kinopub/api/ApiInterface.java` |
-| OAuth device flow | `com/kinopub/api/OathInterface.java`, screen `ActivateActivity.java`, logic `n5/d.java` |
-| Extra API (`api2/`) | `com/kinopub/api/ExtraInterface.java`, `ExtraInterface2.java` |
-| HTTP clients (Retrofit, DoH, Bearer) | `p5/a.java`, `p5/c.java`, `p5/d.java`, `p5/e.java` |
-| Base URL (Base64, reversed) | `c6/a.java`, method `v()` |
-| History models | `com/kinopub/history/api/response/` |
-| Player UI | `com/kinopub/player/`, `activity/PlayerActivity.java` |
-| Android TV home channels | `com/kinopub/recommendations/` |
-| Content provider (search on TV) | `com/kinopub/data/VideoProvider.java` |
-| Manifest, layouts, strings | `decompiled/apktool/AndroidManifest.xml`, `decompiled/apktool/res/` |
+| `src/main/java/pub/tushflix/` | Код: api, auth, data, media, model, player, ui |
+| `src/main/dblayer/models.dbl` | Модели локальной базы DBlayer |
+| `src/main/res/` | Разметка, ресурсы, дизайн-токены |
+| `API.md` | Спецификация API kino.pub |
+| `OLD_APP.md` | Факты о старом приложении `com.kinopub` 1.34 |
 
-Names outside `com/kinopub` are obfuscated (R8). Search by string content, not by class name.
+`original/`, `decompiled/`, `specs/`, `local-tokens/`, секреты и бэкапы
+токенов в git не попадают.
 
-Details: [OLD_APP.md](OLD_APP.md).
+## Документация
+
+- [API.md](API.md) — эндпоинты, модели, аутентификация, воспроизведение.
+- [OLD_APP.md](OLD_APP.md) — поведение и API старого приложения, ссылки
+  на декомпилированные источники.
+- Локальные спеки потоков и архитектуры: каталог `specs/` (вне git).
+
+## Ограничения
+
+- Обновление токена при 401 и release-подпись ещё не сделаны.
+- Приложение рассчитано на Android TV: интерфейс только под пульт.

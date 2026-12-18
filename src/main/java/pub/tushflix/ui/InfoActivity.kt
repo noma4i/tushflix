@@ -14,9 +14,9 @@ import pub.tushflix.databinding.ActivityInfoBinding
 import pub.tushflix.model.Item
 
 /**
- * Item details screen. Old app: InfoActivity (singleTop, parent RootActivity).
- * Loads one item from api/v1/items/{id} and shows metadata. Play opens
- * PlayerActivity. Bookmark add needs a folder picker: later step (STATUS.md).
+ * Item details screen (singleTop). Loads one item from api/v1/items/{id}
+ * and shows metadata. Play opens PlayerActivity; the bookmark button opens
+ * a folder picker dialog and adds the item to the chosen folder.
  */
 class InfoActivity : FragmentActivity() {
 

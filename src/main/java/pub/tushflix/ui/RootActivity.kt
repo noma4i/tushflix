@@ -5,7 +5,7 @@ import android.os.Bundle
 import pub.tushflix.R
 
 /**
- * Main screen container. Old app: RootActivity (singleTask).
+ * Main screen container (singleTask launcher host).
  * Leanback 1.0.0 BrowseFragment is a framework android.app.Fragment
  * (javap: BrandedFragment extends android.app.Fragment), so the host must
  * be a framework Activity with the framework FragmentManager.

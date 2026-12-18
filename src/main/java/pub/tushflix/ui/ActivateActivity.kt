@@ -14,12 +14,10 @@ import pub.tushflix.api.Token
 import pub.tushflix.databinding.ActivityActivateBinding
 
 /**
- * Activation screen. Old app: ActivateActivity (transparent theme, singleTop).
- * Old defect: always showed http://kino.pub/device, ignoring the
- * verification_uri from the API. We prefer the API value and keep the old
- * URL only as a fallback.
- * Flow: device code -> show URL + user_code -> poll -> save tokens ->
- * notify device -> RootActivity.
+ * Activation screen (singleTop). Device code flow: show URL + user_code,
+ * poll for the token, save tokens, notify the device, open RootActivity.
+ * The API verification_uri is preferred; the fixed kino.pub/device URL is
+ * only a fallback.
  */
 class ActivateActivity : FragmentActivity() {
 

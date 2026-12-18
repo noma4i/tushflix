@@ -3,9 +3,7 @@ package pub.tushflix.data
 import android.content.Context
 
 /**
- * Token persistence (access/refresh/expiry/device id).
- * Old app stored the same four values in SharedPreferences; one small
- * store replaces the RxJava + Room sprawl.
+ * Token persistence (access/refresh/expiry/device id) in SharedPreferences.
  */
 class TokenStore(context: Context) {
 
