@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Item details screen (InfoActivity). TV layout: wide backdrop art with
-     scrim behind, poster left, metadata right, buttons fixed at bottom. -->
+<!-- Item details screen (InfoActivity). Full-screen backdrop under left and
+     bottom scrims, metadata column on the left, action row bottom-left. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
@@ -9,7 +10,7 @@
         android:id="@+id/info_backdrop"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:alpha="0.45"
+        android:alpha="1"
         android:contentDescription="@null"
         android:scaleType="centerCrop"
         android:src="@drawable/tv_banner" />
@@ -17,167 +18,230 @@
     <View
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@drawable/info_scrim" />
+        android:background="@drawable/hero_scrim_left" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/hero_scrim_bottom" />
 
     <LinearLayout
         android:id="@+id/info_content"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:padding="@dimen/screen_margin_h">
+        android:paddingStart="@dimen/screen_margin_h"
+        android:paddingTop="@dimen/screen_margin_h"
+        android:paddingEnd="@dimen/screen_margin_h"
+        android:paddingBottom="40dp">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:weightSum="1">
 
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="@dimen/info_poster_width"
-                android:layout_height="match_parent"
-                android:layout_marginEnd="32dp"
-                app:cardBackgroundColor="@color/tushflix_card_bg"
-                app:cardCornerRadius="@dimen/card_corner"
-                app:cardElevation="0dp"
-                xmlns:app="http://schemas.android.com/apk/res-auto">
+        <LinearLayout
+            android:id="@+id/info_column"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="0.55"
+            android:orientation="vertical">
 
-                <ImageView
-                    android:id="@+id/info_poster"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:scaleType="centerCrop"
-                    android:src="@drawable/tv_banner" />
-            </com.google.android.material.card.MaterialCardView>
+            <TextView
+                android:id="@+id/info_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/tushflix_text"
+                android:textSize="@dimen/text_hero_title"
+                android:textStyle="bold" />
 
-            <ScrollView
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:fillViewport="true"
-                android:scrollbars="none">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_md"
+                android:orientation="horizontal">
 
-                <LinearLayout
-                    android:layout_width="match_parent"
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/chip_year"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical">
+                    android:visibility="gone"
+                    app:cardBackgroundColor="@color/tushflix_chip_bg"
+                    app:cardCornerRadius="14dp"
+                    app:cardElevation="0dp">
 
                     <TextView
-                        android:id="@+id/info_title"
-                        android:layout_width="match_parent"
+                        android:id="@+id/info_year"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:paddingStart="12dp"
+                        android:paddingTop="4dp"
+                        android:paddingEnd="12dp"
+                        android:paddingBottom="4dp"
                         android:textColor="@color/tushflix_text"
-                        android:textSize="@dimen/text_title"
-                        android:textStyle="bold" />
+                        android:textSize="13sp" />
+                </com.google.android.material.card.MaterialCardView>
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/space_md"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:id="@+id/info_year"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:textColor="@color/tushflix_text_muted"
-                            android:textSize="@dimen/text_meta" />
-
-                        <TextView
-                            android:id="@+id/info_rating"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="16dp"
-                            android:textColor="@color/tushflix_accent"
-                            android:textSize="@dimen/text_meta" />
-                    </LinearLayout>
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/chip_kp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:visibility="gone"
+                    app:cardBackgroundColor="@color/tushflix_chip_bg"
+                    app:cardCornerRadius="14dp"
+                    app:cardElevation="0dp">
 
                     <TextView
-                        android:id="@+id/info_genres"
-                        android:layout_width="match_parent"
+                        android:id="@+id/info_kp"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/space_md"
-                        android:textColor="@color/tushflix_text_muted"
-                        android:textSize="15sp" />
-
-                    <TextView
-                        android:id="@+id/info_plot"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/space_xl"
+                        android:paddingStart="12dp"
+                        android:paddingTop="4dp"
+                        android:paddingEnd="12dp"
+                        android:paddingBottom="4dp"
                         android:textColor="@color/tushflix_text"
-                        android:textSize="@dimen/text_body" />
+                        android:textSize="13sp" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/chip_imdb"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:visibility="gone"
+                    app:cardBackgroundColor="@color/tushflix_chip_bg"
+                    app:cardCornerRadius="14dp"
+                    app:cardElevation="0dp">
 
                     <TextView
-                        android:id="@+id/info_cast"
-                        android:layout_width="match_parent"
+                        android:id="@+id/info_imdb"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/space_lg"
-                        android:textColor="@color/tushflix_text_muted"
-                        android:textSize="15sp" />
+                        android:paddingStart="12dp"
+                        android:paddingTop="4dp"
+                        android:paddingEnd="12dp"
+                        android:paddingBottom="4dp"
+                        android:textColor="@color/tushflix_text"
+                        android:textSize="13sp" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/chip_quality"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:visibility="gone"
+                    app:cardBackgroundColor="@color/tushflix_chip_bg"
+                    app:cardCornerRadius="14dp"
+                    app:cardElevation="0dp">
 
                     <TextView
-                        android:id="@+id/info_director"
-                        android:layout_width="match_parent"
+                        android:id="@+id/info_quality"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:textColor="@color/tushflix_text_muted"
-                        android:textSize="15sp" />
-                </LinearLayout>
-            </ScrollView>
+                        android:paddingStart="12dp"
+                        android:paddingTop="4dp"
+                        android:paddingEnd="12dp"
+                        android:paddingBottom="4dp"
+                        android:textColor="@color/tushflix_text"
+                        android:textSize="13sp" />
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/info_genres"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_md"
+                android:textColor="@color/tushflix_text_muted"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/info_plot"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_lg"
+                android:ellipsize="end"
+                android:maxLines="6"
+                android:textColor="@color/tushflix_text"
+                android:textSize="@dimen/text_hero_plot" />
+
+            <TextView
+                android:id="@+id/info_cast"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_lg"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:textColor="@color/tushflix_text_muted"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/info_director"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:textColor="@color/tushflix_text_muted"
+                android:textSize="14sp" />
+        </LinearLayout>
         </LinearLayout>
 
         <LinearLayout
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:orientation="horizontal">
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_play"
-                android:layout_width="0dp"
+                style="@style/Widget.Tushflix.Button.Primary"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/play" />
+                android:text="@string/play"
+                app:icon="@drawable/ic_play" />
 
-            <Button
-                android:id="@+id/btn_bookmark"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:layout_weight="1"
-                android:text="@string/add_bookmark" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_sm"
-            android:orientation="horizontal">
-
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_seasons"
-                android:layout_width="0dp"
+                style="@style/Widget.Tushflix.Button.Secondary"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
+                android:layout_marginStart="12dp"
                 android:text="@string/seasons_button"
-                android:visibility="gone" />
+                android:visibility="gone"
+                app:icon="@drawable/ic_seasons" />
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_episodes"
-                android:layout_width="0dp"
+                style="@style/Widget.Tushflix.Button.Secondary"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:layout_weight="1"
+                android:layout_marginStart="12dp"
                 android:text="@string/episodes_button"
-                android:visibility="gone" />
+                android:visibility="gone"
+                app:icon="@drawable/ic_episodes" />
 
-            <Button
-                android:id="@+id/btn_comments"
-                android:layout_width="0dp"
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_bookmark"
+                style="@style/Widget.Tushflix.Button.Secondary"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:layout_weight="1"
-                android:text="@string/comments_title" />
+                android:layout_marginStart="12dp"
+                android:text="@string/add_bookmark"
+                app:icon="@drawable/ic_bookmark_add" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_comments"
+                style="@style/Widget.Tushflix.Button.Secondary"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:text="@string/comments_title"
+                app:icon="@drawable/ic_comments" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

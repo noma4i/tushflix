@@ -2,6 +2,8 @@ package pub.tushflix.ui
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
+import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
@@ -128,18 +130,20 @@ class InfoActivity : FragmentActivity() {
 
     private fun bind(item: Item) {
         binding.infoTitle.text = item.title ?: ""
-        binding.infoYear.text = item.year?.toString() ?: ""
-        binding.infoRating.text = buildString {
-            item.kinopoiskRating?.let { append("KP ").append(it) }
-            item.imdbRating?.let {
-                if (isNotEmpty()) append(" / ")
-                append("IMDB ").append(it)
-            }
-        }
+        bindChip(binding.chipYear, binding.infoYear, item.year?.takeIf { it != 0 }?.toString())
+        bindChip(
+            binding.chipKp, binding.infoKp,
+            item.kinopoiskRating?.takeIf { it != 0.0 }?.let { "KP $it" }
+        )
+        bindChip(
+            binding.chipImdb, binding.infoImdb,
+            item.imdbRating?.takeIf { it != 0.0 }?.let { "IMDB $it" }
+        )
+        bindChip(binding.chipQuality, binding.infoQuality, item.quality)
         binding.infoGenres.text = item.genres?.joinToString(", ") { it.title ?: "" } ?: ""
         binding.infoPlot.text = item.plot ?: ""
-        binding.infoCast.text = item.cast ?: ""
-        binding.infoDirector.text = item.director ?: ""
+        bindLabeled(binding.infoCast, R.string.info_cast_label, item.cast)
+        bindLabeled(binding.infoDirector, R.string.info_director_label, item.director)
         val posterUrl = item.posters?.big?.takeIf { it.isNotBlank() }
             ?: item.posters?.medium.orEmpty()
         binding.btnSeasons.visibility =
@@ -150,8 +154,24 @@ class InfoActivity : FragmentActivity() {
         if (backdropUrl.isNotBlank()) {
             binding.infoBackdrop.load(backdropUrl) { crossfade(400) }
         }
-        if (posterUrl.isNotBlank()) {
-            binding.infoPoster.load(posterUrl) { crossfade(300) }
+        binding.btnPlay.requestFocus()
+    }
+
+    private fun bindChip(chip: View, label: TextView, value: String?) {
+        if (value.isNullOrBlank()) {
+            chip.visibility = View.GONE
+        } else {
+            label.text = value
+            chip.visibility = View.VISIBLE
+        }
+    }
+
+    private fun bindLabeled(view: TextView, labelRes: Int, value: String?) {
+        if (value.isNullOrBlank()) {
+            view.visibility = View.GONE
+        } else {
+            view.text = "${getString(labelRes)}: $value"
+            view.visibility = View.VISIBLE
         }
     }
 }
