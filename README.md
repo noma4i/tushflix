@@ -38,7 +38,7 @@ Tushflix — клиент киносервиса kino.pub для Android TV. П�
 - Плеер: Media3 ExoPlayer 1.5.1 с HLS-модулем.
 - Картинки: Coil 2 через ядро MediaLayer (кэш 100 МБ).
 - Локальная база: DBlayer (SQLite, живые строки, локальный режим).
-- minSdk 23, targetSdk 31, ABI arm64-v8a.
+- minSdk 23, targetSdk 31, ABI armeabi-v7a (BRAVIA) и arm64-v8a (эмулятор).
 
 ## Сборка и установка
 

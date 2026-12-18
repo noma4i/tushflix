@@ -38,9 +38,9 @@ android {
             "\"${secretsProperties.getProperty("oauth.client.secret", "")}\""
         )
 
-        // Native libraries of MediaLayer and DBlayer: TV and emulator are arm64.
+        // Native libraries of MediaLayer and DBlayer: BRAVIA VH1 userspace is armeabi-v7a only, emulator is arm64.
         ndk {
-            abiFilters += listOf("arm64-v8a")
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
         }
     }
 
