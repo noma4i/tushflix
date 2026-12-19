@@ -1,6 +1,6 @@
 # Tushflix
 
-<p align="center"><img src="design/brand/tushflix-logo.svg" width="280" alt="Tushflix — место, где тушат сериалы"></p>
+<p align="center"><img src="design/brand/tushflix-logo-readme.png" width="380" alt="Tushflix — место, где тушат сериалы"></p>
 
 Tushflix — клиент киносервиса kino.pub для Android TV. Приложение написано
 на Kotlin с нуля и управляется только пультом. Старое приложение
