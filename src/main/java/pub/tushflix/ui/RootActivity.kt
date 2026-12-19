@@ -33,6 +33,10 @@ class RootActivity : FragmentActivity() {
     private var heroJob: Job? = null
     private var shownItemId: Int? = null
 
+    /** True after the first D-pad key press on this screen; rows stop moving the selection then. */
+    var userMoved = false
+        private set
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_root)
@@ -83,6 +87,7 @@ class RootActivity : FragmentActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) {
+            if (event.keyCode in DPAD_KEYS) userMoved = true
             val rows = supportFragmentManager.findFragmentById(R.id.rows_container) as? HomeRowsFragment
             when (event.keyCode) {
                 KeyEvent.KEYCODE_DPAD_LEFT ->
@@ -101,5 +106,12 @@ class RootActivity : FragmentActivity() {
         const val HERO_DEBOUNCE_MS = 250L
         const val BACKDROP_FADE_MS = 300
         const val TEXT_FADE_MS = 150L
+        val DPAD_KEYS = setOf(
+            KeyEvent.KEYCODE_DPAD_UP,
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_DPAD_RIGHT,
+            KeyEvent.KEYCODE_DPAD_CENTER
+        )
     }
 }

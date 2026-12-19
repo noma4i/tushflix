@@ -33,7 +33,6 @@ class HomeRowsFragment : RowsSupportFragment() {
 
     private var selectedRow = -1
     private var selectedCard = -1
-    private var hasSelection = false
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -43,7 +42,6 @@ class HomeRowsFragment : RowsSupportFragment() {
         setOnItemViewSelectedListener(
             OnItemViewSelectedListener { _, item, _, row ->
                 val card = item as? Item ?: return@OnItemViewSelectedListener
-                hasSelection = true
                 selectedRow = rowsAdapter.indexOf(row)
                 selectedCard = ((row as? ListRow)?.adapter as? ArrayObjectAdapter)?.indexOf(card) ?: -1
                 (activity as? RootActivity)?.onCardSelected(card)
@@ -93,8 +91,11 @@ class HomeRowsFragment : RowsSupportFragment() {
         val cards = ArrayObjectAdapter(PosterCardPresenter()).apply { addAll(0, items) }
         val header = HeaderItem(ROW_TYPES.indexOf(type).toLong(), getString(titleFor(type)))
         rowsAdapter.add(index, ListRow(header, cards))
-        if (index == 0 && !hasSelection) {
-            (activity as? RootActivity)?.onCardSelected(items.first())
+        // Until the first D-pad press, the topmost row owns the selection: an insert at index 0 takes it.
+        val root = activity as? RootActivity
+        if (index == 0 && root?.userMoved == false) {
+            setSelectedPosition(0, false)
+            root.onCardSelected(items.first())
         }
     }
 
