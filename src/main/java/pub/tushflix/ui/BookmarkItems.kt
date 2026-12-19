@@ -1,9 +1,12 @@
 package pub.tushflix.ui
 
+import android.content.Context
+import android.util.AttributeSet
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
@@ -14,6 +17,23 @@ import pub.tushflix.data.LocalCatalog
 
 /** True when the right pane shows another folder than the focused one. */
 internal fun shouldSwapPane(current: Int?, focused: Int): Boolean = current != focused
+
+/** Folder row count: the stored list size wins, the server field only while the folder list was never fetched. */
+internal fun folderCountText(storedCount: Int?, serverCount: Int?): Int? = storedCount ?: serverCount
+
+/** FrameLayout with a fixed 2:3 poster ratio: the height follows the measured width. */
+class PosterFrameLayout @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+) : FrameLayout(context, attrs) {
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        super.onMeasure(
+            widthMeasureSpec,
+            MeasureSpec.makeMeasureSpec(width * 3 / 2, MeasureSpec.EXACTLY),
+        )
+    }
+}
 
 /**
  * Poster tiles of one bookmark folder in the right pane. A tile click opens the item, a long press
@@ -36,7 +56,7 @@ class BookmarkCardAdapter(
     fun cardAt(position: Int): ListEntry? = if (position in entries.indices) entryAt(position) else null
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CardVH =
-        CardVH(LayoutInflater.from(parent.context).inflate(R.layout.card_item, parent, false))
+        CardVH(LayoutInflater.from(parent.context).inflate(R.layout.bookmark_tile, parent, false))
 
     override fun onBindViewHolder(holder: CardVH, position: Int) {
         val view = holder.itemView

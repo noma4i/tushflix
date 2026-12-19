@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Folder row background (W5.1 / W5.4): focused = list_row_bg outline, selected = card with a 4dp accent bar on the left edge. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <solid android:color="#2a2a32" />
+            <stroke
+                android:width="2dp"
+                android:color="@android:color/white" />
+            <corners android:radius="12dp" />
+        </shape>
+    </item>
+    <item android:state_selected="true">
+        <layer-list>
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/tushflix_card_bg" />
+                    <corners android:radius="12dp" />
+                </shape>
+            </item>
+            <item
+                android:width="4dp"
+                android:gravity="start|fill_vertical">
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/tushflix_accent" />
+                    <corners
+                        android:bottomLeftRadius="12dp"
+                        android:topLeftRadius="12dp" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/tushflix_card_bg" />
+            <corners android:radius="12dp" />
+        </shape>
+    </item>
+</selector>

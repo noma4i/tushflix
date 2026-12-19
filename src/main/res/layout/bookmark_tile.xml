@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bookmark tile (W5.4): poster fills the column width, height follows 2:3, title (2 lines) and muted year under it. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_margin="@dimen/card_spacing"
+    android:focusable="true"
+    android:orientation="vertical">
+
+    <pub.tushflix.ui.PosterFrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/card_poster_bg"
+        android:clipToOutline="true"
+        android:duplicateParentState="true">
+
+        <ImageView
+            android:id="@+id/card_poster"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/card_poster_stroke"
+            android:duplicateParentState="true" />
+    </pub.tushflix.ui.PosterFrameLayout>
+
+    <TextView
+        android:id="@+id/card_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_sm"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:textColor="@color/tushflix_text"
+        android:textSize="14sp" />
+
+    <TextView
+        android:id="@+id/card_year"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:textColor="@color/tushflix_text_muted"
+        android:textSize="13sp" />
+</LinearLayout>

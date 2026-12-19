@@ -139,6 +139,7 @@ class BookmarksActivity : FragmentActivity() {
         if (!shouldSwapPane(paneFolder, folderId)) return
         val app = application as TushflixApp
         paneFolder = folderId
+        markOwner()
         paneSynced = false
         paneFailed = false
         paneJob?.cancel()
@@ -188,6 +189,17 @@ class BookmarksActivity : FragmentActivity() {
         paneFolder = null
         paneAdapter = null
         paneList.adapter = null
+        markOwner()
+    }
+
+    /** Marks the folder row that owns the right pane as selected (accent bar on its left edge). */
+    private fun markOwner() {
+        for (i in 0 until folderList.childCount) {
+            val child = folderList.getChildAt(i)
+            val position = folderList.getChildAdapterPosition(child)
+            val entry = if (position == RecyclerView.NO_POSITION) null else folderAdapter.folderAt(position)
+            child.isSelected = entry != null && entry.apiId.toInt() == paneFolder
+        }
     }
 
     private fun focusFirstTile() {
@@ -350,6 +362,7 @@ class BookmarksActivity : FragmentActivity() {
             view.setOnKeyListener(null)
             view.onFocusChangeListener = null
             view.isClickable = false
+            view.isSelected = false
             view.isFocusable = false
             holder.title.text = ""
             holder.meta.text = ""
@@ -368,6 +381,7 @@ class BookmarksActivity : FragmentActivity() {
                     val folder = (application as TushflixApp).localCatalog
                         .decode(entry.payload, Folder.serializer())
                     val folderId = entry.apiId.toInt()
+                    view.isSelected = folderId == paneFolder
                     holder.title.text = folder.title.orEmpty()
                     holder.meta.text = getString(R.string.bookmarks_count, folder.count ?: 0)
                     view.setOnClickListener { enterPane(folderId) }
@@ -394,7 +408,7 @@ class BookmarksActivity : FragmentActivity() {
 
     private companion object {
         const val PLACEHOLDERS = 3
-        const val COLUMNS = 4
+        const val COLUMNS = 3
         const val FOCUS_DEBOUNCE_MS = 150L
     }
 }

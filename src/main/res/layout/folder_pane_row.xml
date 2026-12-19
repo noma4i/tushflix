@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginBottom="@dimen/row_gap"
-    android:background="@drawable/list_row_bg"
+    android:background="@drawable/folder_row_bg"
     android:focusable="true"
     android:gravity="center_vertical"
     android:minHeight="64dp"
