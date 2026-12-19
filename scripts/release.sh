@@ -50,7 +50,7 @@ if [ "$mode" != --publish ]; then
   case "$store_file" in /*) ;; *) store_file="$root/$store_file" ;; esac
   [ -f "$store_file" ] || fail 'keystore file not found'
   expected_cert="$(STORE_PASSWORD="$store_password" keytool -list -v -keystore "$store_file" -alias "$key_alias" -storepass:env STORE_PASSWORD 2> /dev/null \
-    | sed -n 's/^ *SHA256: *//p' | head -n 1 | tr -d ':' | tr 'A-F' 'a-f')" || true
+    | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' | head -n 1 | tr -d ':' | tr 'A-F' 'a-f')" || true
   [ -n "$expected_cert" ] || fail 'cannot read keystore certificate'
 fi
 
