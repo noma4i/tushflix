@@ -46,13 +46,11 @@ fun PillModel.toViewState(): PillViewState {
     )
 }
 
-/** Rounded button: focus = white stroke and scale 1.05, never a white fill. */
+/** Rounded button: focus = 2dp white stroke inside the bounds, no scale, never a white fill. */
 class Pill : Component<PillModel> {
 
     override fun create(parent: ViewGroup): View {
-        val view = LayoutInflater.from(parent.context).inflate(R.layout.component_pill, parent, false)
-        view.scaleOnFocus()
-        return view
+        return LayoutInflater.from(parent.context).inflate(R.layout.component_pill, parent, false)
     }
 
     override fun bind(view: View, model: PillModel) {

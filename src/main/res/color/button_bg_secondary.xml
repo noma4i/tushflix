@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Secondary button fill: translucent chip, focused = lighter card (the white stroke marks focus). -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:color="@color/tushflix_focused" android:state_focused="true" />
+    <item android:color="#2a2a32" android:state_focused="true" />
     <item android:color="@color/tushflix_chip_bg" />
 </selector>

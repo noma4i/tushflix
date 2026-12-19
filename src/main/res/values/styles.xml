@@ -15,11 +15,12 @@
         <item name="iconTint">@color/button_content</item>
         <item name="iconSize">20dp</item>
         <item name="cornerRadius">@dimen/button_corner</item>
+        <item name="strokeWidth">2dp</item>
+        <item name="strokeColor">@color/button_stroke</item>
     </style>
 
     <style name="Widget.Tushflix.Button.Primary">
         <item name="backgroundTint">@color/button_bg_primary</item>
-        <item name="android:stateListAnimator">@animator/button_focus_scale</item>
     </style>
 
     <style name="Widget.Tushflix.Button.Secondary">

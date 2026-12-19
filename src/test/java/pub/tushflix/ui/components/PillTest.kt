@@ -1,6 +1,8 @@
 package pub.tushflix.ui.components
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PillTest {
@@ -25,5 +27,20 @@ class PillTest {
             "icon style ignores selected" to (model(iconRes = 3, style = PillStyle.ICON, selected = true) to PillViewState("", false, true, true, false, PillStyle.ICON)),
         )
         cases.forEach { (name, case) -> assertEquals(name, case.second, case.first.toViewState()) }
+    }
+
+    private fun source(path: String) = java.io.File("src/main/$path").readText()
+
+    /** C4 focus rule: no scale, 2dp white stroke on the focused state, text never turns dark. Sources are read: no Android runtime on the JVM. */
+    @Test
+    fun focusIsAStrokeWithoutScaleOrWhiteFill() {
+        assertFalse(source("java/pub/tushflix/ui/components/Pill.kt").contains("scaleOnFocus"))
+        listOf("pill_bg_primary", "pill_bg_secondary", "control_round_bg").forEach { name ->
+            val focused = source("res/drawable/$name.xml").substringAfter("state_focused=\"true\"").substringBefore("</item>")
+            assertTrue(name, focused.contains("<stroke") && focused.contains("android:width=\"2dp\""))
+        }
+        assertFalse(source("res/color/button_content.xml").contains("black"))
+        assertFalse(source("res/color/button_bg_primary.xml").contains("tushflix_focused"))
+        assertFalse(source("res/color/button_bg_secondary.xml").contains("tushflix_focused"))
     }
 }

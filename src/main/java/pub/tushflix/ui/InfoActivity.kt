@@ -266,12 +266,8 @@ class InfoActivity : FragmentActivity() {
         val button = binding.btnWatchlist
         val label = getString(if (on) R.string.watchlist_remove else R.string.watchlist_add)
         button.contentDescription = label
-        // In the watchlist: accent fill when idle; focus stays white with a black icon.
-        val idle = if (on) R.color.tushflix_accent else R.color.tushflix_chip_bg
-        button.backgroundTintList = android.content.res.ColorStateList(
-            arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()),
-            intArrayOf(getColor(R.color.tushflix_focused), getColor(idle)),
-        )
+        // In the watchlist: accent fill; focus adds the white stroke from the button style, never a white fill.
+        button.backgroundTintList = getColorStateList(if (on) R.color.button_bg_primary else R.color.button_bg_secondary)
         if (button.isFocused) showActionLabel(button, label)
     }
 
