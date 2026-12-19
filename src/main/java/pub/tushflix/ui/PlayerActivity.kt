@@ -49,6 +49,7 @@ import pub.tushflix.ui.components.PillStyle
 import pub.tushflix.ui.components.Trailing
 import pub.tushflix.player.shouldRelease
 import pub.tushflix.player.shouldResumeAfterStop
+import pub.tushflix.tvhome.HomeChannelsSync
 
 /** Track panel row: a [value] makes a page entry row (value and chevron), else CHECK shows on the picked row. */
 internal fun trackRowModel(label: String, selected: Boolean, value: String?) = ListRowModel(
@@ -370,6 +371,7 @@ class PlayerActivity : FragmentActivity() {
             rememberedPositionMs = current.getPlayer()?.currentPosition ?: rememberedPositionMs
             playWhenReadyAtStop = current.getPlayer()?.playWhenReady ?: playWhenReadyAtStop
             current.pause()
+            HomeChannelsSync.afterWatching(application as TushflixApp)
             current.releaseAudioFocus()
             if (shouldRelease(0, isFinishing)) {
                 releasePlayer()

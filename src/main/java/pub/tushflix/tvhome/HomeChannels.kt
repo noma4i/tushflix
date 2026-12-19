@@ -17,19 +17,28 @@ import androidx.tvprovider.media.tv.PreviewProgram
 import androidx.tvprovider.media.tv.TvContractCompat
 import androidx.tvprovider.media.tv.TvContractCompat.WatchNextPrograms
 import androidx.tvprovider.media.tv.WatchNextProgram
+import com.noma4i.dblayer.eq
+import com.noma4i.dblayer.gte
+import com.noma4i.dblayer.models.HistoryEntry as DbHistoryEntry
+import com.noma4i.dblayer.models.ListEntry
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import pub.tushflix.R
-import pub.tushflix.api.MainRepository
+import pub.tushflix.data.DblayerStore
+import pub.tushflix.data.LocalCatalog
+import pub.tushflix.data.Prefetch
 import pub.tushflix.data.TokenStore
+import pub.tushflix.model.HistoryEntry
 import pub.tushflix.model.Item
 
 /**
  * Android TV home screen: Watch Next rows and the preview channel with fresh movies.
  * Programs carry the item id as provider id and open `tushflix://item/<id>`.
- * A failed fetch leaves its section untouched; only a successful fetch deletes entries.
+ * Both sections are built from the local store; the refresh of the stored lists is [HomeChannelsSync].
  */
 class HomeChannels(
     private val context: Context,
-    private val catalog: MainRepository,
+    private val localCatalog: LocalCatalog,
     private val tokens: TokenStore,
 ) {
 
@@ -38,18 +47,31 @@ class HomeChannels(
 
     /** Sync both sections. [requestBrowsable] only from a foreground start: the system shows a dialog. */
     suspend fun sync(requestBrowsable: Boolean) {
-        syncWatchNext()
-        syncFresh(requestBrowsable)
+        DblayerStore.ready.await()
+        syncLock.withLock {
+            syncWatchNext()
+            syncFresh(requestBrowsable)
+        }
     }
 
+    /** Stored history rows, newest view first, as [selectWatchNext] input. */
+    private suspend fun storedHistoryEntries(): List<HistoryEntry> =
+        storedHistory(
+            DbHistoryEntry.where(DbHistoryEntry.time gte 0L).read().map {
+                StoredHistory(it.apiId, it.title, it.poster, it.time, it.duration, it.finished, it.lastSeen)
+            },
+        )
+
+    /** Items of the stored list [key] in row order; a row that does not decode is skipped. */
+    private suspend fun storedItems(key: String): List<Item> =
+        ListEntry.where(ListEntry.listKey eq key).order(ListEntry.position.asc).read().mapNotNull {
+            runCatching { localCatalog.decodeItem(it.payload) }
+                .onFailure { e -> Log.w(TAG, "stored item of $key does not decode", e) }
+                .getOrNull()
+        }
+
     private suspend fun syncWatchNext() {
-        val history = runCatching { catalog.getHistory(1).history.orEmpty() }
-            .onFailure { Log.w(TAG, "history fetch failed", it) }
-            .getOrNull() ?: return
-        val watching = runCatching { catalog.getWatching("serials", 1).items.orEmpty() }
-            .onFailure { Log.w(TAG, "watching fetch failed", it) }
-            .getOrNull() ?: return
-        val wanted = selectWatchNext(history, watching)
+        val wanted = selectWatchNext(storedHistoryEntries(), storedItems(Prefetch.watchingKey("serials")))
         val wantedIds = wanted.map { it.itemId.toString() }.toSet()
         val existing = existingWatchNext()
         existing.filterKeys { it !in wantedIds }
@@ -66,9 +88,7 @@ class HomeChannels(
     }
 
     private suspend fun syncFresh(requestBrowsable: Boolean) {
-        val items = runCatching { catalog.getItemByShortcut("fresh", "movie", 1).items.orEmpty() }
-            .onFailure { Log.w(TAG, "fresh fetch failed", it) }
-            .getOrNull() ?: return
+        val items = storedItems(FRESH_KEY)
         val channelId = ensureChannel() ?: return
         if (requestBrowsable) requestBrowsableOnce(channelId)
         val wanted = selectFresh(items)
@@ -206,6 +226,8 @@ class HomeChannels(
 
     companion object {
         private const val TAG = "HomeChannels"
+        const val FRESH_KEY = "shortcut:fresh:movie"
+        private val syncLock = Mutex()
         private const val PREFS = "tushflix_tvhome"
         private const val KEY_CHANNEL_ID = "channel_id"
         private const val KEY_BROWSABLE_REQUESTED = "tvhome_browsable_requested"

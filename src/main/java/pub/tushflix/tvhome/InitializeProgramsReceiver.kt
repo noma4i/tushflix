@@ -40,7 +40,7 @@ class InitializeProgramsReceiver : BroadcastReceiver() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         scope.launch {
             try {
-                val channels = HomeChannels(app, app.apiClient.catalog, TokenStore(app))
+                val channels = HomeChannels(app, app.localCatalog, TokenStore(app))
                 if (initializeAction(app.authRepository.isTokenValid()) == InitializeAction.FULL_SYNC) {
                     channels.sync(requestBrowsable = false)
                 }

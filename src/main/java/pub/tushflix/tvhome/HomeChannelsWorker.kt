@@ -9,7 +9,6 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import pub.tushflix.TushflixApp
-import pub.tushflix.data.TokenStore
 import java.util.concurrent.TimeUnit
 
 /** Periodic home screen sync. Runs in the background: no browsable dialog here. */
@@ -21,7 +20,7 @@ class HomeChannelsWorker(
     override suspend fun doWork(): Result {
         val app = applicationContext as TushflixApp
         if (!app.authRepository.isTokenValid()) return Result.success()
-        HomeChannels(app, app.apiClient.catalog, TokenStore(app)).sync(requestBrowsable = false)
+        HomeChannelsSync.refreshAndPublish(app)
         return Result.success()
     }
 

@@ -25,6 +25,7 @@ import pub.tushflix.model.IdTitle
 import pub.tushflix.model.Item
 import pub.tushflix.model.TVChannel
 import pub.tushflix.model.User
+import pub.tushflix.tvhome.HomeChannelsSync
 import pub.tushflix.ui.ROW_KEYS
 
 private const val BACKGROUND_REFRESH_MS = 15 * 60_000L
@@ -74,6 +75,7 @@ object Prefetch {
             step(feed.key) { app.localCatalog.syncHomeFeed(feed) }
         }
         userSteps.forEach { (name, block) -> step(name) { block(app) } }
+        HomeChannelsSync.publish(app)
     }
 
     /** Step names of [runAll] in run order: the home feeds first, then the user lists. */

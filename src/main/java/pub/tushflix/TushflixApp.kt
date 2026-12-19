@@ -21,7 +21,7 @@ import pub.tushflix.data.shouldPrefetchOnStart
 import pub.tushflix.media.Images
 import pub.tushflix.media.MediaLayerInterceptor
 import pub.tushflix.media.MediaLayerSetup
-import pub.tushflix.tvhome.HomeChannels
+import pub.tushflix.tvhome.HomeChannelsSync
 import pub.tushflix.tvhome.HomeChannelsWorker
 
 /**
@@ -55,8 +55,7 @@ class TushflixApp : Application() {
             apiClient.setAuthToken(token)
             HomeChannelsWorker.schedule(this)
             appScope.launch {
-                HomeChannels(this@TushflixApp, apiClient.catalog, TokenStore(this@TushflixApp))
-                    .sync(requestBrowsable = true)
+                HomeChannelsSync.publish(this@TushflixApp, requestBrowsable = true)
             }
             Prefetch.start(this)
             watchBackgroundReturn()

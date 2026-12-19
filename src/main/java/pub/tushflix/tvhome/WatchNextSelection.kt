@@ -1,7 +1,10 @@
 package pub.tushflix.tvhome
 
 import pub.tushflix.model.HistoryEntry
+import pub.tushflix.model.HistoryItem
+import pub.tushflix.model.HistoryMedia
 import pub.tushflix.model.Item
+import pub.tushflix.model.Posters
 
 const val WATCH_NEXT_MAX = 10
 const val FRESH_MAX = 20
@@ -69,6 +72,42 @@ fun selectWatchNext(
     }
     return (resumed + announced).distinctBy { it.itemId }.take(max)
 }
+
+/** Minimum gap between two syncs started by the player stop trigger. */
+const val SYNC_DEBOUNCE_MS = 30_000L
+
+/** True when no sync ran yet, the clock went back, or the last one ran at least [gapMs] ago. */
+fun shouldSyncNow(lastRunAt: Long?, now: Long, gapMs: Long = SYNC_DEBOUNCE_MS): Boolean =
+    lastRunAt == null || now < lastRunAt || now - lastRunAt >= gapMs
+
+/**
+ * Stored history rows as API history entries for [selectWatchNext]: newest view first,
+ * ties keep the stored order. Row time is in seconds, the stored poster is the small one.
+ */
+fun storedHistory(rows: List<StoredHistory>): List<HistoryEntry> =
+    rows.sortedByDescending { it.lastSeen }.map { row ->
+        HistoryEntry(
+            time = row.time.toInt(),
+            item = HistoryItem(
+                id = row.apiId.toInt(),
+                title = row.title.orEmpty(),
+                finished = row.finished,
+                posters = Posters(big = row.poster.orEmpty()),
+            ),
+            media = HistoryMedia(duration = row.duration),
+        )
+    }
+
+/** The fields of one stored history row that Watch Next needs. */
+data class StoredHistory(
+    val apiId: Long,
+    val title: String?,
+    val poster: String?,
+    val time: Long,
+    val duration: Long,
+    val finished: Boolean,
+    val lastSeen: Long,
+)
 
 /** Fresh movies for the preview channel: valid ids only, first [max]. */
 fun selectFresh(items: List<Item>, max: Int = FRESH_MAX): List<Item> =
