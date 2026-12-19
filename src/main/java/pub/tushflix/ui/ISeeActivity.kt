@@ -2,17 +2,13 @@ package pub.tushflix.ui
 
 import android.content.Intent
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
-import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import coil.load
 import com.noma4i.dblayer.models.ListEntry
 import kotlinx.coroutines.launch
 import pub.tushflix.R
@@ -21,6 +17,10 @@ import pub.tushflix.data.DblayerStore
 import pub.tushflix.data.Prefetch
 import pub.tushflix.data.Ttl
 import pub.tushflix.model.Item
+import pub.tushflix.ui.components.CardWidth
+import pub.tushflix.ui.components.ComponentAdapter
+import pub.tushflix.ui.components.PosterCard
+import pub.tushflix.ui.components.PosterCardModel
 
 /**
  * Watching screen, local-first: two sections (serials, movies) read from the stored
@@ -87,12 +87,7 @@ class ISeeActivity : FragmentActivity() {
         private val recycler: RecyclerView,
     ) {
         private val applier = ProjectionApplier<ListEntry, Item>(
-            notifier = object : ListNotifier {
-                override fun inserted(index: Int) = adapter.notifyItemInserted(index)
-                override fun changed(index: Int) = adapter.notifyItemChanged(index)
-                override fun removed(index: Int, count: Int) = adapter.notifyItemRangeRemoved(index, count)
-                override fun moved(from: Int, to: Int) = adapter.notifyItemMoved(from, to)
-            },
+            notifier = SubmitNotifier,
             map = { app.localCatalog.decodeItem(it.payload) },
             key = { it.apiId to it.payload },
         )
@@ -103,7 +98,11 @@ class ISeeActivity : FragmentActivity() {
         var synced = false
             private set
         val settled: Boolean get() = delivered && synced
-        private val adapter: WatchingCardsAdapter = WatchingCardsAdapter(applier.items) { openItem(it) }
+        private val adapter = ComponentAdapter(
+            component = PosterCard(CardWidth.FIXED),
+            key = { it.key },
+            onClick = { openItem(it.key as? Int ?: 0) },
+        )
         private val app: TushflixApp get() = application as TushflixApp
 
         init {
@@ -123,8 +122,8 @@ class ISeeActivity : FragmentActivity() {
         fun showPlaceholders() {
             header.isVisible = false
             recycler.isVisible = true
-            if (recycler.adapter !is PlaceholderAdapter) {
-                recycler.adapter = PlaceholderAdapter(R.layout.card_watching, WATCHING_PLACEHOLDERS)
+            if (recycler.adapter !is PlaceholderCardsAdapter) {
+                recycler.adapter = PlaceholderCardsAdapter(CardWidth.FIXED, WATCHING_PLACEHOLDERS)
             }
         }
 
@@ -136,7 +135,10 @@ class ISeeActivity : FragmentActivity() {
                     val applied = applier.deliver(
                         projection.revision, projection.base, projection.lastEdits, projection.rows,
                     )
-                    if (applied) delivered = true
+                    if (applied) {
+                        delivered = true
+                        adapter.submit(items.map { it.toWatchingModel { count -> getString(R.string.isee_new_badge, count) } })
+                    }
                     render()
                 }
             }
@@ -162,32 +164,8 @@ class ISeeActivity : FragmentActivity() {
 
 private const val WATCHING_PLACEHOLDERS = 6
 
-/** Poster cards of a watching section; a serial with new episodes shows the "+N" badge. */
-private class WatchingCardsAdapter(
-    private val items: List<Item>,
-    private val onClick: (Int) -> Unit,
-) : RecyclerView.Adapter<WatchingCardsAdapter.CardVH>() {
-
-    class CardVH(view: View) : RecyclerView.ViewHolder(view) {
-        val poster: ImageView = view.findViewById(R.id.card_poster)
-        val fallback: TextView = view.findViewById(R.id.card_fallback_title)
-        val badge: TextView = view.findViewById(R.id.card_badge)
-    }
-
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CardVH =
-        CardVH(LayoutInflater.from(parent.context).inflate(R.layout.card_watching, parent, false))
-
-    override fun getItemCount(): Int = items.size
-
-    override fun onBindViewHolder(holder: CardVH, position: Int) {
-        val item = items[position]
-        val url = item.posters?.medium?.takeIf { it.isNotBlank() } ?: item.posters?.small.orEmpty()
-        holder.fallback.text = item.title.orEmpty()
-        holder.fallback.isVisible = url.isBlank()
-        if (url.isBlank()) holder.poster.setImageDrawable(null) else holder.poster.load(url)
-        val fresh = item.newItem ?: 0
-        holder.badge.isVisible = fresh > 0
-        if (fresh > 0) holder.badge.text = holder.itemView.context.getString(R.string.isee_new_badge, fresh)
-        holder.itemView.setOnClickListener { onClick(item.id ?: 0) }
-    }
+/** The card of a watching item; a serial with new episodes shows the "+N" badge. */
+private fun Item.toWatchingModel(newBadge: (Int) -> String): PosterCardModel {
+    val fresh = newItem ?: 0
+    return toPosterCardModel().copy(badge = if (fresh > 0) newBadge(fresh) else null)
 }

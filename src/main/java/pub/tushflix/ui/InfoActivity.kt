@@ -7,17 +7,13 @@ import android.view.KeyEvent
 import android.view.View
 import android.widget.TextView
 import android.widget.Toast
-import android.view.LayoutInflater
 import android.view.ViewGroup
-import android.widget.ImageView
 import pub.tushflix.ui.components.ChoiceDialog
 import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import coil.load
-import com.google.android.material.button.MaterialButton
 import com.noma4i.dblayer.eq
 import com.noma4i.dblayer.models.ListEntry
 import kotlinx.coroutines.CancellationException
@@ -31,6 +27,13 @@ import pub.tushflix.data.Ttl
 import pub.tushflix.databinding.ActivityInfoBinding
 import pub.tushflix.model.Folder
 import pub.tushflix.model.Item
+import pub.tushflix.ui.components.CardWidth
+import pub.tushflix.ui.components.ComponentAdapter
+import pub.tushflix.ui.components.Pill
+import pub.tushflix.ui.components.PillModel
+import pub.tushflix.ui.components.PillStyle
+import pub.tushflix.ui.components.PosterCard
+import pub.tushflix.ui.components.PosterCardModel
 
 /**
  * Item details screen. Local-first: the stored row of the item renders at once,
@@ -49,14 +52,10 @@ class InfoActivity : FragmentActivity() {
     }
 
     private lateinit var binding: ActivityInfoBinding
-    private lateinit var similarAdapter: SimilarCardsAdapter
+    private lateinit var similarAdapter: ComponentAdapter<PosterCardModel>
+    private val personPill = Pill()
     private val similarApplier = ProjectionApplier<ListEntry, Item>(
-        notifier = object : ListNotifier {
-            override fun inserted(index: Int) = similarAdapter.notifyItemInserted(index)
-            override fun changed(index: Int) = similarAdapter.notifyItemChanged(index)
-            override fun removed(index: Int, count: Int) = similarAdapter.notifyItemRangeRemoved(index, count)
-            override fun moved(from: Int, to: Int) = similarAdapter.notifyItemMoved(from, to)
-        },
+        notifier = SubmitNotifier,
         map = { (application as TushflixApp).localCatalog.decodeItem(it.payload) },
         key = { it.apiId to it.payload },
     )
@@ -143,7 +142,11 @@ class InfoActivity : FragmentActivity() {
         }
         bindActionLabel(binding.btnComments) { getString(R.string.comments_title) }
 
-        similarAdapter = SimilarCardsAdapter(similarApplier.items) { id -> openItem(id) }
+        similarAdapter = ComponentAdapter(
+            component = PosterCard(CardWidth.FIXED),
+            key = { it.key },
+            onClick = { openItem(it.key as? Int ?: 0) },
+        )
         binding.similarList.layoutManager =
             LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         binding.similarList.adapter = similarAdapter
@@ -175,6 +178,7 @@ class InfoActivity : FragmentActivity() {
                         similarApplier.deliver(
                             projection.revision, projection.base, projection.lastEdits, projection.rows,
                         )
+                        similarAdapter.submit(similarApplier.items.map { it.toPosterCardModel() })
                         binding.similarList.isVisible = similarApplier.items.isNotEmpty()
                     }
                 }
@@ -428,12 +432,12 @@ class InfoActivity : FragmentActivity() {
     ) {
         row.isVisible = names.isNotEmpty()
         label.text = getString(labelRes)
-        val shown = (0 until chips.childCount).map { (chips.getChildAt(it) as TextView).text.toString() }
+        val shown = (0 until chips.childCount).map { chips.getChildAt(it).contentDescription?.toString() }
         if (shown == names) return
         chips.removeAllViews()
         names.forEach { name ->
-            val chip = layoutInflater.inflate(R.layout.chip_person, chips, false) as MaterialButton
-            chip.text = name
+            val chip = personPill.create(chips)
+            personPill.bind(chip, PillModel(key = name, label = name, style = PillStyle.SECONDARY))
             chip.setOnClickListener {
                 startActivity(Intent(this, PersonResultsActivity::class.java).apply {
                     putExtra(PersonResultsActivity.EXTRA_PERSON, name)
@@ -442,31 +446,5 @@ class InfoActivity : FragmentActivity() {
             }
             chips.addView(chip)
         }
-    }
-}
-
-/** Poster cards of the similar row: the home poster card layout, click by item id. */
-private class SimilarCardsAdapter(
-    private val items: List<Item>,
-    private val onClick: (Int) -> Unit,
-) : RecyclerView.Adapter<SimilarCardsAdapter.CardVH>() {
-
-    class CardVH(view: View) : RecyclerView.ViewHolder(view) {
-        val poster: ImageView = view.findViewById(R.id.card_poster)
-        val fallback: TextView = view.findViewById(R.id.card_fallback_title)
-    }
-
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CardVH =
-        CardVH(LayoutInflater.from(parent.context).inflate(R.layout.card_poster, parent, false))
-
-    override fun getItemCount(): Int = items.size
-
-    override fun onBindViewHolder(holder: CardVH, position: Int) {
-        val item = items[position]
-        val url = item.posters?.medium?.takeIf { it.isNotBlank() } ?: item.posters?.small.orEmpty()
-        holder.fallback.text = item.title.orEmpty()
-        holder.fallback.isVisible = url.isBlank()
-        if (url.isBlank()) holder.poster.setImageDrawable(null) else holder.poster.load(url)
-        holder.itemView.setOnClickListener { onClick(item.id ?: 0) }
     }
 }

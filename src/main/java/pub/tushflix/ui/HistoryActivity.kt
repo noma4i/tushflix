@@ -3,11 +3,8 @@ package pub.tushflix.ui
 import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
-import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
-import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import pub.tushflix.ui.components.ChoiceDialog
@@ -15,7 +12,6 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import coil.load
 import com.noma4i.dblayer.AccountScope
 import com.noma4i.dblayer.Projected
 import com.noma4i.dblayer.eq
@@ -29,6 +25,11 @@ import pub.tushflix.data.DblayerStore
 import pub.tushflix.data.Prefetch
 import pub.tushflix.data.Ttl
 import pub.tushflix.data.isStale
+import pub.tushflix.ui.components.CardWidth
+import pub.tushflix.ui.components.ComponentAdapter
+import pub.tushflix.ui.components.ComponentHolder
+import pub.tushflix.ui.components.PosterCard
+import pub.tushflix.ui.components.PosterCardModel
 
 /**
  * Watch history, local-first. Rows stream from the DBlayer store and the stream edits the list in
@@ -40,12 +41,7 @@ class HistoryActivity : FragmentActivity() {
     private lateinit var list: RecyclerView
     private lateinit var emptyView: TextView
     private val applier = ProjectionApplier<DbHistoryEntry, DbHistoryEntry>(
-        notifier = object : ListNotifier {
-            override fun inserted(index: Int) = adapter.notifyItemInserted(index)
-            override fun changed(index: Int) = adapter.notifyItemChanged(index)
-            override fun removed(index: Int, count: Int) = adapter.notifyItemRangeRemoved(index, count)
-            override fun moved(from: Int, to: Int) = adapter.notifyItemMoved(from, to)
-        },
+        notifier = SubmitNotifier,
         map = { it },
         key = { listOf(it.apiId, it.title, it.poster, it.year, it.time, it.duration, it.finished) },
     )
@@ -55,7 +51,7 @@ class HistoryActivity : FragmentActivity() {
     private var delivered = false
     private var firstLoadDone = false
     private var failed = false
-    private lateinit var adapter: HistoryAdapter
+    private lateinit var adapter: ComponentAdapter<PosterCardModel>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,7 +60,15 @@ class HistoryActivity : FragmentActivity() {
         list = findViewById(R.id.history_list)
         emptyView = findViewById(R.id.history_empty)
 
-        adapter = HistoryAdapter()
+        adapter = ComponentAdapter(
+            component = PosterCard(CardWidth.FILL),
+            key = { it.key },
+            onClick = { model -> rowOf(model)?.let { openItem(it.apiId.toInt()) } },
+            onLongClick = { model ->
+                rowOf(model)?.let(::showRowMenu)
+                true
+            },
+        )
         list.layoutManager = GridLayoutManager(this, GRID_COLUMNS)
         attachTouchFocusSync(list)
         list.adapter = adapter
@@ -116,7 +120,10 @@ class HistoryActivity : FragmentActivity() {
                 val applied = applier.deliver(
                     projection.revision, projection.base, projection.lastEdits, projection.rows,
                 )
-                if (applied) delivered = true
+                if (applied) {
+                    delivered = true
+                    adapter.submit(rows.map { it.toCardModel() })
+                }
                 updateEmpty()
             }
         }
@@ -132,11 +139,8 @@ class HistoryActivity : FragmentActivity() {
         if (!firstLoadDone) {
             // Nothing stored and the first page is loading: empty row blocks, no text.
             emptyView.visibility = View.GONE
-            if (list.adapter !is PlaceholderAdapter) {
-                list.adapter = PlaceholderAdapter(R.layout.card_history, PLACEHOLDER_ROWS) { row ->
-                    row.findViewById<ImageView>(R.id.history_poster).setImageDrawable(null)
-                    row.findViewById<ProgressBar>(R.id.history_progress).visibility = View.INVISIBLE
-                }
+            if (list.adapter !is PlaceholderCardsAdapter) {
+                list.adapter = PlaceholderCardsAdapter(CardWidth.FILL, PLACEHOLDER_ROWS)
             }
             return
         }
@@ -201,66 +205,40 @@ class HistoryActivity : FragmentActivity() {
         }
     }
 
-    private inner class HistoryAdapter : RecyclerView.Adapter<HistoryAdapter.EntryVH>() {
+    private fun rowOf(model: PosterCardModel): DbHistoryEntry? = rows.firstOrNull { it.apiId == model.key }
 
-        inner class EntryVH(view: View) : RecyclerView.ViewHolder(view) {
-            val poster: ImageView = view.findViewById(R.id.history_poster)
-            val title: TextView = view.findViewById(R.id.history_title)
-            val meta: TextView = view.findViewById(R.id.history_meta)
-            val progress: ProgressBar = view.findViewById(R.id.history_progress)
-        }
+    private fun openItem(itemId: Int) {
+        if (itemId <= 0) return
+        startActivity(Intent(this, InfoActivity::class.java).apply { putExtra("item_id", itemId) })
+    }
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): EntryVH {
-            val view = LayoutInflater.from(parent.context)
-                .inflate(R.layout.card_history, parent, false)
-            return EntryVH(view)
-        }
-
-        override fun getItemCount(): Int = rows.size
-
-        override fun onBindViewHolder(holder: EntryVH, position: Int) {
-            val row = rows[position]
-            holder.title.text = splitTitle(row.title).first
-
-            val watched = row.time.toInt()
-            val total = row.duration.toInt()
-            holder.meta.text = historyMetaText(
-                row.year?.toInt(), watched, total, getString(R.string.history_time_of),
-            )
-
-            val url = row.poster.orEmpty()
-            if (url.isNotBlank()) {
-                holder.poster.load(url)
-            } else {
-                holder.poster.setImageDrawable(null)
-            }
-            holder.progress.progress = when {
-                row.finished -> 100
+    /** The card model of one stored row: title, "year · watched of total" meta and the progress. */
+    private fun DbHistoryEntry.toCardModel(): PosterCardModel {
+        val watched = time.toInt()
+        val total = duration.toInt()
+        return PosterCardModel(
+            key = apiId,
+            posterUrl = poster?.takeIf { it.isNotBlank() },
+            title = splitTitle(title).first,
+            meta = historyMetaText(year?.toInt(), watched, total, getString(R.string.history_time_of)),
+            progress = when {
+                finished -> 100
                 total > 0 -> (watched * 100L / total).toInt().coerceIn(0, 100)
                 else -> 0
-            }
+            },
+        )
+    }
 
-            val itemId = row.apiId.toInt()
-            holder.itemView.setOnClickListener {
-                if (itemId > 0) {
-                    startActivity(Intent(this@HistoryActivity, InfoActivity::class.java).apply {
-                        putExtra("item_id", itemId)
-                    })
-                }
-            }
-            holder.itemView.setOnLongClickListener {
+    /** MENU on a focused card opens its removal menu, as a long press does. */
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_MENU) {
+            val row = list.focusedPosition()?.let(rows::getOrNull)
+            if (row != null) {
                 showRowMenu(row)
-                true
-            }
-            holder.itemView.setOnKeyListener { _, keyCode, event ->
-                if (keyCode == KeyEvent.KEYCODE_MENU && event.action == KeyEvent.ACTION_UP) {
-                    showRowMenu(row)
-                    true
-                } else {
-                    false
-                }
+                return true
             }
         }
+        return super.onKeyUp(keyCode, event)
     }
 
     private companion object {
@@ -268,6 +246,37 @@ class HistoryActivity : FragmentActivity() {
         const val PLACEHOLDER_ROWS = 6
         const val GRID_COLUMNS = 6
     }
+}
+
+/**
+ * List notifier of a screen whose [ComponentAdapter] diffs a fresh model list itself: the
+ * applier edits its list and the screen submits it after each delivery, so the steps need no call.
+ */
+internal object SubmitNotifier : ListNotifier {
+    override fun inserted(index: Int) = Unit
+    override fun changed(index: Int) = Unit
+    override fun removed(index: Int, count: Int) = Unit
+    override fun moved(from: Int, to: Int) = Unit
+}
+
+/** Empty poster cards shown while nothing is stored and the first fetch runs; they take no focus. */
+internal class PlaceholderCardsAdapter(
+    width: CardWidth,
+    private val count: Int,
+) : RecyclerView.Adapter<ComponentHolder>() {
+
+    private val card = PosterCard(width)
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ComponentHolder {
+        val view = card.create(parent)
+        view.isFocusable = false
+        view.isFocusableInTouchMode = false
+        return ComponentHolder(view)
+    }
+
+    override fun getItemCount(): Int = count
+
+    override fun onBindViewHolder(holder: ComponentHolder, position: Int) = Unit
 }
 
 /**
