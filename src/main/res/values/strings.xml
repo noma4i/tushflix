@@ -98,12 +98,7 @@
     <string name="isee_title">Смотрю</string>
     <string name="isee_empty">Список просмотра пуст</string>
     <string name="filter_title">Фильтр</string>
-    <string name="filter_genre_row">Жанр: %1$s</string>
-    <string name="filter_quality_row">Качество: %1$s</string>
     <string name="filter_show">Показать результаты</string>
-    <string name="filter_type_row">Тип: %1$s</string>
-    <string name="filter_country_row">Страна: %1$s</string>
-    <string name="filter_subtitles_row">Субтитры: %1$s</string>
     <string name="filter_any">Любой</string>
     <string name="filter_type_title">Тип</string>
     <string name="filter_genre_title">Жанр</string>

@@ -5,7 +5,6 @@
     android:layout_height="56dp"
     android:layout_marginBottom="@dimen/row_gap"
     android:background="@drawable/list_row_bg"
-    android:stateListAnimator="@animator/list_row_focus"
     android:focusable="true"
     android:gravity="center_vertical"
     android:orientation="horizontal"

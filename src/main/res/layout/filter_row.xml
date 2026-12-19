@@ -9,8 +9,7 @@
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingStart="@dimen/space_lg"
-    android:paddingEnd="@dimen/space_lg"
-    android:stateListAnimator="@animator/list_row_focus">
+    android:paddingEnd="@dimen/space_lg">
 
     <TextView
         android:id="@+id/row_title"

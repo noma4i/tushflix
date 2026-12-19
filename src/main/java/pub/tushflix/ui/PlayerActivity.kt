@@ -1,6 +1,5 @@
 package pub.tushflix.ui
 
-import android.animation.AnimatorInflater
 import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.graphics.Typeface
@@ -359,7 +358,6 @@ class PlayerActivity : FragmentActivity() {
             gravity = Gravity.CENTER_VERTICAL
             isFocusable = true
             background = ContextCompat.getDrawable(context, R.drawable.list_row_bg)
-            stateListAnimator = AnimatorInflater.loadStateListAnimator(context, R.animator.list_row_focus)
             minimumHeight = dp(ROW_HEIGHT_DP)
             setPadding(dp(16), 0, dp(16), 0)
             layoutParams = LinearLayout.LayoutParams(
