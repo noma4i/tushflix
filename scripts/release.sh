@@ -78,7 +78,7 @@ cp build/outputs/apk/debug/tushflix-debug.apk "$debug_apk"
 
 apksigner="$(ls -d "${ANDROID_HOME:-$HOME/Library/Android/sdk}"/build-tools/*/apksigner 2> /dev/null | LC_ALL=C sort -V | tail -n 1)"
 [ -x "$apksigner" ] || fail 'apksigner not found'
-actual_cert="$("$apksigner" verify --print-certs "$release_apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1)"
+actual_cert="$("$apksigner" verify --print-certs "$release_apk" | sed -n 's/^.*[Ss]igner[^:]* certificate SHA-256 digest: //p' | head -n 1)"
 [ "$actual_cert" = "$expected_cert" ] || fail 'release APK is not signed with the keystore certificate'
 printf 'release APK signature checked\n'
 
