@@ -13,7 +13,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.noma4i.dblayer.AccountScope
@@ -65,12 +65,12 @@ class HistoryActivity : FragmentActivity() {
         emptyView = findViewById(R.id.history_empty)
 
         adapter = HistoryAdapter()
-        list.layoutManager = LinearLayoutManager(this)
+        list.layoutManager = GridLayoutManager(this, GRID_COLUMNS)
         attachTouchFocusSync(list)
         list.adapter = adapter
         list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
-                val lm = rv.layoutManager as LinearLayoutManager
+                val lm = rv.layoutManager as GridLayoutManager
                 if (!loading && lm.findLastCompletelyVisibleItemPosition() >= rows.size - 3) {
                     loadPage()
                 }
@@ -114,7 +114,7 @@ class HistoryActivity : FragmentActivity() {
             // Nothing stored and the first page is loading: empty row blocks, no text.
             emptyView.visibility = View.GONE
             if (list.adapter !is PlaceholderAdapter) {
-                list.adapter = PlaceholderAdapter(R.layout.history_item, PLACEHOLDER_ROWS) { row ->
+                list.adapter = PlaceholderAdapter(R.layout.card_history, PLACEHOLDER_ROWS) { row ->
                     row.findViewById<ImageView>(R.id.history_poster).setImageDrawable(null)
                     row.findViewById<ProgressBar>(R.id.history_progress).visibility = View.INVISIBLE
                 }
@@ -208,12 +208,6 @@ class HistoryActivity : FragmentActivity() {
         }
     }
 
-    private fun watchedText(watched: Int, total: Int): String {
-        if (watched <= 0) return ""
-        fun fmt(seconds: Int): String = "%d:%02d".format(seconds / 60, seconds % 60)
-        return if (total > 0) "${fmt(watched)} / ${fmt(total)}" else fmt(watched)
-    }
-
     private inner class HistoryAdapter : RecyclerView.Adapter<HistoryAdapter.EntryVH>() {
 
         inner class EntryVH(view: View) : RecyclerView.ViewHolder(view) {
@@ -225,7 +219,7 @@ class HistoryActivity : FragmentActivity() {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): EntryVH {
             val view = LayoutInflater.from(parent.context)
-                .inflate(R.layout.history_item, parent, false)
+                .inflate(R.layout.card_history, parent, false)
             return EntryVH(view)
         }
 
@@ -233,22 +227,25 @@ class HistoryActivity : FragmentActivity() {
 
         override fun onBindViewHolder(holder: EntryVH, position: Int) {
             val row = rows[position]
-            holder.title.text = row.title.orEmpty()
+            holder.title.text = splitTitle(row.title).first
 
-            val year = row.year?.toString().orEmpty()
             val watched = row.time.toInt()
             val total = row.duration.toInt()
-            holder.meta.text = listOf(year, watchedText(watched, total))
-                .filter { it.isNotBlank() }
-                .joinToString(" · ")
+            holder.meta.text = historyMetaText(
+                row.year?.toInt(), watched, total, getString(R.string.history_time_of),
+            )
 
             val url = row.poster.orEmpty()
             if (url.isNotBlank()) {
                 holder.poster.load(url)
             } else {
-                holder.poster.setImageResource(R.drawable.tv_banner)
+                holder.poster.setImageDrawable(null)
             }
-            holder.progress.progress = if (total > 0) watched * 100 / total else 0
+            holder.progress.progress = when {
+                row.finished -> 100
+                total > 0 -> (watched * 100L / total).toInt().coerceIn(0, 100)
+                else -> 0
+            }
 
             val itemId = row.apiId.toInt()
             holder.itemView.setOnClickListener {
@@ -276,5 +273,20 @@ class HistoryActivity : FragmentActivity() {
     private companion object {
         const val META_KEY = "history"
         const val PLACEHOLDER_ROWS = 6
+        const val GRID_COLUMNS = 6
     }
+}
+
+/**
+ * Meta line under a history poster: "year · watched of total". [ofWord] is the format
+ * "%1$s of %2$s" (string history_time_of). No watched time -> year only; no year -> time only.
+ */
+internal fun historyMetaText(year: Int?, watchedSec: Int, totalSec: Int, ofWord: String): String {
+    fun fmt(seconds: Int): String = "%d:%02d".format(seconds / 60, seconds % 60)
+    val time = when {
+        watchedSec <= 0 -> ""
+        totalSec > 0 -> String.format(ofWord, fmt(watchedSec), fmt(totalSec))
+        else -> fmt(watchedSec)
+    }
+    return listOfNotNull(year?.toString(), time.takeIf { it.isNotEmpty() }).joinToString(" · ")
 }

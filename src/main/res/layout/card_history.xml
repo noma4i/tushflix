@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- History grid card (W5.2): rounded 2:3 poster with an accent progress bar on its bottom edge
+     and a white stroke on focus, title (1 line) and meta line under it. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="@dimen/card_width"
+    android:layout_height="wrap_content"
+    android:layout_margin="@dimen/card_spacing"
+    android:focusable="true"
+    android:orientation="vertical"
+    android:stateListAnimator="@animator/list_row_focus">
+
+    <FrameLayout
+        android:layout_width="@dimen/card_width"
+        android:layout_height="@dimen/card_height"
+        android:background="@drawable/card_poster_bg"
+        android:clipToOutline="true"
+        android:duplicateParentState="true">
+
+        <ImageView
+            android:id="@+id/history_poster"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop" />
+
+        <ProgressBar
+            android:id="@+id/history_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="4dp"
+            android:layout_gravity="bottom"
+            android:max="100"
+            android:maxHeight="4dp"
+            android:minHeight="4dp"
+            android:progressBackgroundTint="@color/tushflix_card_bg"
+            android:progressTint="@color/tushflix_accent" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/card_poster_stroke"
+            android:duplicateParentState="true" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/history_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_sm"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/tushflix_text"
+        android:textSize="14sp" />
+
+    <TextView
+        android:id="@+id/history_meta"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/tushflix_text_muted"
+        android:textSize="13sp" />
+</LinearLayout>

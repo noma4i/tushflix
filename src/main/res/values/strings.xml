@@ -9,6 +9,7 @@
     <string name="bookmarks_title">Закладки</string>
     <string name="collections_title">Подборки</string>
     <string name="history_title">История</string>
+    <string name="history_time_of">%1$s из %2$s</string>
     <string name="history_empty">История просмотра пуста</string>
     <string name="history_row_hint">Продолжение просмотра</string>
     <string name="history_remove">Удалить из истории</string>
