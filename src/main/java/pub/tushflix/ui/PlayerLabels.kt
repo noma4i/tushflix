@@ -69,6 +69,18 @@ internal fun remainingTime(positionMs: Long, durationMs: Long): String {
     }
 }
 
+/** Shown on a track button while the tracks are not known, and while the duration is not known. */
+internal const val NO_TRACK_LABEL = "\u2014"
+internal const val NO_TIME_LABEL = "--:--"
+
+/** Label of a track button: [NO_TRACK_LABEL] while [tracksKnown] is false or the label is blank. */
+internal fun trackButtonLabel(tracksKnown: Boolean, label: String): String =
+    if (!tracksKnown || label.isBlank()) NO_TRACK_LABEL else label
+
+/** Remaining time or [NO_TIME_LABEL] while the duration is unknown. */
+internal fun remainingTimeLabel(positionMs: Long, durationMs: Long): String =
+    remainingTime(positionMs, durationMs).ifEmpty { NO_TIME_LABEL }
+
 /**
  * Episode line under the title (W4.7.1): "[label] · [name]", [label] built from season and episode number.
  * Null for a film (no season) or when the numbers are missing.

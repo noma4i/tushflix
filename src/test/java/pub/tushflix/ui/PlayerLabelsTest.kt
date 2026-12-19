@@ -125,6 +125,25 @@ class PlayerLabelsTest {
     }
 
     @Test
+    fun trackButtonShowsDashWhileTracksUnknown() {
+        assertEquals("\u2014", trackButtonLabel(false, off))
+        assertEquals("\u2014", trackButtonLabel(false, auto))
+        assertEquals("\u2014", trackButtonLabel(false, ""))
+    }
+
+    @Test
+    fun trackButtonShowsLabelOnceTracksKnown() {
+        assertEquals("RUS 5.1", trackButtonLabel(true, "RUS 5.1"))
+        assertEquals("\u2014", trackButtonLabel(true, ""))
+    }
+
+    @Test
+    fun remainingTimeLabelIsPlaceholderWithoutDuration() {
+        assertEquals("--:--", remainingTimeLabel(0, -1))
+        assertEquals("-0:10", remainingTimeLabel(50_000, 60_000))
+    }
+
+    @Test
     fun episodeLineIsNullForFilm() {
         assertNull(episodeLine(season = null, number = null, name = "Film", label = label))
     }

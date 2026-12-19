@@ -1,7 +1,8 @@
 package pub.tushflix.ui
 
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.content.pm.ActivityInfo
-import android.content.res.ColorStateList
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Bundle
@@ -10,6 +11,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -78,8 +80,11 @@ class PlayerActivity : FragmentActivity() {
         private const val PANEL_WIDTH_DP = 520
         private const val TRACK_BUTTON_HEIGHT_DP = 48
         private const val CONTROLLER_TIMEOUT_MS = 5000
-        private const val BUFFERING_SIZE_DP = 64
-        private const val BUFFERING_BG_SIZE_DP = 96
+        private const val TRACK_BUTTON_MIN_WIDTH_DP = 148
+        private const val BUFFERING_SIZE_DP = 56
+        private const val BUFFERING_BG_SIZE_DP = 64
+        private const val BUFFERING_TURN_MS = 900L
+        private const val FULL_TURN_DEGREES = 360f
         private const val NOTICE_FADE_IN_MS = 200L
         private const val NOTICE_FADE_OUT_MS = 300L
         private const val NOTICE_TOTAL_MS = 3000L
@@ -99,6 +104,7 @@ class PlayerActivity : FragmentActivity() {
     private lateinit var episodeView: TextView
     private lateinit var offlineView: TextView
     private var loadJob: Job? = null
+    private var loaderTurn: ObjectAnimator? = null
     private var releaseJob: Job? = null
     private var stopped = false
     private var rememberedPositionMs: Long? = null
@@ -287,7 +293,7 @@ class PlayerActivity : FragmentActivity() {
         // Runs after each position update of the controller: the right label shows the remaining time.
         binding.playerView.findViewById<PlayerControlView>(androidx.media3.ui.R.id.exo_controller).setProgressUpdateListener { position, _ ->
             val duration = player?.getPlayer()?.duration ?: C.TIME_UNSET
-            durationView.text = remainingTime(position, duration)
+            durationView.text = remainingTimeLabel(position, duration)
         }
         binding.playerView.setControllerVisibilityListener(
             PlayerView.ControllerVisibilityListener { visibility -> controllerShown = visibility == View.VISIBLE },
@@ -306,7 +312,16 @@ class PlayerActivity : FragmentActivity() {
         spinner.setPadding(padding, padding, padding, padding)
         spinner.setBackgroundResource(R.drawable.player_buffering_bg)
         if (spinner is ProgressBar) {
-            spinner.indeterminateTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.tushflix_accent))
+            // Our own constant ring: the Material arc grows and shrinks to a dot.
+            spinner.indeterminateTintList = null
+            spinner.indeterminateDrawable = ContextCompat.getDrawable(this, R.drawable.player_loader)
+        }
+        // ProgressBar turns its drawable once per 4 s and has no duration setter: the view turns once per 900 ms.
+        loaderTurn = ObjectAnimator.ofFloat(spinner, View.ROTATION, 0f, FULL_TURN_DEGREES).apply {
+            duration = BUFFERING_TURN_MS
+            interpolator = LinearInterpolator()
+            repeatCount = ValueAnimator.INFINITE
+            start()
         }
     }
 
@@ -455,17 +470,21 @@ class PlayerActivity : FragmentActivity() {
         val off = getString(R.string.settings_off)
         val auto = getString(R.string.player_auto)
         val values = readTrackOptions(p).currentValues(off, auto)
+        val known = p.currentTracks.groups.isNotEmpty()
         val pill = Pill()
-        audioButton?.let {
-            pill.bind(it, pillModel("audio", R.drawable.ic_track_audio, shortAudioLabel(values.audio).ifBlank { getString(R.string.player_audio) }))
+        val minWidth = dp(TRACK_BUTTON_MIN_WIDTH_DP)
+        // Pill.bind resets the min width, so it is set after each bind: the row keeps its width when the labels change.
+        fun bindButton(view: View?, key: String, icon: Int, label: String) {
+            view ?: return
+            pill.bind(view, pillModel(key, icon, trackButtonLabel(known, label)))
+            view.minimumWidth = minWidth
         }
-        subtitlesButton?.let {
-            val short = shortSubtitleLabel(
-                values.subtitles, off, getString(R.string.player_subtitle_forced), getString(R.string.player_subtitle_forced_short),
-            )
-            pill.bind(it, pillModel("subtitles", R.drawable.ic_track_subtitles, short))
-        }
-        qualityButton?.let { pill.bind(it, pillModel("quality", R.drawable.ic_track_quality, shortQualityLabel(values.quality))) }
+        bindButton(audioButton, "audio", R.drawable.ic_track_audio, shortAudioLabel(values.audio))
+        val subtitleLabel = shortSubtitleLabel(
+            values.subtitles, off, getString(R.string.player_subtitle_forced), getString(R.string.player_subtitle_forced_short),
+        )
+        bindButton(subtitlesButton, "subtitles", R.drawable.ic_track_subtitles, subtitleLabel)
+        bindButton(qualityButton, "quality", R.drawable.ic_track_quality, shortQualityLabel(values.quality))
     }
 
     private fun pillModel(key: String, icon: Int, label: String) = PillModel(key, iconRes = icon, label = label, style = PillStyle.SECONDARY)
@@ -738,6 +757,7 @@ class PlayerActivity : FragmentActivity() {
     override fun onDestroy() {
         noticeView.removeCallbacks(fadeOutNotice)
         noticeView.animate().cancel()
+        loaderTurn?.cancel()
         releasePlayer()
         super.onDestroy()
     }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 56dp ring, 4dp thick: sweep gradient from the accent to transparent. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:innerRadius="24dp"
+    android:shape="ring"
+    android:thickness="4dp"
+    android:useLevel="false">
+    <size
+        android:width="56dp"
+        android:height="56dp" />
+    <gradient
+        android:endColor="#00d92b17"
+        android:startColor="#d92b17"
+        android:type="sweep"
+        android:useLevel="false" />
+</shape>
