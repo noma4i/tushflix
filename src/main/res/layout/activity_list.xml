@@ -26,11 +26,13 @@
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/screen_list"
+        android:fadingEdgeLength="72dp"
+        android:requiresFadingEdge="vertical"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_marginTop="16dp"
         android:layout_weight="1"
-        android:clipToPadding="false"
+        android:clipToPadding="true"
         android:paddingBottom="24dp"
         android:scrollbars="none" />
 </LinearLayout>
