@@ -29,6 +29,7 @@ import pub.tushflix.model.Folder
 import pub.tushflix.model.Item
 import pub.tushflix.ui.components.CardWidth
 import pub.tushflix.ui.components.ComponentAdapter
+import pub.tushflix.ui.components.NavigationDim
 import pub.tushflix.ui.components.Pill
 import pub.tushflix.ui.components.PillModel
 import pub.tushflix.ui.components.PillStyle
@@ -150,6 +151,7 @@ class InfoActivity : FragmentActivity() {
         binding.similarList.layoutManager =
             LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         binding.similarList.adapter = similarAdapter
+        NavigationDim.attach(binding.similarList)
 
         val itemId = intent.getIntExtra("item_id", 0)
         if (itemId > 0) {

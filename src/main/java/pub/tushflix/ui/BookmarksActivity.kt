@@ -32,6 +32,7 @@ import pub.tushflix.data.paneKey
 import pub.tushflix.model.Folder
 import pub.tushflix.ui.components.ComponentHolder
 import pub.tushflix.ui.components.EntryComponentAdapter
+import pub.tushflix.ui.components.NavigationDim
 import pub.tushflix.ui.components.ListRow
 import pub.tushflix.ui.components.ListRowModel
 import pub.tushflix.ui.components.PosterCardModel
@@ -81,6 +82,7 @@ class BookmarksActivity : FragmentActivity() {
         paneList.layoutManager = GridLayoutManager(this, COLUMNS)
         attachTouchFocusSync(folderList)
         attachTouchFocusSync(paneList)
+        NavigationDim.attach(paneList)
         folderAdapter = FolderAdapter()
         folderList.adapter = folderAdapter
         folderAdapter.setPlaceholders(PLACEHOLDERS)

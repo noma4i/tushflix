@@ -27,6 +27,7 @@ import pub.tushflix.data.Ttl
 import pub.tushflix.data.isStale
 import pub.tushflix.ui.components.CardWidth
 import pub.tushflix.ui.components.ComponentAdapter
+import pub.tushflix.ui.components.NavigationDim
 import pub.tushflix.ui.components.ComponentHolder
 import pub.tushflix.ui.components.PosterCard
 import pub.tushflix.ui.components.PosterCardModel
@@ -71,6 +72,7 @@ class HistoryActivity : FragmentActivity() {
         )
         list.layoutManager = GridLayoutManager(this, GRID_COLUMNS)
         attachTouchFocusSync(list)
+        NavigationDim.attach(list)
         list.adapter = adapter
         list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {

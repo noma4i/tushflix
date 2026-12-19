@@ -28,6 +28,7 @@ import pub.tushflix.ui.components.ChoiceDialog
 import pub.tushflix.ui.components.ComponentAdapter
 import pub.tushflix.ui.components.ListRow
 import pub.tushflix.ui.components.ListRowModel
+import pub.tushflix.ui.components.NavigationDim
 import pub.tushflix.ui.components.Trailing
 
 private const val TAG = "TushflixFilter"
@@ -68,6 +69,7 @@ internal object NoNotifier : ListNotifier {
 class FilterActivity : FragmentActivity() {
 
     private lateinit var list: RecyclerView
+    private var resultsDim: NavigationDim? = null
     private lateinit var emptyView: TextView
     private lateinit var titleView: TextView
 
@@ -196,6 +198,8 @@ class FilterActivity : FragmentActivity() {
     private fun showPick() {
         resultsJob?.cancel()
         phase = Phase.PICK
+        resultsDim?.detach()
+        resultsDim = null
         titleView.setText(R.string.filter_title)
         list.layoutManager = LinearLayoutManager(this)
         emptyView.visibility = View.GONE
@@ -294,6 +298,7 @@ class FilterActivity : FragmentActivity() {
         phase = Phase.RESULTS
         titleView.setText(R.string.filter_results)
         list.layoutManager = GridLayoutManager(this, 6)
+        if (resultsDim == null) resultsDim = NavigationDim.attach(list)
         emptyView.visibility = View.GONE
         val app = application as TushflixApp
         val type = type

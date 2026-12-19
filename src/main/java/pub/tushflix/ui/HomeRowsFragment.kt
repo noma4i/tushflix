@@ -25,6 +25,7 @@ import pub.tushflix.data.LocalCatalog
 import pub.tushflix.data.homeFeeds
 import pub.tushflix.data.syncHomeFeed
 import pub.tushflix.model.Item
+import pub.tushflix.ui.components.NavigationDim
 
 /**
  * Main screen rows, local-first (spec 08 L3, 09 P9.1). Every row is a stored list: its stream opens
@@ -78,6 +79,7 @@ class HomeRowsFragment : RowsSupportFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         adapter = rowsAdapter
+        NavigationDim.attachRows(view)
         // Leanback aligns row_content, not the row top, to the key line: leave room for the header above it.
         setAlignment(resources.getDimensionPixelSize(R.dimen.home_row_header_space))
         setOnItemViewSelectedListener(

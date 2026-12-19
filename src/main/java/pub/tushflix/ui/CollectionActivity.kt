@@ -9,6 +9,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import pub.tushflix.ui.components.NavigationDim
 import com.noma4i.dblayer.models.ListEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -38,6 +39,7 @@ class CollectionActivity : FragmentActivity() {
         emptyView = findViewById(R.id.screen_empty)
         list.layoutManager = GridLayoutManager(this, 6)
         attachTouchFocusSync(list)
+        NavigationDim.attach(list)
         load()
     }
 

@@ -9,6 +9,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import pub.tushflix.ui.components.NavigationDim
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import pub.tushflix.R
@@ -34,6 +35,7 @@ class PersonResultsActivity : FragmentActivity() {
         emptyView = findViewById(R.id.screen_empty)
         list.layoutManager = GridLayoutManager(this, 6)
         attachTouchFocusSync(list)
+        NavigationDim.attach(list)
         if (person.isBlank()) {
             showMessage(R.string.error_server)
             return

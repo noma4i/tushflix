@@ -11,6 +11,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import pub.tushflix.ui.components.NavigationDim
 import com.noma4i.dblayer.models.ListEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -44,6 +45,7 @@ class TVActivity : FragmentActivity() {
         emptyView = findViewById(R.id.screen_empty)
         list.layoutManager = GridLayoutManager(this, COLUMNS)
         attachTouchFocusSync(list)
+        NavigationDim.attach(list)
         val app = application as TushflixApp
         val channels = mutableListOf<TVChannel>()
         val adapter = ChannelAdapter(channels) { position ->

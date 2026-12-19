@@ -28,6 +28,7 @@ import pub.tushflix.model.Season
 import pub.tushflix.ui.components.CardWidth
 import pub.tushflix.ui.components.Component
 import pub.tushflix.ui.components.ComponentAdapter
+import pub.tushflix.ui.components.NavigationDim
 import pub.tushflix.ui.components.ComponentHolder
 import pub.tushflix.ui.components.Pill
 import pub.tushflix.ui.components.PillModel
@@ -63,6 +64,7 @@ class SeasonActivity : FragmentActivity() {
         chips.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
         list.layoutManager = GridLayoutManager(this, GRID_COLUMNS, RecyclerView.VERTICAL, false)
         attachTouchFocusSync(list)
+        NavigationDim.attach(list)
         (list.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         (chips.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         load()

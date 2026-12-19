@@ -29,6 +29,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import pub.tushflix.ui.components.NavigationDim
 import com.noma4i.dblayer.models.ListEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -100,6 +101,7 @@ class SearchActivity : FragmentActivity() {
         emptyView = findViewById(R.id.screen_empty)
         list.layoutManager = GridLayoutManager(this, GRID_COLUMNS)
         attachTouchFocusSync(list)
+        NavigationDim.attach(list)
         input.doAfterTextChanged { if (!settingText) scheduleSearch(it?.toString().orEmpty()) }
         input.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {

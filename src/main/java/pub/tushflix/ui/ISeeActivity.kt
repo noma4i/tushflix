@@ -19,6 +19,7 @@ import pub.tushflix.data.Ttl
 import pub.tushflix.model.Item
 import pub.tushflix.ui.components.CardWidth
 import pub.tushflix.ui.components.ComponentAdapter
+import pub.tushflix.ui.components.NavigationDim
 import pub.tushflix.ui.components.PosterCard
 import pub.tushflix.ui.components.PosterCardModel
 
@@ -108,6 +109,7 @@ class ISeeActivity : FragmentActivity() {
         init {
             recycler.layoutManager = LinearLayoutManager(this@ISeeActivity, LinearLayoutManager.HORIZONTAL, false)
             recycler.adapter = adapter
+            NavigationDim.attach(recycler)
         }
 
         /** The stored cards with their header; the section hides while it has none. */
