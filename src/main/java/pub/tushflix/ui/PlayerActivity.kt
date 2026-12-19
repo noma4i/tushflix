@@ -160,8 +160,8 @@ class PlayerActivity : FragmentActivity() {
             player?.play(
                 TushflixPlayer.PlaybackItem(itemId = 0, title = getString(R.string.trailer_button)),
                 StreamUrls(http = trailerUrl, hls = trailerUrl, hls2 = trailerUrl, hls4 = trailerUrl),
+                startPositionMs = takeRememberedPosition(),
             )
-            seekToRemembered()
             return
         }
         val itemId = intent.getIntExtra("item_id", 0)
@@ -234,16 +234,12 @@ class PlayerActivity : FragmentActivity() {
                 title = item.title ?: "",
             ),
             urls,
+            startPositionMs = takeRememberedPosition(),
         )
-        seekToRemembered()
     }
 
-    /** After a re-create the new player continues at the position the stopped one had. */
-    private fun seekToRemembered() {
-        val position = rememberedPositionMs ?: return
-        rememberedPositionMs = null
-        player?.seekTo(position)
-    }
+    /** After a re-create the new player starts at the position the stopped one had; read once. */
+    private fun takeRememberedPosition(): Long? = rememberedPositionMs.also { rememberedPositionMs = null }
 
     /** Title (local name, episode) top-left, shown together with the controller. */
     private fun setUpTitle() {

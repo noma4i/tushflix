@@ -144,7 +144,7 @@ class TushflixPlayer(
         onStateChange?.invoke(State.ERROR)
     }
 
-    fun play(metadata: PlaybackItem, streamUrls: StreamUrls, preferredType: String = "hls4") {
+    fun play(metadata: PlaybackItem, streamUrls: StreamUrls, preferredType: String = "hls4", startPositionMs: Long? = null) {
         currentItem = metadata
         lastReportedPosition = 0L
 
@@ -160,7 +160,7 @@ class TushflixPlayer(
         playJob = scope.launch {
             val resolved = withContext(Dispatchers.IO) { MediaLayerSetup.streamUrl(url) }
             android.util.Log.i(TAG, "stream route: proxy=${Uri.parse(resolved).host == "127.0.0.1"}")
-            player?.setMediaItem(MediaItem.fromUri(resolved))
+            player?.setMediaItem(MediaItem.fromUri(resolved), startPositionFor(startPositionMs))
             player?.prepare()
             player?.playWhenReady = true
             startReporting()

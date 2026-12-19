@@ -29,6 +29,12 @@ class PlayerLifecycleTest {
     }
 
     @Test
+    fun rememberedPositionIsPassedToSetMediaItem() {
+        assertEquals(75_000L, startPositionFor(75_000L))
+        assertEquals(androidx.media3.common.C.TIME_UNSET, startPositionFor(null))
+    }
+
+    @Test
     fun negativeAttemptUsesBaseDelay() {
         assertEquals(1000L, retryDelayMs(-1))
     }
