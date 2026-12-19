@@ -225,6 +225,16 @@
                 app:icon="@drawable/ic_play" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_trailer"
+                style="@style/Widget.Tushflix.Button.Secondary"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:text="@string/trailer_button"
+                android:visibility="gone"
+                app:icon="@drawable/ic_play" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_seasons"
                 style="@style/Widget.Tushflix.Button.Secondary"
                 android:layout_width="wrap_content"
@@ -252,6 +262,16 @@
                 android:layout_marginStart="12dp"
                 android:text="@string/add_bookmark"
                 app:icon="@drawable/ic_bookmark_add" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_watchlist"
+                style="@style/Widget.Tushflix.Button.Secondary"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:text="@string/watchlist_add"
+                android:visibility="gone"
+                app:icon="@drawable/ic_nav_watching" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_comments"

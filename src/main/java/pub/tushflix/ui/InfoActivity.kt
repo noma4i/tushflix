@@ -12,18 +12,29 @@ import coil.load
 import kotlinx.coroutines.launch
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
+import pub.tushflix.data.DblayerStore
+import pub.tushflix.data.Ttl
 import pub.tushflix.databinding.ActivityInfoBinding
 import pub.tushflix.model.Item
 
 /**
- * Item details screen (singleTop). Loads one item from api/v1/items/{id}
- * and shows metadata. Play opens PlayerActivity; the bookmark button opens
- * a folder picker dialog and adds the item to the chosen folder.
+ * Item details screen (singleTop). Local-first: the stored row of the item renders at once,
+ * then one sync refreshes it from api/v1/items/{id} and every stored change rebinds the screen.
+ * Play opens PlayerActivity; the bookmark button opens a folder picker dialog and adds the item
+ * to the chosen folder.
  */
 class InfoActivity : FragmentActivity() {
 
+    private companion object {
+        val SERIAL_TYPES = setOf("serial", "docuserial", "tvshow")
+    }
+
     private lateinit var binding: ActivityInfoBinding
     private var currentItem: Item? = null
+    private var firstBindDone = false
+    private var shownBackdropUrl: String? = null
+    private var watchlistBusy = false
+    private var watchlistOn = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,6 +60,17 @@ class InfoActivity : FragmentActivity() {
             }
         }
 
+        binding.btnTrailer.setOnClickListener {
+            val item = currentItem ?: return@setOnClickListener
+            val url = item.trailer?.url
+            if (!url.isNullOrBlank()) {
+                startActivity(Intent(this, PlayerActivity::class.java).apply {
+                    putExtra("item_id", item.id ?: 0)
+                    putExtra("trailer_url", url)
+                })
+            }
+        }
+        binding.btnWatchlist.setOnClickListener { toggleWatchlist() }
         binding.btnBookmark.setOnClickListener {
             showFolderPicker()
         }
@@ -75,18 +97,67 @@ class InfoActivity : FragmentActivity() {
     private fun loadItem(itemId: Int) {
         val app = application as TushflixApp
         lifecycleScope.launch {
+            DblayerStore.ready.await()
+            val local = app.localCatalog
             try {
-                val item = app.apiClient.catalog.getItemDetails(itemId).item
-                if (item == null) {
-                    Toast.makeText(this@InfoActivity, R.string.error_server, Toast.LENGTH_LONG).show()
-                    return@launch
+                val stream = local.itemStream(itemId.toLong(), this)
+                launch {
+                    stream.projection.collect { delivery ->
+                        val payload = delivery.rows.firstOrNull()?.payload ?: return@collect
+                        try {
+                            val item = local.decodeItem(payload)
+                            currentItem = item
+                            bind(item)
+                        } catch (e: Exception) {
+                            android.util.Log.e("TushflixInfo", "decode failed item=$itemId", e)
+                        }
+                    }
                 }
-                currentItem = item
-                bind(item)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                android.util.Log.e("TushflixInfo", "open stream failed item=$itemId", e)
+            }
+            val synced = syncStored(itemId, Ttl.ITEM)
+            if (synced.isFailure && currentItem == null) {
                 Toast.makeText(this@InfoActivity, R.string.error_server, Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+    /** Refreshes the stored row when it is older than [ttlMs]; a stored change reaches [bind] through the stream. */
+    private suspend fun syncStored(itemId: Int, ttlMs: Long): Result<Unit> {
+        val app = application as TushflixApp
+        val local = app.localCatalog
+        return local.syncItem(itemId.toLong(), ttlMs) {
+            local.encode(app.apiClient.catalog.getItemDetails(itemId).item!!, Item.serializer())
+        }
+    }
+
+    /** Flips the button at once, calls the server, then refreshes the stored row; failure reverts and shows a toast. */
+    private fun toggleWatchlist() {
+        val itemId = currentItem?.id ?: 0
+        if (itemId <= 0 || watchlistBusy) return
+        val app = application as TushflixApp
+        val before = watchlistOn
+        watchlistBusy = true
+        showWatchlist(!before)
+        lifecycleScope.launch {
+            try {
+                val response = app.apiClient.catalog.toggleWatchlist(itemId)
+                showWatchlist(response.watching ?: !before)
+                watchlistBusy = false
+                syncStored(itemId, 0L)
+            } catch (e: Exception) {
+                android.util.Log.e("TushflixInfo", "toggle watchlist failed item=$itemId", e)
+                watchlistBusy = false
+                showWatchlist(before)
+                Toast.makeText(this@InfoActivity, R.string.error_server, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun showWatchlist(on: Boolean) {
+        watchlistOn = on
+        binding.btnWatchlist.setText(if (on) R.string.watchlist_remove else R.string.watchlist_add)
     }
 
     private fun showFolderPicker() {
@@ -154,10 +225,19 @@ class InfoActivity : FragmentActivity() {
         binding.btnEpisodes.visibility =
             if ((item.videos?.size ?: 0) > 1) android.view.View.VISIBLE else android.view.View.GONE
         val backdropUrl = item.posters?.wide?.takeIf { it.isNotBlank() } ?: posterUrl
-        if (backdropUrl.isNotBlank()) {
+        if (backdropUrl.isNotBlank() && backdropUrl != shownBackdropUrl) {
+            shownBackdropUrl = backdropUrl
             binding.infoBackdrop.load(backdropUrl) { crossfade(400) }
         }
-        binding.btnPlay.requestFocus()
+        binding.btnTrailer.visibility =
+            if (!item.trailer?.url.isNullOrBlank()) View.VISIBLE else View.GONE
+        val serial = item.type in SERIAL_TYPES
+        binding.btnWatchlist.visibility = if (serial) View.VISIBLE else View.GONE
+        if (serial && !watchlistBusy) showWatchlist(item.inWatchlist == true)
+        if (!firstBindDone) {
+            firstBindDone = true
+            binding.btnPlay.requestFocus()
+        }
     }
 
     private fun bindChip(chip: View, label: TextView, value: String?) {

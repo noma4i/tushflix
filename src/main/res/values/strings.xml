@@ -25,6 +25,9 @@
     <string name="play">Воспроизвести</string>
     <string name="pause">Пауза</string>
     <string name="next_episode">Следующий эпизод</string>
+    <string name="trailer_button">Трейлер</string>
+    <string name="watchlist_add">Буду смотреть</string>
+    <string name="watchlist_remove">Не смотреть</string>
     <string name="add_bookmark">Добавить в закладки</string>
     <string name="bookmark_pick_folder">Выберите папку</string>
     <string name="bookmark_added">Добавлено в закладки</string>

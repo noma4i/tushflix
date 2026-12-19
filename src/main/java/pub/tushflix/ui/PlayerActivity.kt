@@ -61,6 +61,15 @@ class PlayerActivity : FragmentActivity() {
             )
             return
         }
+        val trailerUrl = intent.getStringExtra("trailer_url")
+        if (!trailerUrl.isNullOrBlank()) {
+            // Trailer mode: no videoId, so TushflixPlayer reports no marktime and writes no history.
+            player?.play(
+                TushflixPlayer.PlaybackItem(itemId = 0, title = getString(R.string.trailer_button)),
+                StreamUrls(http = trailerUrl, hls = trailerUrl, hls2 = trailerUrl, hls4 = trailerUrl),
+            )
+            return
+        }
         val itemId = intent.getIntExtra("item_id", 0)
         if (itemId > 0) loadAndPlay(itemId)
     }
