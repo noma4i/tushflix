@@ -101,6 +101,8 @@
     <string name="filter_type_title">Тип</string>
     <string name="filter_genre_title">Жанр</string>
     <string name="filter_quality_title">Качество</string>
+    <string name="player_audio">Озвучка</string>
+    <string name="player_auto">Авто</string>
     <string name="filter_country_title">Страна</string>
     <string name="filter_subtitles_title">Субтитры</string>
     <string name="filter_results">Результаты</string>

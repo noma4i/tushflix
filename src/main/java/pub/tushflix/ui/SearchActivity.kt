@@ -20,6 +20,8 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
@@ -67,6 +69,7 @@ class SearchActivity : FragmentActivity() {
     private var pulse: ObjectAnimator? = null
     private var listening = false
     private var settingText = false
+    private var focusFirstResult = false
 
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startListening() else mic.visibility = View.GONE
@@ -85,6 +88,8 @@ class SearchActivity : FragmentActivity() {
         input.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
                 scheduleSearch(input.text.toString(), immediate = true)
+                hideKeyboard()
+                focusFirstResult = true
                 true
             } else {
                 false
@@ -112,6 +117,10 @@ class SearchActivity : FragmentActivity() {
             stopListening()
             return true
         }
+        if (keyCode == KeyEvent.KEYCODE_BACK && keyboardShown()) {
+            hideKeyboard()
+            return true
+        }
         if (keyCode == KeyEvent.KEYCODE_SEARCH || keyCode == KeyEvent.KEYCODE_VOICE_ASSIST) {
             if (mic.visibility == View.VISIBLE && !listening) startVoice()
             return true
@@ -136,6 +145,9 @@ class SearchActivity : FragmentActivity() {
             startVoice()
         }
     }
+
+    private fun keyboardShown(): Boolean =
+        ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
 
     private fun hideKeyboard() {
         getSystemService(Context.INPUT_METHOD_SERVICE).let { it as InputMethodManager }
@@ -176,6 +188,10 @@ class SearchActivity : FragmentActivity() {
                     putExtra("item_id", id)
                 })
             }
+        }
+        if (focusFirstResult) {
+            focusFirstResult = false
+            list.post { list.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus() }
         }
         when {
             errorRes != 0 -> {

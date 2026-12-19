@@ -3,6 +3,11 @@ package pub.tushflix.ui
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.graphics.Typeface
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -70,10 +75,26 @@ class ActivateActivity : FragmentActivity() {
         val url = deviceCode.verification_uri.takeIf { it.isNotBlank() }
             ?: "http://kino.pub/device"
         binding.statusText.text = ""
-        binding.instructionText.text = getString(R.string.activate_instruction, url)
+        binding.instructionText.text = instructionText(url)
         buildCodeBoxes(deviceCode.user_code)
         binding.progressBar.visibility = View.GONE
         startCountdown(deviceCode.expires_in)
+    }
+
+    /** Instruction line: URL without scheme, white and bold; the rest keeps the muted view color. */
+    private fun instructionText(url: String): SpannableString {
+        val host = url.substringAfter("://")
+        val text = getString(R.string.activate_instruction, host)
+        val start = text.indexOf(host)
+        return SpannableString(text).apply {
+            if (start < 0) return@apply
+            val end = start + host.length
+            setSpan(StyleSpan(Typeface.BOLD), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(
+                ForegroundColorSpan(ContextCompat.getColor(this@ActivateActivity, R.color.tushflix_focused)),
+                start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
+        }
     }
 
     /** One tall translucent box per code character (W3.3); a new code fades in over 200 ms. */

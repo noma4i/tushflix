@@ -34,6 +34,8 @@
             android:imeOptions="actionSearch"
             android:inputType="text"
             android:maxLines="1"
+            android:textCursorDrawable="@drawable/search_cursor"
+            android:theme="@style/ThemeOverlay.Tushflix.Search"
             android:textColor="@color/tushflix_text"
             android:textColorHint="@color/tushflix_text_muted"
             android:textSize="@dimen/text_meta" />

@@ -58,6 +58,41 @@ class PlayerTrackLabelTest {
     }
 
     @Test
+    fun videoClassFromWidth() {
+        val cases = listOf(
+            Triple(3840, 1600, "2160p"),
+            Triple(1920, 800, "1080p"),
+            Triple(1280, 534, "720p"),
+            Triple(854, 356, "480p"),
+            Triple(640, 266, "266p"),
+        )
+        cases.forEach { (w, h, expected) ->
+            assertEquals("${w}x$h", expected, videoClassLabel(w, h))
+            assertEquals(expected, trackLabel(TrackKind.VIDEO, h, null, null, null, false, w))
+        }
+        assertEquals("1080p HDR", trackLabel(TrackKind.VIDEO, 800, null, null, null, true, 1920))
+    }
+
+    @Test
+    fun audioRowsCollapseDuplicatesAndSplitCollisions() {
+        val dub = "Dub"
+        assertEquals(listOf("Dub, 5.1"), audioRowLabels(listOf(Triple(dub, 6, "AC3"))))
+        assertEquals(
+            listOf("Dub 2.0 AAC", null, "Dub 5.1 AC3", "Orig"),
+            audioRowLabels(
+                listOf(
+                    Triple(dub, 2, "AAC"),
+                    Triple(dub, 2, "AAC"),
+                    Triple(dub, 6, "AC3"),
+                    Triple("Orig", 2, "AAC"),
+                ),
+            ),
+        )
+        assertEquals("EAC3", codecShortName("audio/eac3-joc"))
+        assertEquals("AAC", codecShortName("audio/mp4a-latm"))
+    }
+
+    @Test
     fun playerTitleUsesLocalNameAndEpisode() {
         assertEquals("Local", playerTitle("Local / Original", null))
         assertEquals("Local - Pilot", playerTitle("Local / Original", "Pilot"))

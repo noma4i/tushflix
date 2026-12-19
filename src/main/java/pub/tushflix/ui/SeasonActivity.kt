@@ -154,6 +154,9 @@ private class SeasonChipsAdapter(
     }
 }
 
+private const val EPISODE_FOCUS_SCALE = 1.05f
+private const val EPISODE_FOCUS_MS = 150L
+
 /** Episode cards: 16:9 thumbnail, "N. Title", duration, progress bar, watched check. */
 internal class EpisodeCardsAdapter(
     private val episodes: List<Episode>,
@@ -169,7 +172,12 @@ internal class EpisodeCardsAdapter(
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CardVH =
-        CardVH(LayoutInflater.from(parent.context).inflate(R.layout.card_episode, parent, false))
+        CardVH(LayoutInflater.from(parent.context).inflate(R.layout.card_episode, parent, false)).also { holder ->
+            holder.itemView.setOnFocusChangeListener { v, focused ->
+                val scale = if (focused) EPISODE_FOCUS_SCALE else 1f
+                v.animate().scaleX(scale).scaleY(scale).setDuration(EPISODE_FOCUS_MS).start()
+            }
+        }
 
     override fun getItemCount(): Int = episodes.size
 

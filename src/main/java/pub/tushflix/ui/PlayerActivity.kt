@@ -45,10 +45,6 @@ class PlayerActivity : FragmentActivity() {
         private const val PANEL_WIDTH_DP = 480
         private const val ROW_HEIGHT_DP = 52
         private const val CHECK_MARK = "\u2713"
-
-        // Cyrillic stays out of code and strings.xml is closed for this task: audio section title and auto row.
-        private const val AUDIO_TITLE = "\u041E\u0437\u0432\u0443\u0447\u043A\u0430"
-        private const val AUTO_LABEL = "\u0410\u0432\u0442\u043E"
     }
 
     private lateinit var binding: ActivityPlayerBinding
@@ -68,6 +64,8 @@ class PlayerActivity : FragmentActivity() {
         setContentView(binding.root)
         onBackPressedDispatcher.addCallback(this, closePanelOnBack)
         setUpTitle()
+        binding.playerView.setShowSubtitleButton(false)
+        binding.playerView.findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.visibility = View.GONE
 
         val app = application as TushflixApp
         player = TushflixPlayer(this, app.apiClient).apply {
@@ -200,7 +198,7 @@ class PlayerActivity : FragmentActivity() {
         val p = player?.getPlayer() ?: return
         val view = layoutInflater.inflate(R.layout.player_tracks_panel, null)
         view.findViewById<TextView>(R.id.tracks_quality_title).setText(R.string.filter_quality_title)
-        view.findViewById<TextView>(R.id.tracks_audio_title).text = AUDIO_TITLE
+        view.findViewById<TextView>(R.id.tracks_audio_title).setText(R.string.player_audio)
         view.findViewById<TextView>(R.id.tracks_text_title).setText(R.string.filter_subtitles_title)
         addContentView(
             view,
@@ -219,7 +217,22 @@ class PlayerActivity : FragmentActivity() {
         binding.playerView.requestFocus()
     }
 
-    private class VideoOption(val height: Int, val isHdr: Boolean, val group: Tracks.Group, val index: Int)
+    private class VideoOption(
+        val width: Int,
+        val height: Int,
+        val bitrate: Int,
+        val isHdr: Boolean,
+        val group: Tracks.Group,
+        val index: Int,
+    )
+
+    private class AudioOption(
+        val group: Tracks.Group,
+        val index: Int,
+        val base: String,
+        val channels: Int,
+        val codec: String,
+    )
 
     /** Rebuilds the rows from the current tracks. Focus goes to [focusKey], else to the selected quality row. */
     private fun populatePanel(root: View, p: Player, focusKey: String?) {
@@ -240,7 +253,7 @@ class PlayerActivity : FragmentActivity() {
 
         val quality = root.findViewById<LinearLayout>(R.id.tracks_quality_rows).apply { removeAllViews() }
         val videoOverridden = params.overrides.values.any { it.type == C.TRACK_TYPE_VIDEO }
-        addRow(quality, "q:auto", AUTO_LABEL, !videoOverridden) {
+        addRow(quality, "q:auto", getString(R.string.player_auto), !videoOverridden) {
             p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                 .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
                 .build()
@@ -252,31 +265,42 @@ class PlayerActivity : FragmentActivity() {
                     .filter { group.isTrackSupported(it) }
                     .map { index ->
                         val format = group.getTrackFormat(index)
-                        VideoOption(format.height, isHdr(format.colorInfo), group, index)
+                        val bitrate = format.bitrate.takeIf { it > 0 } ?: 0
+                        VideoOption(format.width, format.height, bitrate, isHdr(format.colorInfo), group, index)
                     }
             }
             .filter { it.height > 0 }
-            .distinctBy { it.height to it.isHdr }
-            .sortedByDescending { it.height }
+            .distinctBy { Triple(videoClassLabel(it.width, it.height), it.isHdr, it.bitrate) }
+            .sortedWith(compareByDescending<VideoOption> { it.width }.thenByDescending { it.height }.thenByDescending { it.bitrate })
+        val seenLabels = HashSet<String>()
         options.forEachIndexed { n, option ->
             val selected = params.overrides[option.group.mediaTrackGroup]?.trackIndices?.contains(option.index) == true
-            val label = trackLabel(TrackKind.VIDEO, option.height, null, null, null, option.isHdr)
+            var label = trackLabel(TrackKind.VIDEO, option.height, null, null, null, option.isHdr, option.width)
+            if (!seenLabels.add(label) && option.bitrate > 0) label += " \u00B7 ${option.bitrate / 1000} kbps"
             addRow(quality, "q:$n", label, selected) { overrideTrack(p, option.group, option.index) }
         }
 
         val audio = root.findViewById<LinearLayout>(R.id.tracks_audio_rows).apply { removeAllViews() }
-        var audioCount = 0
-        tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }.forEach { group ->
-            for (index in 0 until group.length) {
-                if (!group.isTrackSupported(index)) continue
+        val audioOptions = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }.flatMap { group ->
+            (0 until group.length).filter { group.isTrackSupported(it) }.map { index ->
                 val format = group.getTrackFormat(index)
-                val label = trackLabel(TrackKind.AUDIO, null, format.label, format.language, format.channelCount, false)
-                    .ifBlank { (audioCount + 1).toString() }
-                addRow(audio, "a:$audioCount", label, isSelected(group, index, params)) {
-                    overrideTrack(p, group, index)
-                }
-                audioCount++
+                AudioOption(
+                    group,
+                    index,
+                    trackLabel(TrackKind.AUDIO, null, format.label, format.language, null, false),
+                    format.channelCount,
+                    codecShortName(format.sampleMimeType),
+                )
             }
+        }
+        val audioLabels = audioRowLabels(audioOptions.map { Triple(it.base, it.channels, it.codec) })
+        var audioCount = 0
+        audioOptions.forEachIndexed { n, option ->
+            val label = audioLabels[n] ?: return@forEachIndexed
+            addRow(audio, "a:$audioCount", label.ifBlank { (audioCount + 1).toString() }, isSelected(option.group, option.index, params)) {
+                overrideTrack(p, option.group, option.index)
+            }
+            audioCount++
         }
 
         val text = root.findViewById<LinearLayout>(R.id.tracks_text_rows).apply { removeAllViews() }
@@ -379,14 +403,62 @@ internal fun trackLabel(
     language: String?,
     channels: Int?,
     isHdr: Boolean,
+    width: Int? = null,
 ): String {
     if (kind == TrackKind.VIDEO) {
         if (height == null || height <= 0) return ""
-        return if (isHdr) "${height}p HDR" else "${height}p"
+        val name = videoClassLabel(width ?: 0, height)
+        return if (isHdr) "$name HDR" else name
     }
     val base = label?.takeIf { it.isNotBlank() } ?: languageName(language)
     if (base.isBlank()) return ""
     return if (kind == TrackKind.AUDIO && channels == 6) "$base, 5.1" else base
+}
+
+/** Standard class from the width (letterboxed streams have a smaller height): 2160p, 1080p, 720p, 480p, else "<height>p". */
+internal fun videoClassLabel(width: Int, height: Int): String = when {
+    width >= 3200 -> "2160p"
+    width >= 1800 -> "1080p"
+    width >= 1200 -> "720p"
+    width >= 800 -> "480p"
+    else -> "${height}p"
+}
+
+/** Short codec name from an audio MIME type. */
+internal fun codecShortName(mime: String?): String = when (mime) {
+    null -> ""
+    "audio/mp4a-latm" -> "AAC"
+    "audio/ac3" -> "AC3"
+    "audio/eac3", "audio/eac3-joc" -> "EAC3"
+    "audio/vnd.dts", "audio/vnd.dts.hd" -> "DTS"
+    else -> mime.substringAfter('/').uppercase(Locale.ROOT)
+}
+
+internal fun channelLayout(channels: Int): String = when (channels) {
+    1 -> "1.0"
+    2 -> "2.0"
+    6 -> "5.1"
+    8 -> "7.1"
+    else -> if (channels > 0) "${channels}.0" else ""
+}
+
+/**
+ * Audio row labels from (base label, channels, codec). Same triple twice: the later row is null (hidden).
+ * A unique base keeps the base (plus ", 5.1" for 6 channels). Colliding bases get " <layout> <codec>".
+ */
+internal fun audioRowLabels(entries: List<Triple<String, Int, String>>): List<String?> {
+    val seen = HashSet<Triple<String, Int, String>>()
+    val kept = entries.map { seen.add(it) }
+    val baseCount = entries.filterIndexed { i, _ -> kept[i] }.groupingBy { it.first }.eachCount()
+    return entries.mapIndexed { i, (base, channels, codec) ->
+        when {
+            !kept[i] -> null
+            (baseCount[base] ?: 0) > 1 ->
+                listOf(base, channelLayout(channels), codec).filter { it.isNotBlank() }.joinToString(" ")
+            channels == 6 && base.isNotBlank() -> "$base, 5.1"
+            else -> base
+        }
+    }
 }
 
 private fun languageName(language: String?): String {

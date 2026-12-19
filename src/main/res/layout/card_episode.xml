@@ -12,7 +12,8 @@
         android:layout_width="320dp"
         android:layout_height="180dp"
         android:background="@drawable/card_poster_bg"
-        android:clipToOutline="true">
+        android:clipToOutline="true"
+        android:duplicateParentState="true">
 
         <ImageView
             android:id="@+id/episode_thumb"

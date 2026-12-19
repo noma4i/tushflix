@@ -42,6 +42,16 @@
         <item name="buttonBarNeutralButtonStyle">@style/Widget.Tushflix.Button.Secondary</item>
     </style>
 
+    <!-- Search field overlay: no teal; cursor, composing underline and handles are white. -->
+    <style name="ThemeOverlay.Tushflix.Search" parent="">
+        <item name="colorControlActivated">@color/tushflix_focused</item>
+        <item name="colorAccent">@color/tushflix_focused</item>
+        <item name="colorSecondary">@color/tushflix_focused</item>
+        <item name="android:colorControlActivated">@color/tushflix_focused</item>
+        <item name="android:colorAccent">@color/tushflix_focused</item>
+        <item name="android:textColorHighlight">#4dffffff</item>
+    </style>
+
     <style name="Widget.Tushflix.DialogTitle" parent="RtlOverlay.DialogWindowTitle.AppCompat">
         <item name="android:textSize">20sp</item>
         <item name="android:textColor">@color/tushflix_focused</item>
