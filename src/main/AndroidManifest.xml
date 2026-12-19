@@ -68,7 +68,6 @@
         <activity
             android:name=".ui.InfoActivity"
             android:exported="false"
-            android:launchMode="singleTop"
             android:parentActivityName=".ui.RootActivity"
             android:windowSoftInputMode="stateHidden" />
 

@@ -32,7 +32,7 @@ import pub.tushflix.model.Folder
 import pub.tushflix.model.Item
 
 /**
- * Item details screen (singleTop). Local-first: the stored row of the item renders at once,
+ * Item details screen. Local-first: the stored row of the item renders at once,
  * then one sync refreshes it from api/v1/items/{id} and every stored change rebinds the screen.
  * Any stored list row of the item fills the first frame before the item stream delivers.
  * Play opens PlayerActivity; the bookmark button opens a folder picker that checks the folders
@@ -132,13 +132,7 @@ class InfoActivity : FragmentActivity() {
         }
     }
 
-    /** A similar card opens its item. singleTop would route the intent back here, so this screen reopens. */
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        recreate()
-    }
-
+    /** A similar card opens its item as a new screen; BACK returns to this one. */
     private fun openItem(id: Int) {
         if (id <= 0) return
         startActivity(Intent(this, InfoActivity::class.java).apply { putExtra("item_id", id) })
