@@ -30,6 +30,9 @@
 
         <TextView
             android:id="@+id/episode_number"
+            android:shadowColor="#cc000000"
+            android:shadowDy="1"
+            android:shadowRadius="4"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:textColor="#ccffffff"
@@ -37,6 +40,9 @@
 
         <TextView
             android:id="@+id/episode_title"
+            android:shadowColor="#cc000000"
+            android:shadowDy="1"
+            android:shadowRadius="4"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
