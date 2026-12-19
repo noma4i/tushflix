@@ -35,6 +35,13 @@ class PlayerLifecycleTest {
     }
 
     @Test
+    fun resumeFollowsTheIntentAtStop() {
+        assertTrue(shouldResumeAfterStop(true))
+        assertFalse(shouldResumeAfterStop(false))
+        assertTrue(shouldResumeAfterStop(null))
+    }
+
+    @Test
     fun negativeAttemptUsesBaseDelay() {
         assertEquals(1000L, retryDelayMs(-1))
     }

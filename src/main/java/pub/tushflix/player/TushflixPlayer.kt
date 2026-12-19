@@ -86,6 +86,7 @@ class TushflixPlayer(
     private var playJob: Job? = null
     private var currentItem: PlaybackItem? = null
     private var lastReportedPosition = 0L
+    private var audioAttributes: AudioAttributes? = null
 
     fun initialize() {
         val renderers = DefaultRenderersFactory(context)
@@ -96,6 +97,7 @@ class TushflixPlayer(
             .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
             .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MOVIE)
             .build()
+        this.audioAttributes = audioAttributes
 
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(MIN_BUFFER_MS, MAX_BUFFER_MS, 5_000, 10_000)
@@ -144,7 +146,7 @@ class TushflixPlayer(
         onStateChange?.invoke(State.ERROR)
     }
 
-    fun play(metadata: PlaybackItem, streamUrls: StreamUrls, preferredType: String = "hls4", startPositionMs: Long? = null) {
+    fun play(metadata: PlaybackItem, streamUrls: StreamUrls, preferredType: String = "hls4", startPositionMs: Long? = null, playWhenReady: Boolean = true) {
         currentItem = metadata
         lastReportedPosition = 0L
 
@@ -162,7 +164,7 @@ class TushflixPlayer(
             android.util.Log.i(TAG, "stream route: proxy=${Uri.parse(resolved).host == "127.0.0.1"}")
             player?.setMediaItem(MediaItem.fromUri(resolved), startPositionFor(startPositionMs))
             player?.prepare()
-            player?.playWhenReady = true
+            player?.playWhenReady = playWhenReady
             startReporting()
         }
     }
@@ -185,6 +187,16 @@ class TushflixPlayer(
 
     fun resume() {
         player?.playWhenReady = true
+    }
+
+    /** The stopped screen holds no audio focus (spec M1.2). */
+    fun releaseAudioFocus() {
+        audioAttributes?.let { player?.setAudioAttributes(it, false) }
+    }
+
+    /** Takes the audio focus back before the screen resumes playback. */
+    fun acquireAudioFocus() {
+        audioAttributes?.let { player?.setAudioAttributes(it, true) }
     }
 
     fun seekTo(positionMs: Long) {

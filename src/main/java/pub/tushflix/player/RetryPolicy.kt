@@ -23,6 +23,9 @@ internal fun shouldRelease(stoppedForMs: Long, finishing: Boolean): Boolean =
 /** Start position passed to setMediaItem: the remembered one, else the item default. */
 internal fun startPositionFor(startPositionMs: Long?): Long = startPositionMs ?: C.TIME_UNSET
 
+/** After a stop the screen plays again only if it was playing at the stop; no stop seen yet = play. */
+internal fun shouldResumeAfterStop(playWhenReadyAtStop: Boolean?): Boolean = playWhenReadyAtStop ?: true
+
 internal const val RELEASE_DELAY_MS = RELEASE_AFTER_STOP_MS
 
 /**

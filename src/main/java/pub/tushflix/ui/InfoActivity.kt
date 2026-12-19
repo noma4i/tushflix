@@ -227,7 +227,7 @@ class InfoActivity : FragmentActivity() {
                 bind(item)
             }
             if (synced.isFailure && !detailShown) {
-                Toast.makeText(this@InfoActivity, R.string.error_server, Toast.LENGTH_LONG).show()
+                Toast.makeText(applicationContext, R.string.error_server, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -256,7 +256,7 @@ class InfoActivity : FragmentActivity() {
                 android.util.Log.e("TushflixInfo", "toggle watchlist failed item=$itemId", e)
                 watchlistBusy = false
                 showWatchlist(before)
-                Toast.makeText(this@InfoActivity, R.string.error_server, Toast.LENGTH_SHORT).show()
+                Toast.makeText(applicationContext, R.string.error_server, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -295,7 +295,7 @@ class InfoActivity : FragmentActivity() {
     private fun showFolderPicker() {
         val itemId = currentItem?.id ?: 0
         if (itemId <= 0) {
-            Toast.makeText(this, R.string.error_server, Toast.LENGTH_SHORT).show()
+            Toast.makeText(applicationContext, R.string.error_server, Toast.LENGTH_SHORT).show()
             return
         }
         val app = application as TushflixApp
@@ -310,7 +310,7 @@ class InfoActivity : FragmentActivity() {
                 launch { syncFolders(app, Ttl.BOOKMARKS) }
             }
             if (folders.isEmpty()) {
-                Toast.makeText(this@InfoActivity, R.string.bookmarks_empty, Toast.LENGTH_SHORT).show()
+                Toast.makeText(applicationContext, R.string.bookmarks_empty, Toast.LENGTH_SHORT).show()
                 return@launch
             }
             val held = currentItem?.bookmarks.orEmpty().mapNotNull { it.id }.toSet()
@@ -354,7 +354,7 @@ class InfoActivity : FragmentActivity() {
             } catch (e: Exception) {
                 Log.e("TushflixBookmark", "set failed item=$itemId folder=$folderId add=$add", e)
                 dialog.setChecked(position, !add)
-                Toast.makeText(this@InfoActivity, R.string.error_server, Toast.LENGTH_SHORT).show()
+                Toast.makeText(applicationContext, R.string.error_server, Toast.LENGTH_SHORT).show()
             }
         }
     }

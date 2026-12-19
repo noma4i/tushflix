@@ -48,6 +48,7 @@ import pub.tushflix.ui.components.PillModel
 import pub.tushflix.ui.components.PillStyle
 import pub.tushflix.ui.components.Trailing
 import pub.tushflix.player.shouldRelease
+import pub.tushflix.player.shouldResumeAfterStop
 
 /** Track panel row: a [value] makes a page entry row (value and chevron), else CHECK shows on the picked row. */
 internal fun trackRowModel(label: String, selected: Boolean, value: String?) = ListRowModel(
@@ -96,6 +97,7 @@ class PlayerActivity : FragmentActivity() {
     private var releaseJob: Job? = null
     private var stopped = false
     private var rememberedPositionMs: Long? = null
+    private var playWhenReadyAtStop: Boolean? = null
     private var waitingForNetwork = false
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var panel: View? = null
@@ -139,7 +141,7 @@ class PlayerActivity : FragmentActivity() {
                     waitForNetwork()
                 } else {
                     Toast.makeText(
-                        this@PlayerActivity,
+                        applicationContext,
                         getString(R.string.error_playback, error.message ?: error.toString()),
                         Toast.LENGTH_LONG,
                     ).show()
@@ -166,6 +168,7 @@ class PlayerActivity : FragmentActivity() {
             player?.play(
                 TushflixPlayer.PlaybackItem(itemId = 0, title = getString(R.string.tv_title)),
                 StreamUrls(http = streamUrl, hls = streamUrl, hls2 = streamUrl, hls4 = streamUrl),
+                playWhenReady = shouldResumeAfterStop(playWhenReadyAtStop),
             )
             return
         }
@@ -177,6 +180,7 @@ class PlayerActivity : FragmentActivity() {
                 TushflixPlayer.PlaybackItem(itemId = 0, title = getString(R.string.trailer_button)),
                 StreamUrls(http = trailerUrl, hls = trailerUrl, hls2 = trailerUrl, hls4 = trailerUrl),
                 startPositionMs = takeRememberedPosition(),
+                playWhenReady = shouldResumeAfterStop(playWhenReadyAtStop),
             )
             return
         }
@@ -204,7 +208,7 @@ class PlayerActivity : FragmentActivity() {
             }
             if (synced.isFailure && !started) {
                 android.util.Log.e(TAG, "loadAndPlay failed for id=$itemId", synced.exceptionOrNull())
-                Toast.makeText(this@PlayerActivity, R.string.error_server, Toast.LENGTH_LONG).show()
+                Toast.makeText(applicationContext, R.string.error_server, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -250,7 +254,7 @@ class PlayerActivity : FragmentActivity() {
                 "startPlayback: no stream for id=${item.id}, videos=${item.videos?.size}, " +
                     "seasons=${item.seasons?.size}, media=${media != null}, urls=${urls != null}",
             )
-            Toast.makeText(this, R.string.error_server, Toast.LENGTH_LONG).show()
+            Toast.makeText(applicationContext, R.string.error_server, Toast.LENGTH_LONG).show()
             return
         }
 
@@ -263,6 +267,7 @@ class PlayerActivity : FragmentActivity() {
             ),
             urls,
             startPositionMs = takeRememberedPosition(),
+            playWhenReady = shouldResumeAfterStop(playWhenReadyAtStop),
         )
     }
 
@@ -352,7 +357,8 @@ class PlayerActivity : FragmentActivity() {
             createPlayer()
             startSource()
         } else {
-            player?.resume()
+            player?.acquireAudioFocus()
+            if (shouldResumeAfterStop(playWhenReadyAtStop)) player?.resume()
         }
     }
 
@@ -362,7 +368,9 @@ class PlayerActivity : FragmentActivity() {
         unregisterNetworkCallback()
         player?.let { current ->
             rememberedPositionMs = current.getPlayer()?.currentPosition ?: rememberedPositionMs
+            playWhenReadyAtStop = current.getPlayer()?.playWhenReady ?: playWhenReadyAtStop
             current.pause()
+            current.releaseAudioFocus()
             if (shouldRelease(0, isFinishing)) {
                 releasePlayer()
             } else {
