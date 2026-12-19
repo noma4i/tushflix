@@ -13,7 +13,6 @@ import androidx.leanback.widget.ListRowPresenter
 import androidx.leanback.widget.OnItemViewClickedListener
 import androidx.leanback.widget.OnItemViewSelectedListener
 import androidx.lifecycle.lifecycleScope
-import com.noma4i.dblayer.ListEdit
 import com.noma4i.dblayer.ListProjection
 import com.noma4i.dblayer.models.ListEntry
 import kotlinx.coroutines.CancellationException
@@ -47,12 +46,24 @@ class HomeRowsFragment : RowsSupportFragment() {
         val fetch: suspend () -> List<Item>,
     )
 
-    /** The cards of one row. [shown] mirrors the adapter one to one, so edits and a check by value stay cheap. */
-    private class RowState(val spec: RowSpec) {
+    /** The cards of one row: [applier] edits [items] and tells [cards] each step. */
+    private class RowState(val spec: RowSpec, local: LocalCatalog) {
         val cards = ArrayObjectAdapter(PosterCardPresenter())
-        val shown = mutableListOf<ListEntry>()
+        private val items = mutableListOf<Item>()
+        val applier = ProjectionApplier<ListEntry, Item>(
+            notifier = object : ListNotifier {
+                override fun inserted(index: Int) = cards.add(index, items[index])
+                override fun changed(index: Int) = cards.replace(index, items[index])
+                override fun removed(index: Int, count: Int) {
+                    cards.removeItems(index, count)
+                }
+                override fun moved(from: Int, to: Int) = cards.move(from, to)
+            },
+            map = { local.decodeItem(it.payload) },
+            key = ::entryKey,
+            items = items,
+        )
         var row: ListRow? = null
-        var revision: Long? = null
     }
 
     private val states = mutableMapOf<String, RowState>()
@@ -118,7 +129,7 @@ class HomeRowsFragment : RowsSupportFragment() {
     private fun loadRows() {
         val local = (requireActivity().application as TushflixApp).localCatalog
         rowSpecs().forEach { spec ->
-            val state = RowState(spec)
+            val state = RowState(spec, local)
             states[spec.key] = state
             viewLifecycleOwner.lifecycleScope.launch {
                 DblayerStore.ready.await()
@@ -132,7 +143,7 @@ class HomeRowsFragment : RowsSupportFragment() {
                     syncFinished()
                     return@launch
                 }
-                launch { projected.projection.collect { deliver(local, state, it) } }
+                launch { projected.projection.collect { deliver(state, it) } }
                 sync(local, spec)
                 syncFinished()
             }
@@ -152,68 +163,18 @@ class HomeRowsFragment : RowsSupportFragment() {
     }
 
     /** One delivery of one row: edits go to its adapter in place, then the row appears or goes. */
-    private fun deliver(local: LocalCatalog, state: RowState, projection: ListProjection<ListEntry>) {
-        val revision = projection.revision ?: return
-        if (revision == state.revision) return
-        val continuous = projection.base == null || projection.base == state.revision
-        state.revision = revision
-        if (continuous) projection.lastEdits.forEach { applyEdit(local, state, it) }
-        // A skipped delivery (the flow keeps the latest value only) or a short snapshot: close the gap in place.
-        if (state.shown.map(::stored) != projection.rows.map(::stored)) reconcile(local, state, projection.rows)
+    private fun deliver(state: RowState, projection: ListProjection<ListEntry>) {
+        if (!state.applier.deliverProjection(projection)) return
         delivered.add(state.spec.key)
         updateRow(state)
         updatePlaceholder()
     }
 
-    private fun applyEdit(local: LocalCatalog, state: RowState, edit: ListEdit<ListEntry>) {
-        when (edit) {
-            is ListEdit.Insert -> {
-                state.shown.add(edit.index, edit.row)
-                state.cards.add(edit.index, local.decodeItem(edit.row.payload))
-            }
-            is ListEdit.Remove -> {
-                state.shown.removeAt(edit.index)
-                state.cards.removeItems(edit.index, 1)
-            }
-            is ListEdit.Move -> {
-                state.shown.add(edit.to, state.shown.removeAt(edit.from))
-                state.cards.move(edit.from, edit.to)
-            }
-            is ListEdit.Rewrite -> {
-                state.shown[edit.index] = edit.row
-                state.cards.replace(edit.index, local.decodeItem(edit.row.payload))
-            }
-        }
-    }
-
-    /** Makes the adapter equal to [rows] with replace, add and remove at the tail only. */
-    private fun reconcile(local: LocalCatalog, state: RowState, rows: List<ListEntry>) {
-        rows.forEachIndexed { index, entry ->
-            when {
-                index >= state.shown.size -> {
-                    state.shown.add(entry)
-                    state.cards.add(local.decodeItem(entry.payload))
-                }
-                stored(state.shown[index]) != stored(entry) -> {
-                    state.shown[index] = entry
-                    state.cards.replace(index, local.decodeItem(entry.payload))
-                }
-            }
-        }
-        val extra = state.shown.size - rows.size
-        if (extra > 0) {
-            state.shown.subList(rows.size, state.shown.size).clear()
-            state.cards.removeItems(rows.size, extra)
-        }
-    }
-
-    private fun stored(entry: ListEntry) = entry.apiId to entry.payload
-
     /** The first card adds the row at its fixed index, the last card removes it. */
     private fun updateRow(state: RowState) {
         val key = state.spec.key
         val row = state.row
-        if (state.shown.isEmpty()) {
+        if (state.applier.items.isEmpty()) {
             if (row == null) return
             rowsAdapter.remove(row)
             loadedKeys.remove(key)

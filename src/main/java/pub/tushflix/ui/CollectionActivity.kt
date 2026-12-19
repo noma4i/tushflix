@@ -9,6 +9,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.noma4i.dblayer.models.ListEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import pub.tushflix.R
@@ -25,7 +26,7 @@ class CollectionActivity : FragmentActivity() {
 
     private lateinit var list: RecyclerView
     private lateinit var emptyView: TextView
-    private lateinit var mirror: StreamMirror<Item>
+    private lateinit var applier: ProjectionApplier<ListEntry, Item>
     private var syncFailed: Boolean? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,7 +49,8 @@ class CollectionActivity : FragmentActivity() {
             return
         }
         val app = application as TushflixApp
-        val adapter = ItemCardsAdapter(emptyList()) { id ->
+        val items = mutableListOf<Item>()
+        val adapter = ItemCardsAdapter(items) { id ->
             if (id > 0) {
                 startActivity(Intent(this, InfoActivity::class.java).apply {
                     putExtra("item_id", id)
@@ -56,7 +58,12 @@ class CollectionActivity : FragmentActivity() {
             }
         }
         list.adapter = adapter
-        mirror = StreamMirror(decode = { app.localCatalog.decodeItem(it.payload) }, target = adapter)
+        applier = ProjectionApplier(
+            notifier = adapter.asNotifier(),
+            map = { app.localCatalog.decodeItem(it.payload) },
+            key = ::entryKey,
+            items = items,
+        )
         val key = "collection:$collectionId"
         lifecycleScope.launch {
             DblayerStore.ready.await()
@@ -65,7 +72,7 @@ class CollectionActivity : FragmentActivity() {
                 val stream = local.listStream(key, this)
                 launch {
                     stream.projection.collect {
-                        mirror.deliver(it)
+                        applier.deliverProjection(it)
                         showState()
                     }
                 }
@@ -87,7 +94,7 @@ class CollectionActivity : FragmentActivity() {
     /** Text only when nothing is stored: error after a failed first fetch, empty after a good one. */
     private fun showState() {
         val failed = syncFailed
-        if (mirror.models.isNotEmpty() || failed == null) {
+        if (applier.items.isNotEmpty() || failed == null) {
             emptyView.visibility = View.GONE
             return
         }

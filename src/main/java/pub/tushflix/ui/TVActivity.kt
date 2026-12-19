@@ -10,6 +10,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.noma4i.dblayer.models.ListEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import pub.tushflix.R
@@ -26,7 +27,7 @@ class TVActivity : FragmentActivity() {
 
     private lateinit var list: RecyclerView
     private lateinit var emptyView: TextView
-    private lateinit var mirror: StreamMirror<TVChannel>
+    private lateinit var applier: ProjectionApplier<ListEntry, TVChannel>
     private var syncFailed: Boolean? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,8 +39,9 @@ class TVActivity : FragmentActivity() {
         list.layoutManager = LinearLayoutManager(this)
         attachTouchFocusSync(list)
         val app = application as TushflixApp
-        val adapter = SimpleRowAdapter(emptyList()) { position ->
-            val stream = mirror.models[position].stream.orEmpty()
+        val channels = mutableListOf<TVChannel>()
+        val adapter = SimpleRowAdapter(channels, ::row) { position ->
+            val stream = channels[position].stream.orEmpty()
             if (stream.isNotBlank()) {
                 startActivity(Intent(this, PlayerActivity::class.java).apply {
                     putExtra("stream_url", stream)
@@ -49,14 +51,11 @@ class TVActivity : FragmentActivity() {
             }
         }
         list.adapter = adapter
-        mirror = StreamMirror(
-            decode = { app.localCatalog.decode(it.payload, TVChannel.serializer()) },
-            target = object : InPlaceEdits<TVChannel> {
-                override fun applyInsert(index: Int, value: TVChannel) = adapter.applyInsert(index, row(value))
-                override fun applyRemove(index: Int) = adapter.applyRemove(index)
-                override fun applyMove(from: Int, to: Int) = adapter.applyMove(from, to)
-                override fun applyRewrite(index: Int, value: TVChannel) = adapter.applyRewrite(index, row(value))
-            },
+        applier = ProjectionApplier(
+            notifier = adapter.asNotifier(),
+            map = { app.localCatalog.decode(it.payload, TVChannel.serializer()) },
+            key = ::entryKey,
+            items = channels,
         )
         load(app)
     }
@@ -71,7 +70,7 @@ class TVActivity : FragmentActivity() {
                 val stream = local.listStream(KEY, this)
                 launch {
                     stream.projection.collect {
-                        mirror.deliver(it)
+                        applier.deliverProjection(it)
                         showState()
                     }
                 }
@@ -93,7 +92,7 @@ class TVActivity : FragmentActivity() {
     /** Text only when nothing is stored: error after a failed first fetch, empty after a good one. */
     private fun showState() {
         val failed = syncFailed
-        if (mirror.models.isNotEmpty() || failed == null) {
+        if (applier.items.isNotEmpty() || failed == null) {
             emptyView.visibility = View.GONE
             return
         }

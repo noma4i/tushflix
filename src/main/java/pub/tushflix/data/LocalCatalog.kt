@@ -44,6 +44,7 @@ sealed interface Op {
 
     data class Keep(override val position: Int) : Op
     data class Update(override val position: Int) : Op
+    data class Reposition(override val position: Int) : Op
     data class Create(override val position: Int) : Op
     data class Destroy(override val position: Int) : Op
 }
@@ -52,15 +53,23 @@ sealed interface Op {
 typealias ListRow = Pair<Long, JsonElement>
 
 /**
- * Row steps that turn [old] into [new], spec L2.3. Same apiId and payload at a position = Keep,
- * same position with other data = Update, position beyond [old] = Create, rows beyond [new] = Destroy.
+ * Row steps that turn [old] into [new], spec L2.3. [oldPositions] are the stored positions of [old],
+ * in row order. Same apiId and payload at a stored position equal to the index = Keep, same data at
+ * another stored position = Reposition, same index with other data = Update (data and position),
+ * index beyond [old] = Create, rows beyond [new] = Destroy. After a local destroy in the middle the
+ * stored positions have a gap: Reposition and Update close it, so a Create never meets a used position.
  */
-fun planListWrites(old: List<ListRow>, new: List<ListRow>): List<Op> {
+fun planListWrites(
+    old: List<ListRow>,
+    new: List<ListRow>,
+    oldPositions: List<Long> = old.indices.map { it.toLong() },
+): List<Op> {
     val steps = new.indices.map { i ->
         when {
             i >= old.size -> Op.Create(i)
-            old[i] == new[i] -> Op.Keep(i)
-            else -> Op.Update(i)
+            old[i] != new[i] -> Op.Update(i)
+            oldPositions[i] != i.toLong() -> Op.Reposition(i)
+            else -> Op.Keep(i)
         }
     }
     val destroys = (new.size until old.size).map { Op.Destroy(it) }
@@ -135,11 +144,13 @@ class LocalCatalog(
             if (!isStale(meta?.fetchedAt, clock(), ttlMs)) return@attempt
             val fetched = fetch().map { apiId(it) to it }
             val rows = ListEntry.where(ListEntry.listKey eq key).order(ListEntry.position.asc).read()
-            val ops = planListWrites(rows.map { it.apiId to it.payload }, fetched)
+            val ops = planListWrites(rows.map { it.apiId to it.payload }, fetched, rows.map { it.position })
             ops.forEach { op ->
                 when (op) {
                     is Op.Keep -> Unit
+                    is Op.Reposition -> rows[op.position].update(position = op.position.toLong())
                     is Op.Update -> rows[op.position].update(
+                        position = op.position.toLong(),
                         apiId = fetched[op.position].first,
                         payload = fetched[op.position].second,
                     )

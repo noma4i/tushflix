@@ -5,6 +5,8 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.noma4i.dblayer.ListEdit
+import com.noma4i.dblayer.ListProjection
+import com.noma4i.dblayer.models.ListEntry
 
 /** What a screen list tells its widget after one step: the steps of RecyclerView.Adapter. */
 interface ListNotifier {
@@ -14,27 +16,31 @@ interface ListNotifier {
     fun moved(from: Int, to: Int)
 }
 
-/** [ListNotifier] that forwards to the `notifyItem*` calls of an adapter. */
-fun RecyclerView.Adapter<*>.asNotifier(): ListNotifier = object : ListNotifier {
-    override fun inserted(index: Int) = notifyItemInserted(index)
-    override fun changed(index: Int) = notifyItemChanged(index)
-    override fun removed(index: Int, count: Int) = notifyItemRangeRemoved(index, count)
-    override fun moved(from: Int, to: Int) = notifyItemMoved(from, to)
+/** [ListNotifier] that forwards to the `notifyItem*` calls of an adapter; [offset] fixed rows come first. */
+fun RecyclerView.Adapter<*>.asNotifier(offset: Int = 0): ListNotifier = object : ListNotifier {
+    override fun inserted(index: Int) = notifyItemInserted(offset + index)
+    override fun changed(index: Int) = notifyItemChanged(offset + index)
+    override fun removed(index: Int, count: Int) = notifyItemRangeRemoved(offset + index, count)
+    override fun moved(from: Int, to: Int) = notifyItemMoved(offset + from, offset + to)
 }
+
+/** What two [ListEntry] rows must share to show the same data. */
+fun entryKey(entry: ListEntry): Any = entry.apiId to entry.payload
 
 /**
  * Keeps a screen list equal to the rows of a stream that reaches the screen through a StateFlow,
  * which holds the latest value only. A delivery that continues from the revision shown applies its
  * edits in place. After a skipped delivery its edits do not fit the shown list, so the list is
  * reconciled with the rows: replace changed positions, add or remove at the tail. [key] tells
- * whether two rows show the same data. [items] is the screen model, in row order.
+ * whether two rows show the same data. [items] is the screen model, in row order; an adapter may
+ * read the same list the applier edits.
  */
 class ProjectionApplier<R : Any, T>(
     private val notifier: ListNotifier,
     private val map: (R) -> T,
     private val key: (R) -> Any?,
+    val items: MutableList<T> = mutableListOf(),
 ) {
-    val items = mutableListOf<T>()
     private val shown = mutableListOf<R>()
     private var revision: Long? = null
 
@@ -73,6 +79,8 @@ class ProjectionApplier<R : Any, T>(
                 notifier.removed(edit.index, 1)
             }
             is ListEdit.Move -> {
+                // Check both ends first: a half-applied move would leave shown and items apart.
+                if (edit.from !in shown.indices || edit.to !in shown.indices) throw IndexOutOfBoundsException()
                 shown.add(edit.to, shown.removeAt(edit.from))
                 items.add(edit.to, items.removeAt(edit.from))
                 notifier.moved(edit.from, edit.to)
@@ -103,6 +111,61 @@ class ProjectionApplier<R : Any, T>(
         }
     }
 }
+
+/**
+ * Adapter over the [ListEntry] rows of one DBlayer stream, fed by a [ProjectionApplier].
+ * [headerCount] fixed rows stay before the entries. While no entry is stored,
+ * [setPlaceholders] shows empty card blocks.
+ */
+abstract class EntryAdapter<VH : RecyclerView.ViewHolder>(
+    private val headerCount: Int = 0,
+) : RecyclerView.Adapter<VH>() {
+
+    private val applier = ProjectionApplier<ListEntry, ListEntry>(asNotifier(headerCount), { it }, ::entryKey)
+    val entries: List<ListEntry> get() = applier.items
+    private var placeholders = 0
+
+    protected fun isHeader(position: Int) = position < headerCount
+
+    protected fun isPlaceholder(position: Int) = position >= headerCount && entries.isEmpty()
+
+    protected fun entryAt(position: Int): ListEntry = entries[position - headerCount]
+
+    override fun getItemCount(): Int = headerCount + if (entries.isEmpty()) placeholders else entries.size
+
+    override fun getItemViewType(position: Int): Int = when {
+        isHeader(position) -> VIEW_HEADER
+        isPlaceholder(position) -> VIEW_PLACEHOLDER
+        else -> VIEW_ENTRY
+    }
+
+    /** Shows [count] placeholder rows while [entries] is empty; 0 hides them. */
+    fun setPlaceholders(count: Int) {
+        val shown = if (entries.isEmpty()) placeholders else 0
+        placeholders = count
+        val now = if (entries.isEmpty()) count else 0
+        when {
+            now > shown -> notifyItemRangeInserted(headerCount + shown, now - shown)
+            now < shown -> notifyItemRangeRemoved(headerCount + now, shown - now)
+        }
+    }
+
+    /** Applies the last delivery of [projection]; the placeholders go before the first entry arrives. */
+    fun apply(projection: ListProjection<ListEntry>) {
+        if (entries.isEmpty() && projection.rows.isNotEmpty()) setPlaceholders(0)
+        applier.deliverProjection(projection)
+    }
+
+    companion object {
+        const val VIEW_ENTRY = 0
+        const val VIEW_PLACEHOLDER = 1
+        const val VIEW_HEADER = 2
+    }
+}
+
+/** Applies the last delivery of a DBlayer list [projection]. */
+fun <T> ProjectionApplier<ListEntry, T>.deliverProjection(projection: ListProjection<ListEntry>): Boolean =
+    deliver(projection.revision, projection.base, projection.lastEdits, projection.rows)
 
 /** Empty blocks of one card or row layout, shown while nothing is stored and the first fetch runs. */
 class PlaceholderAdapter(

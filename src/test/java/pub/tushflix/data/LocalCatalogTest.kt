@@ -29,6 +29,24 @@ class LocalCatalogTest {
     }
 
     @Test
+    fun planListWritesClosesPositionGapLeftByLocalDestroy() {
+        val d = row(4, "d")
+        val e = row(5, "e")
+        val f = row(6, "f")
+        // Stored rows a, b, d, e at positions 0, 1, 3, 4 (the row at position 2 was destroyed).
+        val old = listOf(a, b, d, e)
+        val gap = listOf(0L, 1L, 3L, 4L)
+        assertEquals(
+            listOf(Op.Keep(0), Op.Keep(1), Op.Reposition(2), Op.Reposition(3), Op.Create(4)),
+            planListWrites(old, listOf(a, b, d, e, f), gap),
+        )
+        assertEquals(
+            listOf(Op.Keep(0), Op.Keep(1), Op.Update(2), Op.Reposition(3)),
+            planListWrites(old, listOf(a, b, c, e), gap),
+        )
+    }
+
+    @Test
     fun isStaleComparesAgeWithTtl() {
         listOf(
             Triple(null, 1_000L, true),

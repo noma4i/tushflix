@@ -9,6 +9,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.noma4i.dblayer.models.ListEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import pub.tushflix.R
@@ -25,7 +26,7 @@ class CollectionsActivity : FragmentActivity() {
 
     private lateinit var list: RecyclerView
     private lateinit var emptyView: TextView
-    private lateinit var mirror: StreamMirror<Collection>
+    private lateinit var applier: ProjectionApplier<ListEntry, Collection>
     private var syncFailed: Boolean? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,22 +38,20 @@ class CollectionsActivity : FragmentActivity() {
         list.layoutManager = LinearLayoutManager(this)
         attachTouchFocusSync(list)
         val app = application as TushflixApp
-        val adapter = SimpleRowAdapter(emptyList()) { position ->
-            val collection = mirror.models[position]
+        val collections = mutableListOf<Collection>()
+        val adapter = SimpleRowAdapter(collections, ::row) { position ->
+            val collection = collections[position]
             startActivity(Intent(this, CollectionActivity::class.java).apply {
                 putExtra("collection_id", collection.id ?: 0)
                 putExtra("collection_title", collection.title ?: "")
             })
         }
         list.adapter = adapter
-        mirror = StreamMirror(
-            decode = { app.localCatalog.decode(it.payload, Collection.serializer()) },
-            target = object : InPlaceEdits<Collection> {
-                override fun applyInsert(index: Int, value: Collection) = adapter.applyInsert(index, row(value))
-                override fun applyRemove(index: Int) = adapter.applyRemove(index)
-                override fun applyMove(from: Int, to: Int) = adapter.applyMove(from, to)
-                override fun applyRewrite(index: Int, value: Collection) = adapter.applyRewrite(index, row(value))
-            },
+        applier = ProjectionApplier(
+            notifier = adapter.asNotifier(),
+            map = { app.localCatalog.decode(it.payload, Collection.serializer()) },
+            key = ::entryKey,
+            items = collections,
         )
         load(app)
     }
@@ -68,7 +67,7 @@ class CollectionsActivity : FragmentActivity() {
                 val stream = local.listStream(KEY, this)
                 launch {
                     stream.projection.collect {
-                        mirror.deliver(it)
+                        applier.deliverProjection(it)
                         showState()
                     }
                 }
@@ -90,7 +89,7 @@ class CollectionsActivity : FragmentActivity() {
     /** Text only when nothing is stored: error after a failed first fetch, empty after a good one. */
     private fun showState() {
         val failed = syncFailed
-        if (mirror.models.isNotEmpty() || failed == null) {
+        if (applier.items.isNotEmpty() || failed == null) {
             emptyView.visibility = View.GONE
             return
         }
