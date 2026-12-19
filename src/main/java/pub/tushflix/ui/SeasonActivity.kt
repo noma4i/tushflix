@@ -1,16 +1,20 @@
 package pub.tushflix.ui
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
@@ -33,6 +37,7 @@ class SeasonActivity : FragmentActivity() {
     private var itemId = 0
     private var selected = -1
     private lateinit var chipsAdapter: SeasonChipsAdapter
+    private lateinit var infoColumn: InfoColumn
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,8 +46,9 @@ class SeasonActivity : FragmentActivity() {
         chips = findViewById(R.id.season_chips)
         list = findViewById(R.id.screen_list)
         emptyView = findViewById(R.id.screen_empty)
+        infoColumn = InfoColumn(this)
         chips.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
-        list.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
+        list.layoutManager = GridLayoutManager(this, GRID_COLUMNS, RecyclerView.VERTICAL, false)
         attachTouchFocusSync(list)
         load()
     }
@@ -58,6 +64,9 @@ class SeasonActivity : FragmentActivity() {
             try {
                 val item = app.apiClient.catalog.getItemDetails(itemId).item
                 seasons = item?.seasons ?: emptyList()
+                findViewById<TextView>(R.id.screen_title).text = splitTitle(item?.title).first
+                val backdrop = item?.posters?.wide?.takeIf { it.isNotBlank() } ?: item?.posters?.big.orEmpty()
+                if (backdrop.isNotBlank()) findViewById<ImageView>(R.id.season_backdrop).load(backdrop)
                 if (seasons.isEmpty()) {
                     showMessage(R.string.seasons_empty)
                     return@launch
@@ -80,7 +89,13 @@ class SeasonActivity : FragmentActivity() {
         selected = index
         chipsAdapter.setSelected(index)
         val episodes = seasons[index].episodes.orEmpty()
-        list.adapter = EpisodeCardsAdapter(episodes) { episode -> playEpisode(this, itemId, episode) }
+        val seasonNumber = seasons[index].number ?: (index + 1)
+        list.adapter = EpisodeCardsAdapter(
+            episodes,
+            onFocus = { episode -> infoColumn.bind(episodeInfo(seasonNumber, episode)) },
+            onClick = { episode -> playEpisode(this, itemId, episode) },
+        )
+        episodes.firstOrNull()?.let { infoColumn.bind(episodeInfo(seasonNumber, it)) }
         if (focusEpisode >= 0 && focusEpisode < episodes.size) {
             list.scrollToPosition(focusEpisode)
             list.post { list.findViewHolderForAdapterPosition(focusEpisode)?.itemView?.requestFocus() }
@@ -123,6 +138,112 @@ internal fun durationText(seconds: Long): String {
     return "%d:%02d".format(seconds / 60, seconds % 60)
 }
 
+private const val GRID_COLUMNS = 3
+private const val MAX_AUDIO_LINES = 4
+
+/**
+ * Display data of the focused episode. Empty text fields are null (the view is hidden).
+ * [timeText] and [totalText] are set only while the episode is in progress.
+ */
+internal data class EpisodeInfo(
+    val season: Int,
+    val number: Int,
+    val title: String,
+    val duration: String?,
+    val watched: Boolean,
+    val percent: Int,
+    val timeText: String?,
+    val totalText: String?,
+    val audioLines: List<String>,
+    val audioMore: Int,
+    val subtitles: String?,
+    val quality: String?,
+)
+
+internal fun episodeInfo(season: Int, episode: Episode): EpisodeInfo {
+    val total = episode.duration ?: 0L
+    val time = (episode.watching?.time ?: 0).toLong()
+    val watched = episode.isWatched()
+    val inProgress = !watched && total > 0 && time > 0
+    val percent = if (inProgress) (time * 100L / total).toInt().coerceIn(0, 100) else 0
+    val audioRows = episode.audios.orEmpty().map { track ->
+        val base = trackLabel(TrackKind.AUDIO, null, track.type?.title, track.lang, track.channels, false)
+        Triple(base, track.channels ?: 0, track.codec.orEmpty())
+    }.filter { it.first.isNotBlank() }
+    val audioLabels = audioRowLabels(audioRows).filterNotNull()
+    val subtitleLangs = episode.subtitles.orEmpty()
+        .mapNotNull { it.lang?.takeIf { lang -> lang.isNotBlank() }?.uppercase() }
+        .distinct()
+    val best = episode.files.orEmpty()
+        .filter { !it.quality.isNullOrBlank() }
+        .maxByOrNull { it.height ?: 0 }
+    return EpisodeInfo(
+        season = season,
+        number = episode.number ?: 0,
+        title = episode.title.orEmpty(),
+        duration = durationText(total).ifEmpty { null },
+        watched = watched,
+        percent = percent,
+        timeText = if (inProgress) durationText(time) else null,
+        totalText = if (inProgress) durationText(total) else null,
+        audioLines = audioLabels.take(MAX_AUDIO_LINES),
+        audioMore = (audioLabels.size - MAX_AUDIO_LINES).coerceAtLeast(0),
+        subtitles = subtitleLangs.joinToString(", ").ifEmpty { null },
+        quality = best?.quality,
+    )
+}
+
+/** Binds [EpisodeInfo] to the left info column; empty values hide their view. */
+private class InfoColumn(activity: FragmentActivity) {
+    private val label: TextView = activity.findViewById(R.id.episode_info_label)
+    private val title: TextView = activity.findViewById(R.id.episode_info_title)
+    private val duration: TextView = activity.findViewById(R.id.episode_info_duration)
+    private val watch: TextView = activity.findViewById(R.id.episode_info_watch)
+    private val progress: ProgressBar = activity.findViewById(R.id.episode_info_progress)
+    private val audio: TextView = activity.findViewById(R.id.episode_info_audio)
+    private val subs: TextView = activity.findViewById(R.id.episode_info_subs)
+    private val quality: TextView = activity.findViewById(R.id.episode_info_quality)
+    private val res = activity.resources
+
+    fun bind(info: EpisodeInfo) {
+        show(label, res.getString(R.string.episode_info_label, info.season, info.number))
+        show(title, info.title.ifBlank { null })
+        show(duration, info.duration)
+        val watchText = when {
+            info.watched -> res.getString(R.string.episode_watched)
+            info.timeText != null -> res.getString(R.string.episode_progress_text, info.timeText, info.totalText)
+            else -> null
+        }
+        show(watch, watchText)
+        progress.progress = info.percent
+        progress.isVisible = info.percent > 0
+        val audioText = (info.audioLines + listOfNotNull(info.audioMore.takeIf { it > 0 }?.let { "+$it" }))
+            .joinToString("\n")
+        show(audio, audioText.ifEmpty { null }?.let { res.getString(R.string.episode_info_audio, it) })
+        show(subs, info.subtitles?.let { res.getString(R.string.episode_info_subs, it) })
+        show(quality, info.quality)
+    }
+
+    private fun show(view: TextView, text: String?) {
+        view.text = text.orEmpty()
+        view.isVisible = !text.isNullOrEmpty()
+    }
+}
+
+/** FrameLayout with a fixed 16:9 aspect: the height follows the measured width. */
+class AspectFrameLayout @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+) : FrameLayout(context, attrs) {
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        super.onMeasure(
+            widthMeasureSpec,
+            MeasureSpec.makeMeasureSpec(width * 9 / 16, MeasureSpec.EXACTLY),
+        )
+    }
+}
+
 private class SeasonChipsAdapter(
     private val seasons: List<Season>,
     private var selected: Int,
@@ -157,9 +278,14 @@ private class SeasonChipsAdapter(
 private const val EPISODE_FOCUS_SCALE = 1.05f
 private const val EPISODE_FOCUS_MS = 150L
 
-/** Episode cards: 16:9 thumbnail, "N. Title", duration, progress bar, watched check. */
+/**
+ * Episode cards: 16:9 thumbnail with overlay (episode number, title, watched check, progress).
+ * [cardWidthDp] > 0 fixes the card width (horizontal row); 0 fills the grid cell.
+ */
 internal class EpisodeCardsAdapter(
     private val episodes: List<Episode>,
+    private val cardWidthDp: Int = 0,
+    private val onFocus: (Episode) -> Unit = {},
     private val onClick: (Episode) -> Unit,
 ) : RecyclerView.Adapter<EpisodeCardsAdapter.CardVH>() {
 
@@ -167,15 +293,24 @@ internal class EpisodeCardsAdapter(
         val thumb: ImageView = view.findViewById(R.id.episode_thumb)
         val check: ImageView = view.findViewById(R.id.episode_check)
         val progress: ProgressBar = view.findViewById(R.id.episode_progress)
+        val number: TextView = view.findViewById(R.id.episode_number)
         val title: TextView = view.findViewById(R.id.episode_title)
-        val duration: TextView = view.findViewById(R.id.episode_duration)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CardVH =
         CardVH(LayoutInflater.from(parent.context).inflate(R.layout.card_episode, parent, false)).also { holder ->
+            if (cardWidthDp > 0) {
+                val params = holder.itemView.layoutParams
+                params.width = (cardWidthDp * parent.resources.displayMetrics.density).toInt()
+                holder.itemView.layoutParams = params
+            }
             holder.itemView.setOnFocusChangeListener { v, focused ->
                 val scale = if (focused) EPISODE_FOCUS_SCALE else 1f
                 v.animate().scaleX(scale).scaleY(scale).setDuration(EPISODE_FOCUS_MS).start()
+                if (focused) {
+                    val position = holder.bindingAdapterPosition
+                    if (position != RecyclerView.NO_POSITION) onFocus(episodes[position])
+                }
             }
         }
 
@@ -185,8 +320,8 @@ internal class EpisodeCardsAdapter(
         val episode = episodes[position]
         val url = episode.thumbnail.orEmpty()
         if (url.isBlank()) holder.thumb.setImageDrawable(null) else holder.thumb.load(url)
-        holder.title.text = "${episode.number ?: 0}. ${episode.title.orEmpty()}".trim()
-        holder.duration.text = durationText(episode.duration ?: 0L)
+        holder.number.text = holder.itemView.context.getString(R.string.episode_card_number, episode.number ?: 0)
+        holder.title.text = episode.title.orEmpty()
         val watchedNow = episode.isWatched()
         holder.check.isVisible = watchedNow
         val total = episode.duration ?: 0L

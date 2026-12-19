@@ -85,6 +85,12 @@
     <string name="episodes_count">%1$d эп.</string>
     <string name="seasons_empty">Сезонов нет</string>
     <string name="episodes_title">Эпизоды</string>
+    <string name="episode_card_number">Серия %1$d</string>
+    <string name="episode_info_label">Сезон %1$d · Серия %2$d</string>
+    <string name="episode_watched">Просмотрено</string>
+    <string name="episode_progress_text">%1$s из %2$s</string>
+    <string name="episode_info_audio">Звук:\n%1$s</string>
+    <string name="episode_info_subs">Субтитры: %1$s</string>
     <string name="episodes_empty">Эпизодов нет</string>
     <string name="comments_title">Комментарии</string>
     <string name="comments_empty">Комментариев нет</string>

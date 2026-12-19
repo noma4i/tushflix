@@ -2,7 +2,10 @@ package pub.tushflix.ui
 
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -10,6 +13,8 @@ import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.launch
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
+
+private const val VIDEO_CARD_WIDTH_DP = 320
 
 /**
  * All videos of an item (episodes of a movie pack); episode cards without season chips.
@@ -26,6 +31,11 @@ class VideoActivity : FragmentActivity() {
         findViewById<View>(R.id.season_chips).visibility = View.GONE
         list = findViewById(R.id.screen_list)
         emptyView = findViewById(R.id.screen_empty)
+        findViewById<View>(R.id.episode_info).visibility = View.GONE
+        list.updateLayoutParams<LinearLayout.LayoutParams> {
+            width = ViewGroup.LayoutParams.MATCH_PARENT
+            weight = 0f
+        }
         list.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
         attachTouchFocusSync(list)
         load()
@@ -46,7 +56,9 @@ class VideoActivity : FragmentActivity() {
                     showMessage(R.string.episodes_empty)
                     return@launch
                 }
-                list.adapter = EpisodeCardsAdapter(videos) { video -> playEpisode(this@VideoActivity, itemId, video) }
+                list.adapter = EpisodeCardsAdapter(videos, cardWidthDp = VIDEO_CARD_WIDTH_DP) { video ->
+                    playEpisode(this@VideoActivity, itemId, video)
+                }
                 emptyView.visibility = View.GONE
                 val start = pickStartPosition(listOf(videos.map { it.isWatched() })).second
                 list.scrollToPosition(start)
