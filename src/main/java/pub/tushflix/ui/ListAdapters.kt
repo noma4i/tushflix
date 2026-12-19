@@ -1,11 +1,8 @@
 package pub.tushflix.ui
 
-import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.TextView
-import androidx.annotation.LayoutRes
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import pub.tushflix.R
@@ -56,11 +53,10 @@ class SimpleRowAdapter<T>(
     private val rows: List<T>,
     private val toRow: (T) -> Pair<String, String>,
     private val onClick: (Int) -> Unit,
-    @LayoutRes private val layout: Int? = null,
     private val maxWidthPx: Int = 0,
 ) : RecyclerView.Adapter<ComponentHolder>() {
 
-    private val component: Component<Pair<String, String>> = if (layout == null) ListRowPairs else LayoutPairs(layout)
+    private val component: Component<Pair<String, String>> = ListRowPairs
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ComponentHolder {
         val view = component.create(parent)
@@ -89,23 +85,12 @@ private object ListRowPairs : Component<Pair<String, String>> {
         row.bind(view, ListRowModel(key = model.first, title = model.first, subtitle = model.second))
 }
 
-/** Title and meta pair on a layout that holds `row_title` and `row_meta` (the filter rows). */
-private class LayoutPairs(@LayoutRes private val layout: Int) : Component<Pair<String, String>> {
-    override fun create(parent: ViewGroup): View = LayoutInflater.from(parent.context).inflate(layout, parent, false)
-
-    override fun bind(view: View, model: Pair<String, String>) {
-        view.findViewById<TextView>(R.id.row_title).text = model.first
-        view.findViewById<TextView>(R.id.row_meta).text = model.second
-    }
-}
-
 /** Rows that are title and meta pairs already. */
 fun SimpleRowAdapter(
     rows: List<Pair<String, String>>,
-    @LayoutRes layout: Int? = null,
     maxWidthPx: Int = 0,
     onClick: (Int) -> Unit,
-): SimpleRowAdapter<Pair<String, String>> = SimpleRowAdapter(rows, { it }, onClick, layout, maxWidthPx)
+): SimpleRowAdapter<Pair<String, String>> = SimpleRowAdapter(rows, { it }, onClick, maxWidthPx)
 
 /** The image of a collection tile: medium poster, else big, else small; null when all are blank. */
 internal fun collectionImage(posters: Posters?): String? =
