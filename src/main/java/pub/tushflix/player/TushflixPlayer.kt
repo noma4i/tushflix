@@ -1,7 +1,6 @@
 package pub.tushflix.player
 
 import android.content.Context
-import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.MediaItem
@@ -26,7 +25,6 @@ import pub.tushflix.TushflixApp
 import pub.tushflix.api.ApiClient
 import pub.tushflix.data.DblayerStore
 import pub.tushflix.data.WATCH_STATE_KEYS
-import pub.tushflix.media.MediaLayerSetup
 import pub.tushflix.model.StreamUrls
 import pub.tushflix.net.Network
 import pub.tushflix.ui.syncStoredItem
@@ -160,9 +158,7 @@ class TushflixPlayer(
         onStateChange?.invoke(State.LOADING)
         playJob?.cancel()
         playJob = scope.launch {
-            val resolved = withContext(Dispatchers.IO) { MediaLayerSetup.streamUrl(url) }
-            android.util.Log.i(TAG, "stream route: proxy=${Uri.parse(resolved).host == "127.0.0.1"}")
-            player?.setMediaItem(MediaItem.fromUri(resolved), startPositionFor(startPositionMs))
+            player?.setMediaItem(MediaItem.fromUri(url), startPositionFor(startPositionMs))
             player?.prepare()
             player?.playWhenReady = playWhenReady
             startReporting()

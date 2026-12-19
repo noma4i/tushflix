@@ -168,9 +168,9 @@ class NavigationDim private constructor(private val root: View) {
     }
 
     companion object {
-        const val DIM_ALPHA = 0.45f
-        const val DIM_MS = 150L
-        const val RESTORE_MS = 200L
+        const val DIM_ALPHA = 0.6f
+        const val DIM_MS = 300L
+        const val RESTORE_MS = 450L
 
         /** Dims the cards of a tile grid or row on a focus move; returns the handle to [detach]. */
         fun attach(recyclerView: RecyclerView): NavigationDim = NavigationDim(recyclerView)

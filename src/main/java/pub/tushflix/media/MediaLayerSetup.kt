@@ -8,10 +8,6 @@ import android.util.Log
 import coil.Coil
 import coil.ImageLoader
 import coil.memory.MemoryCache
-import com.noma4i.medialayer.CacheStrategy
-import com.noma4i.medialayer.Kind
-import com.noma4i.medialayer.MediaItem as CoreMediaItem
-import kotlinx.coroutines.CancellationException
 import com.noma4i.medialayer.DeviceMemory
 import com.noma4i.medialayer.Evict
 import com.noma4i.medialayer.Limits
@@ -90,21 +86,6 @@ object MediaLayerSetup {
     /** Removes the cache dir of the old Coil disk cache; MediaLayer owns image disk caching. */
     fun deleteStaleImageCache(context: Context) {
         File(context.cacheDir, "image_cache").deleteRecursively()
-    }
-
-    /**
-     * Playable url for a video stream: the core proxy url that caches chunks on disk.
-     * Returns the input url when the core is down or the route fails.
-     */
-    suspend fun streamUrl(url: String): String {
-        val layer = media ?: return url
-        return try {
-            layer.readRoute(CoreMediaItem(Kind.VIDEO, url, emptyMap(), null, null, false, CacheStrategy.WINDOW)).url
-        } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            Log.w(TAG, "readRoute failed, direct url", e)
-            url
-        }
     }
 }
 
