@@ -3,17 +3,18 @@ package pub.tushflix.ui
 import android.content.Context
 import android.util.AttributeSet
 import android.view.KeyEvent
-import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.ImageView
-import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
-import coil.load
 import com.noma4i.dblayer.models.ListEntry
-import pub.tushflix.R
 import pub.tushflix.data.LocalCatalog
+import pub.tushflix.model.Item
+import pub.tushflix.ui.components.CardWidth
+import pub.tushflix.ui.components.Component
+import pub.tushflix.ui.components.EntryComponentAdapter
+import pub.tushflix.ui.components.PosterCard
+import pub.tushflix.ui.components.PosterCardModel
 
 /** True when the right pane shows another folder than the focused one. */
 internal fun shouldSwapPane(current: Int?, focused: Int): Boolean = current != focused
@@ -35,56 +36,51 @@ class PosterFrameLayout @JvmOverloads constructor(
     }
 }
 
-/**
- * Poster tiles of one bookmark folder in the right pane. A tile click opens the item, a long press
- * removes it from the folder, LEFT in the first column calls [onLeftEdge].
- */
-class BookmarkCardAdapter(
-    private val catalog: LocalCatalog,
+/** The poster card of one bookmarked item: medium poster, else small; the year as meta. */
+internal fun bookmarkCard(item: Item): PosterCardModel = PosterCardModel(
+    key = item.id ?: 0,
+    posterUrl = item.posters?.medium?.takeIf { it.isNotBlank() } ?: item.posters?.small,
+    title = item.title.orEmpty(),
+    meta = item.year?.takeIf { it > 0 }?.toString(),
+)
+
+/** True for a LEFT key press on a card in the first of [columns] columns, at adapter [position]. */
+internal fun isLeftEdgeKey(keyCode: Int, action: Int, position: Int, columns: Int): Boolean =
+    keyCode == KeyEvent.KEYCODE_DPAD_LEFT && action == KeyEvent.ACTION_DOWN && position >= 0 && position % columns == 0
+
+/** [PosterCard] that reports LEFT in the first column to [onLeftEdge]; the position comes from the parent list. */
+private class LeftEdgeCard(
+    private val inner: Component<PosterCardModel>,
     private val columns: Int,
-    private val onOpen: (Int) -> Unit,
-    private val onRemove: (ListEntry) -> Unit,
     private val onLeftEdge: () -> Unit,
-) : EntryAdapter<BookmarkCardAdapter.CardVH>() {
+) : Component<PosterCardModel> by inner {
 
-    class CardVH(view: View) : RecyclerView.ViewHolder(view) {
-        val poster: ImageView = view.findViewById(R.id.card_poster)
-        val title: TextView = view.findViewById(R.id.card_title)
-        val year: TextView = view.findViewById(R.id.card_year)
-    }
-
-    fun cardAt(position: Int): ListEntry? = if (position in entries.indices) entryAt(position) else null
-
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CardVH =
-        CardVH(LayoutInflater.from(parent.context).inflate(R.layout.bookmark_tile, parent, false))
-
-    override fun onBindViewHolder(holder: CardVH, position: Int) {
-        val view = holder.itemView
-        val entry = entryAt(position)
-        val item = catalog.decodeItem(entry.payload)
-        holder.title.text = item.title ?: ""
-        holder.year.text = item.year?.toString() ?: ""
-        val url = item.posters?.medium?.takeIf { it.isNotBlank() } ?: item.posters?.small.orEmpty()
-        if (url.isNotBlank()) {
-            holder.poster.load(url)
-        } else {
-            holder.poster.setImageResource(R.drawable.tv_banner)
+    override fun create(parent: ViewGroup): View = inner.create(parent).also { view ->
+        view.setOnKeyListener { v, keyCode, event ->
+            val position = (v.parent as? RecyclerView)?.getChildAdapterPosition(v) ?: RecyclerView.NO_POSITION
+            val atEdge = isLeftEdgeKey(keyCode, event.action, position, columns)
+            if (atEdge) onLeftEdge()
+            atEdge
         }
-        val id = item.id ?: 0
-        view.setOnClickListener { if (id > 0) onOpen(id) }
-        view.setOnLongClickListener {
-            onRemove(entry)
-            true
-        }
-        view.setOnKeyListener { _, keyCode, event ->
-            val atEdge = holder.bindingAdapterPosition % columns == 0
-            if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT && event.action == KeyEvent.ACTION_DOWN && atEdge) {
-                onLeftEdge()
-                true
-            } else {
-                false
-            }
-        }
-        view.isFocusable = true
     }
 }
+
+/**
+ * Poster cards of one bookmark folder in the right pane. A card click opens the item, a long press
+ * removes it from the folder, LEFT in the first column calls [onLeftEdge].
+ */
+fun bookmarkCardAdapter(
+    catalog: LocalCatalog,
+    columns: Int,
+    onOpen: (Int) -> Unit,
+    onRemove: (ListEntry) -> Unit,
+    onLeftEdge: () -> Unit,
+): EntryComponentAdapter<PosterCardModel> = EntryComponentAdapter(
+    component = LeftEdgeCard(PosterCard(CardWidth.FILL), columns, onLeftEdge),
+    toModel = { entry -> bookmarkCard(catalog.decodeItem(entry.payload)) },
+    onClick = { entry -> (catalog.decodeItem(entry.payload).id ?: 0).takeIf { it > 0 }?.let(onOpen) },
+    onLongClick = { entry ->
+        onRemove(entry)
+        true
+    },
+)

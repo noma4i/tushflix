@@ -3,7 +3,6 @@ package pub.tushflix.ui
 import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
-import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
@@ -31,11 +30,22 @@ import pub.tushflix.data.Prefetch
 import pub.tushflix.data.Ttl
 import pub.tushflix.data.paneKey
 import pub.tushflix.model.Folder
+import pub.tushflix.ui.components.ComponentHolder
+import pub.tushflix.ui.components.EntryComponentAdapter
+import pub.tushflix.ui.components.ListRow
+import pub.tushflix.ui.components.ListRowModel
+import pub.tushflix.ui.components.PosterCardModel
 
 internal const val FOLDERS_KEY = Prefetch.BOOKMARKS_KEY
 
 /** Folder sync of the screens: the fetch lives in [Prefetch.syncBookmarks]. */
 internal suspend fun syncFolders(app: TushflixApp, ttlMs: Long): Result<Unit> = Prefetch.syncBookmarks(app, ttlMs)
+
+private const val NEW_FOLDER_KEY = "new_folder"
+
+/** The row of one folder: folder icon, title, count as value; [selected] draws the accent bar (the folder owns the pane). */
+internal fun folderRow(id: Int, title: String, countText: String, selected: Boolean): ListRowModel =
+    ListRowModel(key = id, iconRes = R.drawable.ic_folder, title = title, value = countText, selected = selected)
 
 /**
  * Bookmarks, local-first, 2 panes (W5.4). Left: folder rows from the DBlayer stream "bookmarks".
@@ -49,7 +59,7 @@ class BookmarksActivity : FragmentActivity() {
     private lateinit var paneList: RecyclerView
     private lateinit var emptyView: TextView
     private lateinit var folderAdapter: FolderAdapter
-    private var paneAdapter: BookmarkCardAdapter? = null
+    private var paneAdapter: EntryComponentAdapter<PosterCardModel>? = null
     private var foldersSynced = false
     private var foldersFailed = false
     private val storedCounts = HashMap<Int, Int>()
@@ -174,7 +184,7 @@ class BookmarksActivity : FragmentActivity() {
         paneJob?.cancel()
         paneJob = lifecycleScope.launch {
             DblayerStore.ready.await()
-            val next = BookmarkCardAdapter(
+            val next = bookmarkCardAdapter(
                 catalog = app.localCatalog,
                 columns = COLUMNS,
                 onOpen = ::openItem,
@@ -205,7 +215,7 @@ class BookmarksActivity : FragmentActivity() {
         }
     }
 
-    private fun showPane(next: BookmarkCardAdapter) {
+    private fun showPane(next: EntryComponentAdapter<PosterCardModel>) {
         if (paneAdapter === next) return
         paneAdapter = next
         paneList.adapter = next
@@ -266,7 +276,7 @@ class BookmarksActivity : FragmentActivity() {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_MENU) {
-            val tile = paneList.focusedPosition()?.let { paneAdapter?.cardAt(it) }
+            val tile = paneList.focusedPosition()?.let { paneAdapter?.entries?.getOrNull(it) }
             if (tile != null) {
                 confirmRemove(tile)
                 return true
@@ -367,12 +377,10 @@ class BookmarksActivity : FragmentActivity() {
         }
     }
 
-    private inner class FolderAdapter : EntryAdapter<FolderAdapter.RowVH>(headerCount = 1) {
+    /** Folder rows under the "new folder" header row: [ListRow] with the folder icon, the title and the count as value. */
+    private inner class FolderAdapter : EntryAdapter<ComponentHolder>(headerCount = 1) {
 
-        inner class RowVH(view: View) : RecyclerView.ViewHolder(view) {
-            val title: TextView = view.findViewById(R.id.pane_row_title)
-            val meta: TextView = view.findViewById(R.id.pane_row_meta)
-        }
+        private val row = ListRow()
 
         fun folderAt(position: Int): ListEntry? =
             if (isHeader(position) || isPlaceholder(position)) null else entryAt(position)
@@ -383,40 +391,38 @@ class BookmarksActivity : FragmentActivity() {
             return if (index < 0) -1 else index + 1
         }
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RowVH =
-            RowVH(LayoutInflater.from(parent.context).inflate(R.layout.folder_pane_row, parent, false))
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ComponentHolder =
+            ComponentHolder(row.create(parent))
 
-        override fun onBindViewHolder(holder: RowVH, position: Int) {
+        override fun onBindViewHolder(holder: ComponentHolder, position: Int) {
             val view = holder.itemView
             view.setOnClickListener(null)
             view.setOnLongClickListener(null)
             view.setOnKeyListener(null)
             view.onFocusChangeListener = null
             view.isClickable = false
-            view.isSelected = false
             view.isFocusable = false
-            holder.title.text = ""
-            holder.meta.text = ""
-            holder.meta.visibility = View.VISIBLE
             when {
                 isHeader(position) -> {
-                    holder.title.setText(R.string.folder_new)
-                    holder.meta.visibility = View.GONE
+                    row.bind(view, ListRowModel(key = NEW_FOLDER_KEY, iconRes = R.drawable.ic_folder, title = getString(R.string.folder_new)))
                     view.setOnClickListener { askNewFolder() }
                     view.setOnKeyListener(rightKey { enterPane(null) })
                     view.isFocusable = true
                 }
-                isPlaceholder(position) -> Unit
+                isPlaceholder(position) -> row.bind(view, ListRowModel(key = position, iconRes = R.drawable.ic_folder, title = ""))
                 else -> {
                     val entry = entryAt(position)
                     val folder = (application as TushflixApp).localCatalog
                         .decode(entry.payload, Folder.serializer())
                     val folderId = entry.apiId.toInt()
-                    view.isSelected = folderId == paneFolder
-                    holder.title.text = folder.title.orEmpty()
-                    holder.meta.text = getString(
-                        R.string.bookmarks_count,
-                        folderCountText(storedCounts[folderId], folder.count) ?: 0,
+                    row.bind(
+                        view,
+                        folderRow(
+                            id = folderId,
+                            title = folder.title.orEmpty(),
+                            countText = getString(R.string.bookmarks_count, folderCountText(storedCounts[folderId], folder.count) ?: 0),
+                            selected = folderId == paneFolder,
+                        ),
                     )
                     view.setOnClickListener { enterPane(folderId) }
                     view.setOnLongClickListener {
