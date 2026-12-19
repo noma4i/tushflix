@@ -1,24 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Left scrim over the backdrop: solid to 45% of the view width, fades to clear at 80%. -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <inset android:insetRight="55%">
-            <shape>
-                <solid android:color="@color/tushflix_scrim_start" />
-            </shape>
-        </inset>
-    </item>
-    <item>
-        <inset
-            android:insetLeft="45%"
-            android:insetRight="20%">
-            <shape>
-                <gradient
-                    android:angle="0"
-                    android:endColor="@color/tushflix_scrim_end"
-                    android:startColor="@color/tushflix_scrim_start"
-                    android:type="linear" />
-            </shape>
-        </inset>
-    </item>
-</layer-list>
+<!-- Left scrim over the backdrop: solid to about 40% of the width, then an eased
+     fade to clear at 90%, so the art blends into the background without an edge. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="100dp"
+    android:height="100dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path android:pathData="M0,0 L100,0 L100,100 L0,100 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="100"
+                android:endY="0">
+                <item android:offset="0" android:color="#ff0b0b0f" />
+                <item android:offset="0.40" android:color="#ff0b0b0f" />
+                <item android:offset="0.48" android:color="#f20b0b0f" />
+                <item android:offset="0.56" android:color="#d90b0b0f" />
+                <item android:offset="0.64" android:color="#b30b0b0f" />
+                <item android:offset="0.72" android:color="#800b0b0f" />
+                <item android:offset="0.80" android:color="#4d0b0b0f" />
+                <item android:offset="0.86" android:color="#260b0b0f" />
+                <item android:offset="0.92" android:color="#0d0b0b0f" />
+                <item android:offset="1" android:color="#000b0b0f" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>
