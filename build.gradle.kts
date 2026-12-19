@@ -29,8 +29,9 @@ android {
         // DBlayer needs lifecycle 2.11 (minSdk 23). TV-only app: devices are API 31.
         minSdk = 23
         targetSdk = 31
-        versionCode = 1
-        versionName = "1.0"
+        // versionCode = major * 10000 + minor * 100 + patch
+        versionCode = 10000
+        versionName = "1.0.0"
 
         buildConfigField(
             "String",
