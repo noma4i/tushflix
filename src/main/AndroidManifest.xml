@@ -165,6 +165,16 @@
             android:exported="false"
             android:launchMode="singleTop" />
 
+        <!-- Launcher asks for the default channel after install -->
+        <receiver
+            android:name=".tvhome.InitializeProgramsReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.tv.action.INITIALIZE_PROGRAMS" />
+                <action android:name="android.media.tv.action.PREVIEW_PROGRAM_ADDED_TO_WATCH_NEXT" />
+            </intent-filter>
+        </receiver>
+
     </application>
 
 </manifest>

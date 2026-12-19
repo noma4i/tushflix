@@ -133,7 +133,7 @@ class HomeChannels(
     }
 
     /** Provider channel id, created on first use or when the system dropped it. */
-    private fun ensureChannel(): Long? {
+    fun ensureChannel(): Long? {
         val stored = prefs.getLong(KEY_CHANNEL_ID, NO_ID)
         if (stored != NO_ID && channelExists(stored)) return stored
         val builder = Channel.Builder()
@@ -175,7 +175,7 @@ class HomeChannels(
             context.startActivity(intent)
             tokens.putInt(KEY_BROWSABLE_REQUESTED, 1)
         } catch (e: ActivityNotFoundException) {
-            Log.w(TAG, "no browsable dialog on this device", e)
+            Log.i(TAG, "no browsable dialog on this device: ${e.message}")
         }
     }
 
