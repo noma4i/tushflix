@@ -324,14 +324,14 @@ class PlayerActivity : FragmentActivity() {
                 runOnUiThread { retryAfterNetworkReturns() }
             }
         }
-        getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(callback)
+        applicationContext.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(callback)
         networkCallback = callback
     }
 
     private fun unregisterNetworkCallback() {
         val callback = networkCallback ?: return
         networkCallback = null
-        getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(callback)
+        applicationContext.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(callback)
     }
 
     override fun onStart() {
