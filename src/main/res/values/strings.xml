@@ -178,4 +178,5 @@
     <string name="row_documentary">Документальное кино</string>
     <string name="row_documentary_series">Документальные сериалы</string>
     <string name="row_tv_shows">ТВ-шоу</string>
+    <string name="search_voice">Голосовой поиск</string>
 </resources>
