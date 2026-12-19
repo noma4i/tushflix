@@ -11,18 +11,24 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import com.noma4i.dblayer.models.ListEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import pub.tushflix.BuildConfig
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
+import pub.tushflix.data.DblayerStore
+import pub.tushflix.data.Ttl
+import pub.tushflix.model.Device
 import pub.tushflix.model.DeviceSettings
 import pub.tushflix.model.SettingOption
+import pub.tushflix.model.User
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -32,6 +38,8 @@ import java.util.Locale
  * app version, unlink and logout.
  */
 private const val TAG = "TushflixSettings"
+private const val USER_KEY = "account:user"
+private const val DEVICE_KEY = "account:device"
 
 class SettingsActivity : FragmentActivity() {
 
@@ -61,6 +69,9 @@ class SettingsActivity : FragmentActivity() {
         val with: (Values, Int) -> Values,
     )
 
+    private val local get() = (application as TushflixApp).localCatalog
+
+    private var device: Device? = null
     private var deviceId = 0
     private var settings: DeviceSettings? = null
     private var busy = false
@@ -80,53 +91,99 @@ class SettingsActivity : FragmentActivity() {
         findViewById<Button>(R.id.settings_logout).setOnClickListener { leaveToActivation() }
         findViewById<View>(R.id.settings_unlink).setOnClickListener { confirmUnlink() }
 
-        val app = application as TushflixApp
-        lifecycleScope.launch {
-            try {
-                val user = app.apiClient.catalog.getUser().user
-                val name = user?.profile?.name?.takeIf { it.isNotBlank() } ?: user?.username.orEmpty()
-                userRow.text = getString(R.string.settings_user, name)
-                val sub = user?.subscription
-                val endTime = sub?.endTime ?: 0L
-                subRow.text = when {
-                    sub?.active != true -> getString(R.string.settings_sub_none)
-                    endTime > 0 -> getString(
-                        R.string.settings_sub_active,
-                        SimpleDateFormat("dd.MM.yyyy", Locale.US).format(Date(endTime * 1000)),
-                    )
-                    else -> getString(R.string.settings_sub_active_plain)
-                }
-            } catch (_: Exception) {
-                userRow.setText(R.string.error_server)
-                subRow.setText(R.string.error_server)
-            }
-        }
-        lifecycleScope.launch { loadDevice() }
+        startAccount(userRow, subRow)
     }
 
-    private suspend fun loadDevice() {
+    /**
+     * User and device are one-row lists: the screen reads the stored rows, REST refreshes them (5 min).
+     * The user payload carries a synthetic id, the list needs one.
+     */
+    private fun startAccount(userRow: TextView, subRow: TextView) {
         val app = application as TushflixApp
-        try {
-            val device = app.apiClient.catalog.getDeviceInfo().device
-            if (device == null) {
-                Log.e(TAG, "device/info: device is null")
-                return
+        val users = ProjectionApplier<ListEntry, User>(
+            NoNotifier,
+            { local.decode(it.payload, User.serializer()) },
+            ::entryKey,
+        )
+        val devices = ProjectionApplier<ListEntry, Device>(
+            NoNotifier,
+            { local.decode(it.payload, Device.serializer()) },
+            ::entryKey,
+        )
+        lifecycleScope.launch {
+            DblayerStore.ready.await()
+            try {
+                val userStream = local.listStream(USER_KEY, this)
+                val deviceStream = local.listStream(DEVICE_KEY, this)
+                launch {
+                    userStream.projection.collect {
+                        users.deliverProjection(it)
+                        users.items.firstOrNull()?.let { user -> bindUser(userRow, subRow, user) }
+                    }
+                }
+                launch {
+                    deviceStream.projection.collect {
+                        devices.deliverProjection(it)
+                        devices.items.firstOrNull()?.let(::showDevice)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "open streams failed", e)
             }
-            val loaded = device.settings
-            if (loaded == null) {
-                Log.e(TAG, "device/info: settings is null")
-                return
+            launch {
+                val result = local.syncList(USER_KEY, Ttl.ACCOUNT) {
+                    val user = requireNotNull(app.apiClient.catalog.getUser().user) { "user is null" }
+                    listOf(withId(local.encode(user, User.serializer())))
+                }
+                result.exceptionOrNull()?.let { Log.w(TAG, "sync failed: $USER_KEY", it) }
+                if (result.isFailure && users.items.isEmpty()) {
+                    userRow.setText(R.string.error_server)
+                    subRow.setText(R.string.error_server)
+                }
             }
-            deviceId = device.id ?: 0
-            buildRows()
-            settings = loaded
-            bind()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "loadDevice failed", e)
-            Toast.makeText(this, R.string.error_server, Toast.LENGTH_SHORT).show()
+            launch {
+                val result = local.syncList(DEVICE_KEY, Ttl.ACCOUNT) {
+                    val device = requireNotNull(app.apiClient.catalog.getDeviceInfo().device) { "device is null" }
+                    listOf(local.encode(device, Device.serializer()))
+                }
+                result.exceptionOrNull()?.let { Log.w(TAG, "sync failed: $DEVICE_KEY", it) }
+                if (result.isFailure && devices.items.isEmpty()) {
+                    Toast.makeText(this@SettingsActivity, R.string.error_server, Toast.LENGTH_SHORT).show()
+                }
+            }
         }
+    }
+
+    private fun withId(payload: JsonObject): JsonObject = JsonObject(payload + ("id" to JsonPrimitive(1L)))
+
+    private fun bindUser(userRow: TextView, subRow: TextView, user: User) {
+        val name = user.profile?.name?.takeIf { it.isNotBlank() } ?: user.username.orEmpty()
+        userRow.text = getString(R.string.settings_user, name)
+        val sub = user.subscription
+        val endTime = sub?.endTime ?: 0L
+        subRow.text = when {
+            sub?.active != true -> getString(R.string.settings_sub_none)
+            endTime > 0 -> getString(
+                R.string.settings_sub_active,
+                SimpleDateFormat("dd.MM.yyyy", Locale.US).format(Date(endTime * 1000)),
+            )
+            else -> getString(R.string.settings_sub_active_plain)
+        }
+    }
+
+    private fun showDevice(stored: Device) {
+        val loaded = stored.settings
+        if (loaded == null) {
+            Log.e(TAG, "stored device has no settings")
+            return
+        }
+        device = stored
+        deviceId = stored.id ?: 0
+        if (toggles.isEmpty()) buildRows()
+        settings = loaded
+        bind()
     }
 
     private fun buildRows() {
@@ -245,7 +302,13 @@ class SettingsActivity : FragmentActivity() {
                     streamingType = values.streaming,
                     serverLocation = values.location,
                 )
-                settings = answer.settings ?: error("no settings in answer")
+                val answered = answer.settings ?: error("no settings in answer")
+                val stored = device ?: error("no stored device")
+                settings = answered
+                // The answer is the new device state: one write, no second REST call.
+                local.syncList(DEVICE_KEY, 0L) {
+                    listOf(local.encode(stored.copy(settings = answered), Device.serializer()))
+                }.getOrThrow()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

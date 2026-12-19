@@ -36,6 +36,11 @@ object Ttl {
     const val COLLECTIONS = HOUR
     const val TV = HOUR
     const val SIMILAR = 24 * HOUR
+    const val DICTIONARY = 24 * HOUR
+    const val FILTER_RESULTS = 15 * MINUTE
+    const val ACCOUNT = 5 * MINUTE
+    const val COMMENTS = 10 * MINUTE
+    const val SEARCH = 10 * MINUTE
 }
 
 /**

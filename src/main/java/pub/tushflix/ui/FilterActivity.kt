@@ -2,6 +2,7 @@ package pub.tushflix.ui
 
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import android.view.View
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
@@ -10,13 +11,47 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.noma4i.dblayer.models.ListEntry
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
+import pub.tushflix.data.DblayerStore
+import pub.tushflix.data.Ttl
+import pub.tushflix.model.Genre
+import pub.tushflix.model.IdTitle
+import pub.tushflix.model.Item
+
+private const val TAG = "TushflixFilter"
+
+/** List key of one filter result set; a missing filter value is "-". */
+internal fun filterResultsKey(
+    type: String,
+    genreId: Int?,
+    quality: String?,
+    countryId: Int?,
+    subtitlesId: String?,
+): String = "filter:$type:${genreId ?: "-"}:${quality ?: "-"}:${countryId ?: "-"}:${subtitlesId ?: "-"}"
+
+/** A subtitle language as stored: the list needs a numeric id, the API id is the language code. */
+@Serializable
+private data class SubtitleOption(val id: Long, val code: String, val title: String)
+
+/** Dictionary lists change no screen rows: the picker reads the applier items. */
+internal object NoNotifier : ListNotifier {
+    override fun inserted(index: Int) = Unit
+    override fun changed(index: Int) = Unit
+    override fun removed(index: Int, count: Int) = Unit
+    override fun moved(from: Int, to: Int) = Unit
+}
 
 /**
  * Filter by type, genre, quality, country and subtitles; the show row loads matching items as cards.
  * Each filter row opens a single-choice dialog, so the pick screen stays 6 rows long.
+ * Pickers and results read stored rows; REST only refreshes them.
  */
 class FilterActivity : FragmentActivity() {
 
@@ -34,13 +69,103 @@ class FilterActivity : FragmentActivity() {
     private var subtitlesTitle: String? = null
     private var phase: Phase = Phase.PICK
 
-    private var genres: List<Option<Int>>? = null
-    private var countries: List<Option<Int>>? = null
-    private var subtitles: List<Option<String>>? = null
+    private var resultsJob: Job? = null
+
+    private val local get() = (application as TushflixApp).localCatalog
+
+    private val genres = Dictionary("filter:genres", Genre.serializer(), { genre ->
+        genre.id?.let { Option(it, genre.title.orEmpty()) }
+    }) { (application as TushflixApp).apiClient.catalog.getGenres().items.orEmpty() }
+
+    private val countries = Dictionary("filter:countries", IdTitle.serializer(), { country ->
+        country.id?.let { Option(it, country.title.orEmpty()) }
+    }) { (application as TushflixApp).apiClient.catalog.getCountries().items.orEmpty() }
+
+    private val subtitles = Dictionary("filter:subtitles", SubtitleOption.serializer(), { subs ->
+        Option(subs.code, subs.title)
+    }) {
+        (application as TushflixApp).apiClient.catalog.getSubtitles().items.orEmpty()
+            .filter { !it.id.isNullOrEmpty() }
+            .mapIndexed { index, subs -> SubtitleOption(index + 1L, subs.id.orEmpty(), subs.title.orEmpty()) }
+    }
 
     private enum class Phase { PICK, RESULTS }
 
     private class Option<T>(val id: T, val title: String)
+
+    /**
+     * One picker list from DBlayer: the stream keeps [options] equal to the stored rows, the sync
+     * refreshes them (24 h). A pick before the first rows arrive waits for them.
+     */
+    private inner class Dictionary<M, ID>(
+        private val key: String,
+        private val serializer: KSerializer<M>,
+        toOption: (M) -> Option<ID>?,
+        private val fetch: suspend () -> List<M>,
+    ) {
+        private val applier = ProjectionApplier<ListEntry, Option<ID>?>(
+            NoNotifier,
+            { toOption(local.decode(it.payload, serializer)) },
+            ::entryKey,
+        )
+        private var waiting: ((List<Option<ID>>) -> Unit)? = null
+        private var failed = false
+
+        private fun options(): List<Option<ID>> = applier.items.filterNotNull()
+
+        fun start() {
+            lifecycleScope.launch {
+                DblayerStore.ready.await()
+                try {
+                    val stream = local.listStream(key, this)
+                    launch {
+                        stream.projection.collect {
+                            applier.deliverProjection(it)
+                            flush()
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e(TAG, "open stream failed: $key", e)
+                }
+                sync()
+            }
+        }
+
+        fun open(show: (List<Option<ID>>) -> Unit) {
+            val ready = options()
+            if (ready.isNotEmpty()) {
+                show(ready)
+                return
+            }
+            waiting = show
+            if (failed) {
+                failed = false
+                lifecycleScope.launch { sync() }
+            }
+        }
+
+        private fun flush() {
+            val show = waiting ?: return
+            val ready = options()
+            if (ready.isEmpty()) return
+            waiting = null
+            show(ready)
+        }
+
+        private suspend fun sync() {
+            val result = local.syncList(key, Ttl.DICTIONARY) {
+                fetch().map { local.encode(it, serializer) }
+            }
+            result.exceptionOrNull()?.let { Log.w(TAG, "sync failed: $key", it) }
+            failed = result.isFailure
+            if (failed && waiting != null && options().isEmpty()) {
+                waiting = null
+                showError()
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,10 +176,19 @@ class FilterActivity : FragmentActivity() {
         emptyView = findViewById(R.id.screen_empty)
         list.layoutManager = LinearLayoutManager(this)
         attachTouchFocusSync(list)
+        genres.start()
+        countries.start()
+        subtitles.start()
         showPick()
     }
 
+    private fun showError() {
+        emptyView.setText(R.string.error_server)
+        emptyView.visibility = View.VISIBLE
+    }
+
     private fun showPick() {
+        resultsJob?.cancel()
         phase = Phase.PICK
         titleView.setText(R.string.filter_title)
         list.layoutManager = LinearLayoutManager(this)
@@ -94,12 +228,7 @@ class FilterActivity : FragmentActivity() {
     }
 
     private fun pickGenre() {
-        loadOptions(genres, { genres = it }, {
-            val app = application as TushflixApp
-            app.apiClient.catalog.getGenres().items.orEmpty()
-                .filter { it.id != null }
-                .map { Option(it.id!!, it.title.orEmpty()) }
-        }) { options ->
+        genres.open { options ->
             showChoice(R.string.filter_genre_title, options.map { it.title }, options.indexOfFirst { it.id == genreId }) { index ->
                 genreId = options.getOrNull(index)?.id
                 genreTitle = options.getOrNull(index)?.title
@@ -117,12 +246,7 @@ class FilterActivity : FragmentActivity() {
     }
 
     private fun pickCountry() {
-        loadOptions(countries, { countries = it }, {
-            val app = application as TushflixApp
-            app.apiClient.catalog.getCountries().items.orEmpty()
-                .filter { it.id != null }
-                .map { Option(it.id!!, it.title.orEmpty()) }
-        }) { options ->
+        countries.open { options ->
             showChoice(R.string.filter_country_title, options.map { it.title }, options.indexOfFirst { it.id == countryId }) { index ->
                 countryId = options.getOrNull(index)?.id
                 countryTitle = options.getOrNull(index)?.title
@@ -132,39 +256,11 @@ class FilterActivity : FragmentActivity() {
     }
 
     private fun pickSubtitles() {
-        loadOptions(subtitles, { subtitles = it }, {
-            val app = application as TushflixApp
-            app.apiClient.catalog.getSubtitles().items.orEmpty()
-                .filter { !it.id.isNullOrEmpty() }
-                .map { Option(it.id!!, it.title.orEmpty()) }
-        }) { options ->
+        subtitles.open { options ->
             showChoice(R.string.filter_subtitles_title, options.map { it.title }, options.indexOfFirst { it.id == subtitlesId }) { index ->
                 subtitlesId = options.getOrNull(index)?.id
                 subtitlesTitle = options.getOrNull(index)?.title
                 showPick()
-            }
-        }
-    }
-
-    /** Uses the cached options, or loads them once and caches. */
-    private fun <T> loadOptions(
-        cached: List<Option<T>>?,
-        store: (List<Option<T>>) -> Unit,
-        fetch: suspend () -> List<Option<T>>,
-        show: (List<Option<T>>) -> Unit,
-    ) {
-        if (cached != null) {
-            show(cached)
-            return
-        }
-        lifecycleScope.launch {
-            try {
-                val options = fetch()
-                store(options)
-                show(options)
-            } catch (_: Exception) {
-                emptyView.setText(R.string.error_server)
-                emptyView.visibility = View.VISIBLE
             }
         }
     }
@@ -195,29 +291,67 @@ class FilterActivity : FragmentActivity() {
         phase = Phase.RESULTS
         titleView.setText(R.string.filter_results)
         list.layoutManager = GridLayoutManager(this, 6)
+        emptyView.visibility = View.GONE
         val app = application as TushflixApp
-        lifecycleScope.launch {
+        val type = type
+        val genre = genreId?.toString()
+        val quality = quality
+        val country = countryId
+        val subs = subtitlesId
+        val key = filterResultsKey(type, genreId, quality, country, subs)
+        val items = mutableListOf<Item>()
+        val adapter = ItemCardsAdapter(items) { id ->
+            if (id > 0) {
+                startActivity(Intent(this, InfoActivity::class.java).apply {
+                    putExtra("item_id", id)
+                })
+            }
+        }
+        list.adapter = adapter
+        val applier = ProjectionApplier<ListEntry, Item>(
+            notifier = adapter.asNotifier(),
+            map = { local.decodeItem(it.payload) },
+            key = ::entryKey,
+            items = items,
+        )
+        var failed: Boolean? = null
+        // Text only when nothing is stored: error after a failed first fetch, empty after a good one.
+        fun showState() {
+            if (items.isNotEmpty() || failed == null) {
+                emptyView.visibility = View.GONE
+                return
+            }
+            emptyView.setText(if (failed == true) R.string.error_server else R.string.search_empty)
+            emptyView.visibility = View.VISIBLE
+        }
+        resultsJob?.cancel()
+        resultsJob = lifecycleScope.launch {
+            DblayerStore.ready.await()
             try {
-                val items = app.apiClient.catalog.getItems(
-                    type = type,
-                    genre = genreId?.toString(),
-                    quality = quality,
-                    country = countryId,
-                    subtitles = subtitlesId,
-                ).items ?: emptyList()
-                list.adapter = ItemCardsAdapter(items) { id ->
-                    if (id > 0) {
-                        startActivity(Intent(this@FilterActivity, InfoActivity::class.java).apply {
-                            putExtra("item_id", id)
-                        })
+                val stream = local.listStream(key, this)
+                launch {
+                    stream.projection.collect {
+                        applier.deliverProjection(it)
+                        showState()
                     }
                 }
-                emptyView.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
-                if (items.isEmpty()) emptyView.setText(R.string.search_empty)
-            } catch (_: Exception) {
-                emptyView.setText(R.string.error_server)
-                emptyView.visibility = View.VISIBLE
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "open stream failed: $key", e)
             }
+            val result = local.syncList(key, Ttl.FILTER_RESULTS) {
+                app.apiClient.catalog.getItems(
+                    type = type,
+                    genre = genre,
+                    quality = quality,
+                    country = country,
+                    subtitles = subs,
+                ).items.orEmpty().map { local.encode(it, Item.serializer()) }
+            }
+            result.exceptionOrNull()?.let { Log.w(TAG, "sync failed: $key", it) }
+            failed = result.isFailure
+            showState()
         }
     }
 

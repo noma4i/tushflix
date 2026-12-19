@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -27,12 +28,16 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.noma4i.dblayer.models.ListEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
+import pub.tushflix.data.DblayerStore
+import pub.tushflix.data.Ttl
 import pub.tushflix.model.Item
 
 private const val EXTRA_VOICE = "voice_mode"
@@ -41,6 +46,11 @@ private const val SILENCE_END_MS = 2000L
 private const val GRID_COLUMNS = 6
 private const val PULSE_MS = 500L
 private const val PULSE_SCALE = 1.3f
+private const val TAG = "TushflixSearch"
+
+/** List key of one search: the query trimmed, lowercased, inner spaces collapsed. */
+internal fun searchKey(query: String): String =
+    "search:" + query.trim().lowercase().replace(Regex("\\s+"), " ")
 
 /**
  * Opens the search screen with voice mode on when [event] is KEYCODE_SEARCH or KEYCODE_VOICE_ASSIST.
@@ -169,41 +179,64 @@ class SearchActivity : FragmentActivity() {
         }
     }
 
-    private suspend fun runSearch(query: String) {
+    /**
+     * Shows the stored rows of the query at once, then refreshes them (10 min). Runs until the next
+     * query cancels it: the stream collector is a child of this scope.
+     */
+    private suspend fun runSearch(query: String) = coroutineScope {
         val app = application as TushflixApp
-        try {
-            val response = app.apiClient.catalog.searchItems(query, "title", 20)
-            show(response.items ?: emptyList(), 0)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            show(emptyList(), R.string.error_server)
-        }
-    }
-
-    private fun show(found: List<Item>, errorRes: Int) {
-        list.adapter = ItemCardsAdapter(found) { id ->
+        val local = app.localCatalog
+        val key = searchKey(query)
+        val items = mutableListOf<Item>()
+        val adapter = ItemCardsAdapter(items) { id ->
             if (id > 0) {
-                startActivity(Intent(this, InfoActivity::class.java).apply {
+                startActivity(Intent(this@SearchActivity, InfoActivity::class.java).apply {
                     putExtra("item_id", id)
                 })
             }
         }
-        if (focusFirstResult) {
-            focusFirstResult = false
-            list.post { list.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus() }
-        }
-        when {
-            errorRes != 0 -> {
-                emptyView.setText(errorRes)
-                emptyView.visibility = View.VISIBLE
+        list.adapter = adapter
+        val applier = ProjectionApplier<ListEntry, Item>(
+            notifier = adapter.asNotifier(),
+            map = { local.decodeItem(it.payload) },
+            key = ::entryKey,
+            items = items,
+        )
+        var failed: Boolean? = null
+        // Text only when nothing is stored: error after a failed first fetch, empty after a good one.
+        fun showState() {
+            if (items.isNotEmpty() || failed == null) {
+                emptyView.visibility = View.GONE
+                return
             }
-            found.isEmpty() -> {
-                emptyView.setText(R.string.search_empty)
-                emptyView.visibility = View.VISIBLE
-            }
-            else -> emptyView.visibility = View.GONE
+            emptyView.setText(if (failed == true) R.string.error_server else R.string.search_empty)
+            emptyView.visibility = View.VISIBLE
         }
+        DblayerStore.ready.await()
+        try {
+            val stream = local.listStream(key, this)
+            launch {
+                stream.projection.collect {
+                    applier.deliverProjection(it)
+                    if (focusFirstResult && items.isNotEmpty()) {
+                        focusFirstResult = false
+                        list.post { list.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus() }
+                    }
+                    showState()
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            Log.e(TAG, "open stream failed: $key", e)
+        }
+        val result = local.syncList(key, Ttl.SEARCH) {
+            app.apiClient.catalog.searchItems(query, "title", 20).items.orEmpty()
+                .map { local.encode(it, Item.serializer()) }
+        }
+        result.exceptionOrNull()?.let { Log.w(TAG, "sync failed: $key", it) }
+        failed = result.isFailure
+        showState()
     }
 
     private fun startVoice() {
