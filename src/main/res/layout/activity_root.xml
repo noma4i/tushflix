@@ -1,5 +1,88 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/root_container"
     android:layout_width="match_parent"
-    android:layout_height="match_parent" />
+    android:layout_height="match_parent"
+    android:background="@color/tushflix_background">
+
+    <ImageView
+        android:id="@+id/hero_backdrop"
+        android:layout_width="match_parent"
+        android:layout_height="360dp"
+        android:layout_gravity="top|end"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="360dp"
+        android:background="@drawable/hero_scrim_left" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="360dp"
+        android:background="@drawable/hero_scrim_bottom" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/home_content_start"
+        android:layout_marginTop="@dimen/hero_top"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/hero_block"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/hero_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif"
+                android:maxLines="2"
+                android:textColor="@color/tushflix_text"
+                android:textSize="@dimen/text_hero_title"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/hero_meta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/tushflix_text_muted"
+                android:textSize="@dimen/text_hero_meta" />
+
+            <TextView
+                android:id="@+id/hero_plot"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:ellipsize="end"
+                android:maxLines="3"
+                android:textColor="@color/tushflix_text"
+                android:textSize="@dimen/text_hero_plot" />
+        </LinearLayout>
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/rows_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginTop="@dimen/hero_height" />
+
+    <pub.tushflix.ui.NavRail
+        android:id="@+id/nav_rail"
+        android:layout_width="@dimen/nav_rail_collapsed"
+        android:layout_height="match_parent"
+        android:layout_gravity="start" />
+</FrameLayout>

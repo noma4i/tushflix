@@ -20,6 +20,9 @@
     <dimen name="nav_rail_collapsed">72dp</dimen>
     <dimen name="nav_rail_expanded">232dp</dimen>
     <dimen name="hero_height">300dp</dimen>
+    <dimen name="hero_top">40dp</dimen>
+    <dimen name="home_content_start">120dp</dimen>
+    <dimen name="nav_item_height">44dp</dimen>
     <dimen name="button_height">44dp</dimen>
     <dimen name="button_corner">22dp</dimen>
 

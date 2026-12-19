@@ -55,6 +55,7 @@
         <activity
             android:name=".ui.RootActivity"
             android:exported="false"
+            android:theme="@style/Theme.Tushflix.Home"
             android:launchMode="singleTask" />
 
         <activity

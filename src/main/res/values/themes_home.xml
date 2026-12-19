@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Main screen theme: RowsSupportFragment needs the Leanback theme attributes. -->
+    <style name="Theme.Tushflix.Home" parent="Theme.Leanback">
+        <item name="android:colorBackground">@color/tushflix_background</item>
+        <item name="android:windowBackground">@color/tushflix_background</item>
+        <item name="android:windowAnimationStyle">@style/TushflixActivityAnim</item>
+        <item name="browsePaddingStart">@dimen/home_content_start</item>
+        <item name="browsePaddingEnd">@dimen/screen_margin_h</item>
+        <item name="rowHeaderStyle">@style/Widget.Tushflix.RowHeader</item>
+    </style>
+
+    <!-- Row header: 18sp white medium. -->
+    <style name="Widget.Tushflix.RowHeader" parent="Widget.Leanback.Row.Header">
+        <item name="android:textSize">18sp</item>
+        <item name="android:textColor">@color/tushflix_focused</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+</resources>

@@ -1,0 +1,113 @@
+package pub.tushflix.ui
+
+import android.animation.ValueAnimator
+import android.content.Context
+import android.content.Intent
+import android.util.AttributeSet
+import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.View
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.core.content.ContextCompat
+import pub.tushflix.R
+
+/** Rail items in screen order; [activity] null = the current screen (Home). */
+enum class NavTarget(
+    @DrawableRes val icon: Int,
+    @StringRes val label: Int,
+    val activity: Class<*>?,
+) {
+    SEARCH(R.drawable.ic_nav_search, R.string.search_title, SearchActivity::class.java),
+    HOME(R.drawable.ic_nav_home, R.string.nav_home, null),
+    WATCHING(R.drawable.ic_nav_watching, R.string.isee_title, ISeeActivity::class.java),
+    HISTORY(R.drawable.ic_nav_history, R.string.history_title, HistoryActivity::class.java),
+    BOOKMARKS(R.drawable.ic_nav_bookmarks, R.string.bookmarks_title, BookmarksActivity::class.java),
+    COLLECTIONS(R.drawable.ic_nav_collections, R.string.collections_title, CollectionsActivity::class.java),
+    TV(R.drawable.ic_nav_tv, R.string.tv_title, TVActivity::class.java),
+    FILTER(R.drawable.ic_nav_filter, R.string.filter_title, FilterActivity::class.java),
+    SETTINGS(R.drawable.ic_nav_settings, R.string.settings_title, SettingsActivity::class.java),
+}
+
+/**
+ * Left navigation rail. Collapsed: icons only. Any item focused: the rail widens
+ * over the content (200 ms) and shows labels. The layout sets the collapsed width.
+ */
+class NavRail @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+) : LinearLayout(context, attrs) {
+
+    private val collapsedWidth = resources.getDimensionPixelSize(R.dimen.nav_rail_collapsed)
+    private val expandedWidth = resources.getDimensionPixelSize(R.dimen.nav_rail_expanded)
+    private val labels = mutableListOf<TextView>()
+    private var homePill: View? = null
+    private var widthAnimator: ValueAnimator? = null
+
+    init {
+        orientation = VERTICAL
+        gravity = Gravity.CENTER_VERTICAL
+        setBackgroundColor(ContextCompat.getColor(context, R.color.tushflix_nav_bg))
+        clipChildren = true
+        NavTarget.entries.forEach { addItem(it) }
+    }
+
+    private fun addItem(target: NavTarget) {
+        val item = LayoutInflater.from(context).inflate(R.layout.nav_item, this, false)
+        val pill = item.findViewById<View>(R.id.nav_pill)
+        val label = item.findViewById<TextView>(R.id.nav_label)
+        item.findViewById<ImageView>(R.id.nav_icon).setImageResource(target.icon)
+        label.setText(target.label)
+        labels += label
+        if (target == NavTarget.HOME) {
+            homePill = pill
+            item.findViewById<View>(R.id.nav_marker).visibility = View.VISIBLE
+        }
+        pill.setOnClickListener {
+            val activity = target.activity ?: return@setOnClickListener
+            context.startActivity(Intent(context, activity))
+        }
+        addView(item)
+    }
+
+    /** Moves focus to the Home item; returns false when the rail cannot take focus. */
+    fun focusHome(): Boolean = homePill?.requestFocus() ?: false
+
+    override fun requestChildFocus(child: View?, focused: View?) {
+        super.requestChildFocus(child, focused)
+        setExpanded(true)
+    }
+
+    override fun clearChildFocus(child: View?) {
+        super.clearChildFocus(child)
+        // Focus may only move between rail items: decide after the move settles.
+        post { if (!hasFocus()) setExpanded(false) }
+    }
+
+    private fun setExpanded(expanded: Boolean) {
+        labels.forEach { it.visibility = if (expanded) View.VISIBLE else View.GONE }
+        val params = layoutParams ?: return
+        val target = if (expanded) expandedWidth else collapsedWidth
+        widthAnimator?.cancel()
+        widthAnimator = ValueAnimator.ofInt(params.width, target).apply {
+            duration = WIDTH_MS
+            addUpdateListener {
+                params.width = it.animatedValue as Int
+                layoutParams = params
+            }
+            start()
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        widthAnimator?.cancel()
+        super.onDetachedFromWindow()
+    }
+
+    private companion object {
+        const val WIDTH_MS = 200L
+    }
+}
