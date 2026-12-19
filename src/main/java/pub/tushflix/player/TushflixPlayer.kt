@@ -13,6 +13,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -20,9 +21,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import pub.tushflix.TushflixApp
 import pub.tushflix.api.ApiClient
+import pub.tushflix.data.DblayerStore
+import pub.tushflix.data.WATCH_STATE_KEYS
 import pub.tushflix.model.StreamUrls
 import pub.tushflix.net.Network
+import pub.tushflix.ui.syncStoredItem
 import java.util.Locale
 import kotlin.math.abs
 
@@ -221,10 +226,13 @@ class TushflixPlayer(
                         )
                     metadata.videoId != null ->
                         apiClient.catalog.markTime(metadata.itemId, metadata.videoId!!, timeSeconds)
+                    else -> return@launch
                 }
             } catch (_: Exception) {
                 // Progress sync must never break playback.
+                return@launch
             }
+            writeThrough(metadata.itemId)
         }
     }
 
@@ -235,7 +243,31 @@ class TushflixPlayer(
                 apiClient.catalog.toggleWatched(metadata.itemId, metadata.seasonId, metadata.videoId, status)
             } catch (_: Exception) {
                 // Swallowed: watch state sync must not break playback.
+                return@launch
             }
+            writeThrough(metadata.itemId)
+        }
+    }
+
+    /**
+     * After a successful watch-state REST write: forces a refresh of the stored item row and marks
+     * the watching and history lists stale, so every open screen shows the server state. Failures
+     * are only logged.
+     */
+    private suspend fun writeThrough(itemId: Int) {
+        try {
+            val local = (context.applicationContext as TushflixApp).localCatalog
+            DblayerStore.ready.await()
+            syncStoredItem(local, apiClient, itemId, 0L).exceptionOrNull()
+                ?.let { android.util.Log.w(TAG, "item refresh failed item=$itemId", it) }
+            WATCH_STATE_KEYS.forEach { key ->
+                local.markStale(key).exceptionOrNull()
+                    ?.let { android.util.Log.w(TAG, "mark stale failed key=$key", it) }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w(TAG, "write-through failed item=$itemId", e)
         }
     }
 

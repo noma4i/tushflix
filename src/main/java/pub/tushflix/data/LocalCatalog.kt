@@ -38,6 +38,12 @@ object Ttl {
     const val SIMILAR = 24 * HOUR
 }
 
+/**
+ * List keys whose rows show watch progress: the two watching lists (ISeeActivity) and the history
+ * meta key (HistoryActivity). A watch-state write marks them stale.
+ */
+val WATCH_STATE_KEYS = listOf("watching:serials", "watching:movies", "history")
+
 /** One row-level step of a list update, at a position of the new list. */
 sealed interface Op {
     val position: Int
@@ -125,6 +131,14 @@ class LocalCatalog(
     /** Item counterpart of [syncList]: [CachedItem.fetchedAt] decides, one fetch per id. */
     suspend fun syncItem(id: Long, ttlMs: Long, fetch: suspend () -> JsonObject): Result<Unit> =
         joinOrStart("item:$id") { runSyncItem(id, ttlMs, fetch) }.await()
+
+    /**
+     * Marks the list [key] as never fetched ([ListMeta.fetchedAt] = 0) so the next [syncList] fetches
+     * it again; no-op when the list has no meta. A forced item refresh is [syncItem] with ttl 0.
+     */
+    suspend fun markStale(key: String): Result<Unit> = attempt {
+        ListMeta.where(ListMeta.listKey eq key).read().firstOrNull()?.update(fetchedAt = 0L)
+    }
 
     private fun joinOrStart(key: String, block: suspend () -> Result<Unit>): Deferred<Result<Unit>> {
         val created = synchronized(inFlight) {

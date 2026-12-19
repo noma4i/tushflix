@@ -203,27 +203,12 @@ class InfoActivity : FragmentActivity() {
         val app = application as TushflixApp
         lifecycleScope.launch {
             DblayerStore.ready.await()
-            val local = app.localCatalog
             bindFromListRow(itemId)
-            try {
-                val stream = local.itemStream(itemId.toLong(), this)
-                launch {
-                    stream.projection.collect { delivery ->
-                        val payload = delivery.rows.firstOrNull()?.payload ?: return@collect
-                        try {
-                            val item = local.decodeItem(payload)
-                            currentItem = item
-                            detailShown = true
-                            bind(item)
-                        } catch (e: Exception) {
-                            android.util.Log.e("TushflixInfo", "decode failed item=$itemId", e)
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                android.util.Log.e("TushflixInfo", "open stream failed item=$itemId", e)
+            val synced = collectStoredItem(this, app.localCatalog, app.apiClient, itemId) { item ->
+                currentItem = item
+                detailShown = true
+                bind(item)
             }
-            val synced = syncStored(itemId, Ttl.ITEM)
             if (synced.isFailure && !detailShown) {
                 Toast.makeText(this@InfoActivity, R.string.error_server, Toast.LENGTH_LONG).show()
             }
@@ -233,10 +218,7 @@ class InfoActivity : FragmentActivity() {
     /** Refreshes the stored row when it is older than [ttlMs]; a stored change reaches [bind] through the stream. */
     private suspend fun syncStored(itemId: Int, ttlMs: Long): Result<Unit> {
         val app = application as TushflixApp
-        val local = app.localCatalog
-        return local.syncItem(itemId.toLong(), ttlMs) {
-            local.encode(app.apiClient.catalog.getItemDetails(itemId).item!!, Item.serializer())
-        }
+        return syncStoredItem(app.localCatalog, app.apiClient, itemId, ttlMs)
     }
 
     /** Flips the button at once, calls the server, then refreshes the stored row; failure reverts and shows a toast. */
@@ -301,12 +283,14 @@ class InfoActivity : FragmentActivity() {
         }
         val app = application as TushflixApp
         lifecycleScope.launch {
-            val folders = try {
-                app.apiClient.catalog.getBookmarks().items ?: emptyList()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                emptyList()
+            DblayerStore.ready.await()
+            var folders = storedFolders(app)
+            if (folders.isEmpty()) {
+                syncFolders(app, Ttl.BOOKMARKS)
+                folders = storedFolders(app)
+            } else {
+                // Stored folders show at once; a stale list refreshes for the next open.
+                launch { syncFolders(app, Ttl.BOOKMARKS) }
             }
             if (folders.isEmpty()) {
                 Toast.makeText(this@InfoActivity, R.string.bookmarks_empty, Toast.LENGTH_SHORT).show()
@@ -324,6 +308,19 @@ class InfoActivity : FragmentActivity() {
                 }
                 .setPositiveButton(android.R.string.ok, null)
                 .show()
+        }
+    }
+
+    /** Folders of the stored "bookmarks" list in row order; empty when nothing is stored or a read fails. */
+    private suspend fun storedFolders(app: TushflixApp): List<Folder> = withContext(Dispatchers.IO) {
+        try {
+            ListEntry.where(ListEntry.listKey eq FOLDERS_KEY).order(ListEntry.position.asc).read()
+                .map { app.localCatalog.decode(it.payload, Folder.serializer()) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "stored folders read failed", e)
+            emptyList()
         }
     }
 

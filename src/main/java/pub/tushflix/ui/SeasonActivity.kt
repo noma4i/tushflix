@@ -17,11 +17,13 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.SimpleItemAnimator
 import coil.load
 import kotlinx.coroutines.launch
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.model.Episode
+import pub.tushflix.model.Item
 import pub.tushflix.model.Season
 
 /**
@@ -38,6 +40,8 @@ class SeasonActivity : FragmentActivity() {
     private var selected = -1
     private lateinit var chipsAdapter: SeasonChipsAdapter
     private lateinit var infoColumn: InfoColumn
+    private var episodeAdapter: EpisodeCardsAdapter? = null
+    private var focusedEpisodeId: Int? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,6 +54,7 @@ class SeasonActivity : FragmentActivity() {
         chips.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
         list.layoutManager = GridLayoutManager(this, GRID_COLUMNS, RecyclerView.VERTICAL, false)
         attachTouchFocusSync(list)
+        (list.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         load()
     }
 
@@ -61,27 +66,54 @@ class SeasonActivity : FragmentActivity() {
         }
         val app = application as TushflixApp
         lifecycleScope.launch {
-            try {
-                val item = app.apiClient.catalog.getItemDetails(itemId).item
-                seasons = item?.seasons ?: emptyList()
-                findViewById<TextView>(R.id.screen_title).text = splitTitle(item?.title).first
-                val backdrop = item?.posters?.wide?.takeIf { it.isNotBlank() } ?: item?.posters?.big.orEmpty()
-                if (backdrop.isNotBlank()) findViewById<ImageView>(R.id.season_backdrop).load(backdrop)
-                if (seasons.isEmpty()) {
-                    showMessage(R.string.seasons_empty)
-                    return@launch
+            var shown = false
+            val synced = collectStoredItem(this, app.localCatalog, app.apiClient, itemId) { item ->
+                if (!shown) {
+                    shown = bindFirst(item)
+                } else {
+                    bindUpdate(item)
                 }
-                val start = pickStartPosition(
-                    seasons.map { season -> season.episodes.orEmpty().map { it.isWatched() } },
-                )
-                chipsAdapter = SeasonChipsAdapter(seasons, start.first) { select(it) }
-                chips.adapter = chipsAdapter
-                emptyView.visibility = View.GONE
-                select(start.first, focusEpisode = start.second)
-            } catch (_: Exception) {
-                showMessage(R.string.error_server)
             }
+            if (synced.isFailure && !shown) showMessage(R.string.error_server)
         }
+    }
+
+    /** First stored row: title, backdrop, chips and grid. False (message shown) when it has no seasons. */
+    private fun bindFirst(item: Item): Boolean {
+        seasons = item.seasons ?: emptyList()
+        findViewById<TextView>(R.id.screen_title).text = splitTitle(item.title).first
+        val backdrop = item.posters?.wide?.takeIf { it.isNotBlank() } ?: item.posters?.big.orEmpty()
+        if (backdrop.isNotBlank()) findViewById<ImageView>(R.id.season_backdrop).load(backdrop)
+        if (seasons.isEmpty()) {
+            showMessage(R.string.seasons_empty)
+            return false
+        }
+        val start = pickStartPosition(
+            seasons.map { season -> season.episodes.orEmpty().map { it.isWatched() } },
+        )
+        chipsAdapter = SeasonChipsAdapter(seasons, start.first) { select(it) }
+        chips.adapter = chipsAdapter
+        emptyView.visibility = View.GONE
+        select(start.first, focusEpisode = start.second)
+        return true
+    }
+
+    /** Later stored rows: watched and progress state of changed episodes rebinds in place. */
+    private fun bindUpdate(item: Item) {
+        val next = item.seasons ?: emptyList()
+        if (next.isEmpty()) return
+        seasons = next
+        chipsAdapter.submit(next)
+        if (selected !in next.indices) {
+            val keep = next.lastIndex
+            selected = -1
+            select(keep)
+            return
+        }
+        val episodes = next[selected].episodes.orEmpty()
+        episodeAdapter?.submit(episodes)
+        val focused = episodes.firstOrNull { it.id == focusedEpisodeId } ?: return
+        infoColumn.bind(episodeInfo(next[selected].number ?: (selected + 1), focused))
     }
 
     private fun select(index: Int, focusEpisode: Int = -1) {
@@ -90,11 +122,17 @@ class SeasonActivity : FragmentActivity() {
         chipsAdapter.setSelected(index)
         val episodes = seasons[index].episodes.orEmpty()
         val seasonNumber = seasons[index].number ?: (index + 1)
-        list.adapter = EpisodeCardsAdapter(
+        focusedEpisodeId = null
+        val adapter = EpisodeCardsAdapter(
             episodes,
-            onFocus = { episode -> infoColumn.bind(episodeInfo(seasonNumber, episode)) },
+            onFocus = { episode ->
+                focusedEpisodeId = episode.id
+                infoColumn.bind(episodeInfo(seasonNumber, episode))
+            },
             onClick = { episode -> playEpisode(this, itemId, episode) },
         )
+        episodeAdapter = adapter
+        list.adapter = adapter
         episodes.firstOrNull()?.let { infoColumn.bind(episodeInfo(seasonNumber, it)) }
         if (focusEpisode >= 0 && focusEpisode < episodes.size) {
             list.scrollToPosition(focusEpisode)
@@ -244,8 +282,19 @@ class AspectFrameLayout @JvmOverloads constructor(
     }
 }
 
+/**
+ * Notifies the row steps from [old] to [new] by index: each changed row once, inserted or removed
+ * tail rows as one range. No full reload, so focus and scroll stay.
+ */
+internal fun <T> RecyclerView.Adapter<*>.notifyRowChanges(old: List<T>, new: List<T>) {
+    val common = minOf(old.size, new.size)
+    for (i in 0 until common) if (old[i] != new[i]) notifyItemChanged(i)
+    if (new.size > old.size) notifyItemRangeInserted(common, new.size - common)
+    if (new.size < old.size) notifyItemRangeRemoved(common, old.size - new.size)
+}
+
 private class SeasonChipsAdapter(
-    private val seasons: List<Season>,
+    private var seasons: List<Season>,
     private var selected: Int,
     private val onSelect: (Int) -> Unit,
 ) : RecyclerView.Adapter<SeasonChipsAdapter.ChipVH>() {
@@ -253,6 +302,12 @@ private class SeasonChipsAdapter(
     class ChipVH(view: View) : RecyclerView.ViewHolder(view) {
         val label: TextView = view.findViewById(R.id.chip_label)
         val underline: View = view.findViewById(R.id.chip_underline)
+    }
+
+    fun submit(next: List<Season>) {
+        val old = seasons
+        seasons = next
+        notifyRowChanges(old.map { it.number }, next.map { it.number })
     }
 
     fun setSelected(index: Int) {
@@ -283,11 +338,18 @@ private const val EPISODE_FOCUS_MS = 150L
  * [cardWidthDp] > 0 fixes the card width (horizontal row); 0 fills the grid cell.
  */
 internal class EpisodeCardsAdapter(
-    private val episodes: List<Episode>,
+    private var episodes: List<Episode>,
     private val cardWidthDp: Int = 0,
     private val onFocus: (Episode) -> Unit = {},
     private val onClick: (Episode) -> Unit,
 ) : RecyclerView.Adapter<EpisodeCardsAdapter.CardVH>() {
+
+    /** Swaps in [next]; only the episodes whose data changed rebind. */
+    fun submit(next: List<Episode>) {
+        val old = episodes
+        episodes = next
+        notifyRowChanges(old, next)
+    }
 
     class CardVH(view: View) : RecyclerView.ViewHolder(view) {
         val thumb: ImageView = view.findViewById(R.id.episode_thumb)

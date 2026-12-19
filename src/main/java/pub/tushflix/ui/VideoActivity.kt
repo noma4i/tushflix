@@ -10,9 +10,11 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.SimpleItemAnimator
 import kotlinx.coroutines.launch
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
+import pub.tushflix.model.Episode
 
 private const val VIDEO_CARD_WIDTH_DP = 320
 
@@ -23,6 +25,7 @@ class VideoActivity : FragmentActivity() {
 
     private lateinit var list: RecyclerView
     private lateinit var emptyView: TextView
+    private var adapter: EpisodeCardsAdapter? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,6 +41,7 @@ class VideoActivity : FragmentActivity() {
         }
         list.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
         attachTouchFocusSync(list)
+        (list.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         load()
     }
 
@@ -49,24 +53,34 @@ class VideoActivity : FragmentActivity() {
         }
         val app = application as TushflixApp
         lifecycleScope.launch {
-            try {
-                val item = app.apiClient.catalog.getItemDetails(itemId).item
-                val videos = item?.videos ?: emptyList()
-                if (videos.isEmpty()) {
+            var shown = false
+            val synced = collectStoredItem(this, app.localCatalog, app.apiClient, itemId) { item ->
+                val videos = item.videos ?: emptyList()
+                val current = adapter
+                if (current != null) {
+                    // Later stored rows: changed videos rebind in place, focus and scroll stay.
+                    current.submit(videos)
+                } else if (videos.isEmpty()) {
                     showMessage(R.string.episodes_empty)
-                    return@launch
+                } else {
+                    shown = true
+                    showVideos(itemId, videos)
                 }
-                list.adapter = EpisodeCardsAdapter(videos, cardWidthDp = VIDEO_CARD_WIDTH_DP) { video ->
-                    playEpisode(this@VideoActivity, itemId, video)
-                }
-                emptyView.visibility = View.GONE
-                val start = pickStartPosition(listOf(videos.map { it.isWatched() })).second
-                list.scrollToPosition(start)
-                list.post { list.findViewHolderForAdapterPosition(start)?.itemView?.requestFocus() }
-            } catch (_: Exception) {
-                showMessage(R.string.error_server)
             }
+            if (synced.isFailure && !shown) showMessage(R.string.error_server)
         }
+    }
+
+    private fun showVideos(itemId: Int, videos: List<Episode>) {
+        val created = EpisodeCardsAdapter(videos, cardWidthDp = VIDEO_CARD_WIDTH_DP) { video ->
+            playEpisode(this, itemId, video)
+        }
+        adapter = created
+        list.adapter = created
+        emptyView.visibility = View.GONE
+        val start = pickStartPosition(listOf(videos.map { it.isWatched() })).second
+        list.scrollToPosition(start)
+        list.post { list.findViewHolderForAdapterPosition(start)?.itemView?.requestFocus() }
     }
 
     private fun showMessage(res: Int) {
