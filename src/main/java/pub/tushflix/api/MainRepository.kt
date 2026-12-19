@@ -91,11 +91,15 @@ class MainRepository(
         quality: String? = null,
         page: Int = 1,
         conditions: List<String> = emptyList(),
+        country: Int? = null,
+        subtitles: String? = null,
     ): PaginationResponse = client.get("${ApiClient.BASE_URL}/api/v1/items") {
         parameter("type", type)
         genre?.let { parameter("genre", it) }
         sort?.let { parameter("sort", it) }
         quality?.let { parameter("quality", it) }
+        country?.let { parameter("country", it.toString()) }
+        subtitles?.let { parameter("subtitles", it) }
         parameter("page", page.toString())
         conditions.forEach { parameter("conditions[]", it) }
     }.body()

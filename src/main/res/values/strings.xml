@@ -71,6 +71,15 @@
     <string name="filter_genre_row">Жанр: %1$s</string>
     <string name="filter_quality_row">Качество: %1$s</string>
     <string name="filter_show">Показать результаты</string>
+    <string name="filter_type_row">Тип: %1$s</string>
+    <string name="filter_country_row">Страна: %1$s</string>
+    <string name="filter_subtitles_row">Субтитры: %1$s</string>
+    <string name="filter_any">Любой</string>
+    <string name="filter_type_title">Тип</string>
+    <string name="filter_genre_title">Жанр</string>
+    <string name="filter_quality_title">Качество</string>
+    <string name="filter_country_title">Страна</string>
+    <string name="filter_subtitles_title">Субтитры</string>
     <string name="filter_results">Результаты</string>
     <string name="speedtest_title">Замер скорости</string>
     <string name="speedtest_run">Замерить</string>
