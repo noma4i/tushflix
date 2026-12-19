@@ -115,6 +115,7 @@
     <string name="filter_country_title">Страна</string>
     <string name="filter_subtitles_title">Субтитры</string>
     <string name="player_subtitle_forced">форсированные</string>
+    <string name="player_subtitle_forced_short">форс.</string>
     <string-array name="subtitle_lang_names">
         <item>rus,ru=Русские</item>
         <item>eng,en=Английские</item>

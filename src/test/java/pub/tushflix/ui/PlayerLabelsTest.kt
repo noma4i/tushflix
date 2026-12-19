@@ -1,0 +1,98 @@
+package pub.tushflix.ui
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class PlayerLabelsTest {
+
+    private val dubbing = "\u0414\u0443\u0431\u043b\u044f\u0436"
+    private val russian = "\u0420\u0443\u0441\u0441\u043a\u0438\u0435"
+    private val russianShort = "\u0420\u0443\u0441"
+    private val forced = "\u0444\u043e\u0440\u0441\u0438\u0440\u043e\u0432\u0430\u043d\u043d\u044b\u0435"
+    private val forcedShort = "\u0444\u043e\u0440\u0441."
+    private val off = "\u0412\u044b\u043a\u043b"
+    private val auto = "\u0410\u0432\u0442\u043e"
+
+    @Test
+    fun audioShortLabelIsCodeAndChannels() {
+        assertEquals("RUS 5.1", shortAudioLabel("01. $dubbing (RUS), 5.1"))
+        assertEquals("RUS 5.1", shortAudioLabel("$dubbing (RUS), 5.1"))
+    }
+
+    @Test
+    fun audioShortLabelWithoutChannelsIsCode() {
+        assertEquals("ENG", shortAudioLabel("02. Original (ENG)"))
+    }
+
+    @Test
+    fun audioShortLabelWithCodecSuffixKeepsChannels() {
+        assertEquals("RUS 5.1", shortAudioLabel("$dubbing (RUS) 5.1 EAC3"))
+    }
+
+    @Test
+    fun audioShortLabelWithoutCodeCutsFirstWord() {
+        assertEquals("LOS 5.1", shortAudioLabel("LostFilm, 5.1"))
+    }
+
+    @Test
+    fun blankAudioStaysBlank() {
+        assertEquals("", shortAudioLabel(""))
+    }
+
+    @Test
+    fun subtitleShortLabelCutsFirstWord() {
+        assertEquals(russianShort, shortSubtitleLabel(russian, off, forced, forcedShort))
+    }
+
+    @Test
+    fun forcedSubtitleGetsShortMark() {
+        assertEquals("$russianShort $forcedShort", shortSubtitleLabel("$russian ($forced)", off, forced, forcedShort))
+    }
+
+    @Test
+    fun numberedSubtitleKeepsNumber() {
+        assertEquals("$russianShort 2", shortSubtitleLabel("$russian 2", off, forced, forcedShort))
+    }
+
+    @Test
+    fun offWordStaysWhole() {
+        assertEquals(off, shortSubtitleLabel(off, off, forced, forcedShort))
+    }
+
+    @Test
+    fun upperCaseCodeStaysWhole() {
+        assertEquals("VIE", shortSubtitleLabel("VIE", off, forced, forcedShort))
+    }
+
+    @Test
+    fun qualityLabelsStayWhole() {
+        assertEquals(auto, shortQualityLabel(auto))
+        assertEquals("1080p", shortQualityLabel("1080p"))
+    }
+
+    @Test
+    fun longLabelEndsWithEllipsis() {
+        assertEquals(SHORT_LABEL_MAX, capLabel("1234567890123456789").length)
+        assertEquals("1234567890123\u2026", capLabel("1234567890123456789"))
+    }
+
+    @Test
+    fun listAudioLabelDropsNumberPrefix() {
+        assertEquals("$dubbing (RUS), 5.1", listAudioLabel("01. $dubbing (RUS), 5.1"))
+        assertEquals("$dubbing (RUS)", listAudioLabel("$dubbing (RUS)"))
+        assertEquals("5.1 Mix", listAudioLabel("5.1 Mix"))
+    }
+
+    @Test
+    fun backHidesAnythingVisible() {
+        assertEquals(BackAction.HIDE_ALL, backAction(panelVisible = true, controllerVisible = false, noticeVisible = false))
+        assertEquals(BackAction.HIDE_ALL, backAction(panelVisible = false, controllerVisible = true, noticeVisible = false))
+        assertEquals(BackAction.HIDE_ALL, backAction(panelVisible = false, controllerVisible = false, noticeVisible = true))
+        assertEquals(BackAction.HIDE_ALL, backAction(panelVisible = true, controllerVisible = true, noticeVisible = true))
+    }
+
+    @Test
+    fun backFinishesWhenNothingIsVisible() {
+        assertEquals(BackAction.FINISH, backAction(panelVisible = false, controllerVisible = false, noticeVisible = false))
+    }
+}

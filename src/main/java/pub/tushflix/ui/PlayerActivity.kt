@@ -4,7 +4,6 @@ import android.content.pm.ActivityInfo
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Bundle
-import android.graphics.Typeface
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -42,6 +41,9 @@ import pub.tushflix.player.RELEASE_DELAY_MS
 import pub.tushflix.player.TushflixPlayer
 import pub.tushflix.ui.components.ListRow
 import pub.tushflix.ui.components.ListRowModel
+import pub.tushflix.ui.components.Pill
+import pub.tushflix.ui.components.PillModel
+import pub.tushflix.ui.components.PillStyle
 import pub.tushflix.ui.components.Trailing
 import pub.tushflix.player.shouldRelease
 
@@ -67,9 +69,8 @@ class PlayerActivity : FragmentActivity() {
 
     companion object {
         private const val TAG = "TushflixPlayer"
-        private const val PANEL_WIDTH_DP = 480
-        private const val KEY_QUALITY_ENTRY = "quality"
-        private const val KEY_SUBTITLES_ENTRY = "subtitles"
+        private const val PANEL_WIDTH_DP = 520
+        private const val TRACK_BUTTON_HEIGHT_DP = 48
         private const val CONTROLLER_TIMEOUT_MS = 5000
         private const val NOTICE_FADE_IN_MS = 200L
         private const val NOTICE_FADE_OUT_MS = 300L
@@ -81,7 +82,7 @@ class PlayerActivity : FragmentActivity() {
         )
     }
 
-    private enum class PanelPage { MAIN, SUBTITLES, QUALITY }
+    private enum class PanelPage { AUDIO, SUBTITLES, QUALITY }
 
     private lateinit var binding: ActivityPlayerBinding
     private val noticeView: TextView get() = binding.pickNotice
@@ -95,17 +96,18 @@ class PlayerActivity : FragmentActivity() {
     private var waitingForNetwork = false
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var panel: View? = null
-    private var panelPage = PanelPage.MAIN
-    private val closePanelOnBack = object : OnBackPressedCallback(false) {
+    private var panelPage = PanelPage.AUDIO
+    private var controllerShown = false
+    private var audioButton: View? = null
+    private var subtitlesButton: View? = null
+    private var qualityButton: View? = null
+
+    /** BACK (W4.7.7): anything visible is hidden at once, playback continues; with nothing visible the player closes. */
+    private val backHandler = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
-            val root = panel
-            val p = player?.getPlayer()
-            if (panelPage != PanelPage.MAIN && root != null && p != null) {
-                val entryKey = if (panelPage == PanelPage.SUBTITLES) KEY_SUBTITLES_ENTRY else KEY_QUALITY_ENTRY
-                panelPage = PanelPage.MAIN
-                populatePanel(root, p, entryKey)
-            } else {
-                closeTrackPanel()
+            when (backAction(panel != null, controllerShown, noticeView.visibility == View.VISIBLE)) {
+                BackAction.HIDE_ALL -> hideAll()
+                BackAction.FINISH -> finish()
             }
         }
     }
@@ -117,8 +119,8 @@ class PlayerActivity : FragmentActivity() {
 
         binding = ActivityPlayerBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        onBackPressedDispatcher.addCallback(this, closePanelOnBack)
-        setUpTitle()
+        onBackPressedDispatcher.addCallback(this, backHandler)
+        setUpController()
         setUpOfflineNotice()
         binding.playerView.controllerShowTimeoutMs = CONTROLLER_TIMEOUT_MS
 
@@ -252,30 +254,13 @@ class PlayerActivity : FragmentActivity() {
     /** After a re-create the new player starts at the position the stopped one had; read once. */
     private fun takeRememberedPosition(): Long? = rememberedPositionMs.also { rememberedPositionMs = null }
 
-    /** Title (local name, episode) top-left, shown together with the controller. */
-    private fun setUpTitle() {
-        titleView = TextView(this).apply {
-            setTextColor(ContextCompat.getColor(context, R.color.tushflix_text))
-            textSize = 22f
-            setTypeface(typeface, Typeface.BOLD)
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(dp(32), dp(24), dp(32), 0)
-        }
-        binding.playerView.overlayFrameLayout?.addView(
-            titleView,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP or Gravity.START,
-            ),
-        )
+    /** The title (local name, episode) sits in the controller top scrim; the listener tracks the overlay for BACK. */
+    private fun setUpController() {
+        titleView = binding.playerView.findViewById(R.id.player_title)
         binding.playerView.setControllerVisibilityListener(
-            PlayerView.ControllerVisibilityListener { visibility ->
-                titleView.visibility = if (visibility == View.VISIBLE) View.VISIBLE else View.GONE
-            },
+            PlayerView.ControllerVisibilityListener { visibility -> controllerShown = visibility == View.VISIBLE },
         )
-        titleView.visibility = if (binding.playerView.isControllerFullyVisible) View.VISIBLE else View.GONE
+        controllerShown = binding.playerView.isControllerFullyVisible
     }
 
     /** Small centered text shown while the player waits for the network; always on top of the video. */
@@ -378,28 +363,26 @@ class PlayerActivity : FragmentActivity() {
         binding.playerView.player = null
     }
 
-    /**
-     * Track panel: quality, audio and subtitles in a right-side panel built
-     * from player.currentTracks. Opened and closed with the MENU key.
-     */
+    /** MENU (W4.7.7) toggles the overlay. */
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_MENU) {
-            if (panel == null) openTrackPanel() else closeTrackPanel()
+            if (controllerShown) binding.playerView.hideController() else binding.playerView.showController()
             return true
         }
         return super.onKeyDown(keyCode, event)
     }
 
     /**
-     * Pill row of the controller (W4.7.5): audio, subtitles and quality with their current values.
-     * A click opens the track panel on the matching page; values refresh when the tracks change.
+     * Track buttons of row B (W4.7.2): audio, subtitles and quality, each a SECONDARY Pill with an icon and a
+     * short value. A press opens the panel page of that kind; values refresh when the tracks change.
      */
     private fun setUpPills() {
         val p = player?.getPlayer() ?: return
-        val view = binding.playerView
-        view.findViewById<View>(R.id.pill_audio)?.setOnClickListener { openTrackPanel(PanelPage.MAIN) }
-        view.findViewById<View>(R.id.pill_subtitles)?.setOnClickListener { openTrackPanel(PanelPage.SUBTITLES) }
-        view.findViewById<View>(R.id.pill_quality)?.setOnClickListener { openTrackPanel(PanelPage.QUALITY) }
+        val container = binding.playerView.findViewById<ViewGroup>(R.id.track_buttons) ?: return
+        container.removeAllViews()
+        audioButton = addTrackButton(container, PanelPage.AUDIO)
+        subtitlesButton = addTrackButton(container, PanelPage.SUBTITLES)
+        qualityButton = addTrackButton(container, PanelPage.QUALITY)
         p.addListener(object : Player.Listener {
             override fun onTracksChanged(tracks: Tracks) = refreshPills()
             override fun onTrackSelectionParametersChanged(parameters: androidx.media3.common.TrackSelectionParameters) = refreshPills()
@@ -407,38 +390,65 @@ class PlayerActivity : FragmentActivity() {
         refreshPills()
     }
 
-    private fun refreshPills() {
-        val p = player?.getPlayer() ?: return
-        val values = readTrackOptions(p).currentValues(getString(R.string.settings_off), getString(R.string.player_auto))
-        val view = binding.playerView
-        view.findViewById<TextView>(R.id.pill_audio)?.text = pillText(getString(R.string.player_audio), values.audio)
-        view.findViewById<TextView>(R.id.pill_subtitles)?.text = pillText(getString(R.string.filter_subtitles_title), values.subtitles)
-        view.findViewById<TextView>(R.id.pill_quality)?.text = pillText(getString(R.string.filter_quality_title), values.quality)
+    private fun addTrackButton(container: ViewGroup, page: PanelPage): View {
+        val view = Pill().create(container)
+        view.minimumHeight = dp(TRACK_BUTTON_HEIGHT_DP)
+        view.nextFocusUpId = R.id.exo_progress
+        view.setOnClickListener { openTrackPanel(page) }
+        container.addView(view)
+        return view
     }
 
-    private fun openTrackPanel(page: PanelPage = PanelPage.MAIN) {
+    private fun refreshPills() {
+        val p = player?.getPlayer() ?: return
+        val off = getString(R.string.settings_off)
+        val auto = getString(R.string.player_auto)
+        val values = readTrackOptions(p).currentValues(off, auto)
+        val pill = Pill()
+        audioButton?.let {
+            pill.bind(it, pillModel("audio", R.drawable.ic_track_audio, shortAudioLabel(values.audio).ifBlank { getString(R.string.player_audio) }))
+        }
+        subtitlesButton?.let {
+            val short = shortSubtitleLabel(
+                values.subtitles, off, getString(R.string.player_subtitle_forced), getString(R.string.player_subtitle_forced_short),
+            )
+            pill.bind(it, pillModel("subtitles", R.drawable.ic_track_subtitles, short))
+        }
+        qualityButton?.let { pill.bind(it, pillModel("quality", R.drawable.ic_track_quality, shortQualityLabel(values.quality))) }
+    }
+
+    private fun pillModel(key: String, icon: Int, label: String) = PillModel(key, iconRes = icon, label = label, style = PillStyle.SECONDARY)
+
+    /** Opens the page of the pressed button. The overlay stays until a pick or BACK (W4.7.8). */
+    private fun openTrackPanel(page: PanelPage) {
         val p = player?.getPlayer() ?: return
         if (panel != null) return
         val view = layoutInflater.inflate(R.layout.player_tracks_panel, null)
-        view.findViewById<TextView>(R.id.tracks_quality_title).setText(R.string.filter_quality_title)
-        view.findViewById<TextView>(R.id.tracks_audio_title).setText(R.string.player_audio)
-        view.findViewById<TextView>(R.id.tracks_text_title).setText(R.string.filter_subtitles_title)
         addContentView(
             view,
             FrameLayout.LayoutParams(dp(PANEL_WIDTH_DP), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END),
         )
         panel = view
         panelPage = page
-        closePanelOnBack.isEnabled = true
-        populatePanel(view, p, null)
+        binding.playerView.controllerShowTimeoutMs = 0
+        populatePanel(view, p)
     }
 
     private fun closeTrackPanel() {
         val view = panel ?: return
         (view.parent as? ViewGroup)?.removeView(view)
         panel = null
-        closePanelOnBack.isEnabled = false
+        binding.playerView.controllerShowTimeoutMs = CONTROLLER_TIMEOUT_MS
         binding.playerView.requestFocus()
+    }
+
+    /** BACK with anything visible: panel, controller and notice go away together; playback continues. */
+    private fun hideAll() {
+        closeTrackPanel()
+        binding.playerView.hideController()
+        noticeView.removeCallbacks(fadeOutNotice)
+        noticeView.animate().cancel()
+        noticeView.visibility = View.GONE
     }
 
     /** A pick (W4.7.6): the selection is applied; close the panel, hide the controls, show the notice. */
@@ -545,7 +555,7 @@ class PlayerActivity : FragmentActivity() {
                 AudioOption(
                     group,
                     index,
-                    trackLabel(TrackKind.AUDIO, null, format.label, format.language, null, false),
+                    listAudioLabel(trackLabel(TrackKind.AUDIO, null, format.label, format.language, null, false)),
                     format.channelCount,
                     codecShortName(format.sampleMimeType),
                 )
@@ -587,86 +597,59 @@ class PlayerActivity : FragmentActivity() {
     }
 
     /**
-     * Rebuilds the visible page from the current tracks. Main page: audio rows, subtitles and quality entry rows.
-     * Subtitles page: Off and the subtitle tracks. Quality page: Auto and the video classes.
-     * Focus goes to [focusKey], else to the page default.
+     * Fills the panel with the page of [panelPage] (W4.7.6): its header and its rows only. Audio page: the audio
+     * tracks. Subtitles page: Off and the subtitle tracks. Quality page: Auto and the video classes.
+     * Focus goes to the selected row, else to the first one.
      */
-    private fun populatePanel(root: View, p: Player, focusKey: String?) {
+    private fun populatePanel(root: View, p: Player) {
         val options = readTrackOptions(p)
-        val rows = HashMap<String, View>()
-        var selectedQuality: View? = null
-        var selectedAudio: View? = null
-        var selectedText: View? = null
-        val onQualityPage = panelPage == PanelPage.QUALITY
-        val onTextPage = panelPage == PanelPage.SUBTITLES
-        root.findViewById<View>(R.id.tracks_main_page).visibility = if (panelPage == PanelPage.MAIN) View.VISIBLE else View.GONE
-        root.findViewById<View>(R.id.tracks_text_page).visibility = if (onTextPage) View.VISIBLE else View.GONE
-        root.findViewById<View>(R.id.tracks_quality_page).visibility = if (onQualityPage) View.VISIBLE else View.GONE
+        val container = root.findViewById<LinearLayout>(R.id.tracks_rows).apply { removeAllViews() }
+        root.findViewById<TextView>(R.id.tracks_title).setText(
+            when (panelPage) {
+                PanelPage.AUDIO -> R.string.player_audio
+                PanelPage.SUBTITLES -> R.string.filter_subtitles_title
+                PanelPage.QUALITY -> R.string.filter_quality_title
+            },
+        )
+        var firstRow: View? = null
+        var selectedRow: View? = null
 
-        fun addRow(container: LinearLayout, key: String, kind: TrackKind, label: String, selected: Boolean, onSelect: () -> Unit) {
+        fun addRow(kind: TrackKind, label: String, selected: Boolean, onSelect: () -> Unit) {
             val row = trackRow(container, label, selected) {
                 onSelect()
                 finishPick(kind, label)
             }
             container.addView(row)
-            rows[key] = row
-            if (selected && key.startsWith("q:")) selectedQuality = row
-            if (selected && key.startsWith("a:")) selectedAudio = row
-            if (selected && key.startsWith("t:")) selectedText = row
+            if (firstRow == null) firstRow = row
+            if (selected && selectedRow == null) selectedRow = row
         }
 
-        val quality = root.findViewById<LinearLayout>(R.id.tracks_quality_rows).apply { removeAllViews() }
-        if (onQualityPage) {
-            addRow(quality, "q:auto", TrackKind.VIDEO, getString(R.string.player_auto), !options.videoOverridden) {
-                p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
-                    .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
-                    .build()
+        when (panelPage) {
+            PanelPage.AUDIO -> options.audio.forEach { option ->
+                addRow(TrackKind.AUDIO, option.label, option.selected) { overrideTrack(p, option.group, option.index) }
             }
-            options.video.forEachIndexed { n, option ->
-                addRow(quality, "q:$n", TrackKind.VIDEO, option.label, option.selected) { overrideTrack(p, option.group, option.index) }
+            PanelPage.SUBTITLES -> {
+                addRow(TrackKind.TEXT, getString(R.string.settings_off), options.textOff) {
+                    p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                        .build()
+                }
+                options.text.forEach { option ->
+                    addRow(TrackKind.TEXT, option.label, option.selected) { overrideTrack(p, option.group, option.index) }
+                }
             }
-        }
-
-        val audio = root.findViewById<LinearLayout>(R.id.tracks_audio_rows).apply { removeAllViews() }
-        options.audio.forEachIndexed { n, option ->
-            addRow(audio, "a:$n", TrackKind.AUDIO, option.label, option.selected) { overrideTrack(p, option.group, option.index) }
-        }
-
-        val text = root.findViewById<LinearLayout>(R.id.tracks_text_rows).apply { removeAllViews() }
-        if (onTextPage) {
-            addRow(text, "t:off", TrackKind.TEXT, getString(R.string.settings_off), options.textOff) {
-                p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
-                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                    .build()
-            }
-            options.text.forEachIndexed { n, option ->
-                addRow(text, "t:$n", TrackKind.TEXT, option.label, option.selected) { overrideTrack(p, option.group, option.index) }
+            PanelPage.QUALITY -> {
+                addRow(TrackKind.VIDEO, getString(R.string.player_auto), !options.videoOverridden) {
+                    p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                        .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                        .build()
+                }
+                options.video.forEach { option ->
+                    addRow(TrackKind.VIDEO, option.label, option.selected) { overrideTrack(p, option.group, option.index) }
+                }
             }
         }
-
-        val values = options.currentValues(getString(R.string.settings_off), getString(R.string.player_auto))
-        val textEntry = root.findViewById<LinearLayout>(R.id.tracks_text_entry).apply { removeAllViews() }
-        val textEntryRow = trackRow(textEntry, getString(R.string.filter_subtitles_title), false, values.subtitles) {
-            panelPage = PanelPage.SUBTITLES
-            populatePanel(root, p, null)
-        }
-        textEntry.addView(textEntryRow)
-        rows[KEY_SUBTITLES_ENTRY] = textEntryRow
-
-        val entry = root.findViewById<LinearLayout>(R.id.tracks_quality_entry).apply { removeAllViews() }
-        val entryRow = trackRow(entry, getString(R.string.filter_quality_title), false, values.quality) {
-            panelPage = PanelPage.QUALITY
-            populatePanel(root, p, null)
-        }
-        entry.addView(entryRow)
-        rows[KEY_QUALITY_ENTRY] = entryRow
-
-        val default = when (panelPage) {
-            PanelPage.QUALITY -> selectedQuality
-            PanelPage.SUBTITLES -> selectedText ?: rows["t:off"]
-            PanelPage.MAIN -> selectedAudio ?: rows["a:0"] ?: textEntryRow
-        }
-        (focusKey?.let { rows[it] } ?: default)?.requestFocus()
+        (selectedRow ?: firstRow)?.requestFocus()
     }
 
     /** Applies one track of [group] as the override for its type; re-enables the type when it was disabled. */
@@ -690,11 +673,11 @@ class PlayerActivity : FragmentActivity() {
         return transfer == C.COLOR_TRANSFER_ST2084 || transfer == C.COLOR_TRANSFER_HLG
     }
 
-    /** Row with a check on the right. With [value]: the value and a chevron instead (page entry row). */
-    private fun trackRow(parent: ViewGroup, label: String, selected: Boolean, value: String? = null, onClick: () -> Unit): View {
+    /** List row with a check on the right when [selected]. */
+    private fun trackRow(parent: ViewGroup, label: String, selected: Boolean, onClick: () -> Unit): View {
         val component = ListRow()
         return component.create(parent).also {
-            component.bind(it, trackRowModel(label, selected, value))
+            component.bind(it, trackRowModel(label, selected, null))
             it.setOnClickListener { onClick() }
         }
     }
@@ -729,9 +712,6 @@ internal fun pillValues(audio: String?, subtitle: String?, qualityOverride: Stri
 /** Notice text of a pick: [format] with the picked [label], or [offWord] when the label is blank. */
 internal fun pickNotice(format: String, label: String, offWord: String): String =
     String.format(Locale.ROOT, format, label.ifBlank { offWord })
-
-/** Pill caption: "<title> · <value>", or the title alone when the value is blank. */
-internal fun pillText(title: String, value: String): String = if (value.isBlank()) title else "$title \u00B7 $value"
 
 /**
  * Row label for one track. Video: "<height>p" plus " HDR". Audio and text: the

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Top scrim of the player overlay (W4.7.1): black 70 % at the top, clear at the bottom. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="270"
+        android:endColor="#00000000"
+        android:startColor="#b3000000"
+        android:type="linear" />
+</shape>

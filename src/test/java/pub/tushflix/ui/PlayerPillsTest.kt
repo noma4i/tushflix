@@ -7,7 +7,6 @@ class PlayerPillsTest {
 
     private val off = "\u0412\u044b\u043a\u043b"
     private val auto = "\u0410\u0432\u0442\u043e"
-    private val audioWord = "\u041e\u0437\u0432\u0443\u0447\u043a\u0430"
 
     @Test
     fun audioLabelIsKept() {
@@ -40,15 +39,5 @@ class PlayerPillsTest {
     @Test
     fun qualityOverrideIsKept() {
         assertEquals("1080p", pillValues(null, null, "1080p", off, auto).quality)
-    }
-
-    @Test
-    fun pillTextJoinsTitleAndValue() {
-        assertEquals("$audioWord \u00B7 LostFilm", pillText(audioWord, "LostFilm"))
-    }
-
-    @Test
-    fun pillTextWithoutValueIsTitle() {
-        assertEquals(audioWord, pillText(audioWord, ""))
     }
 }
