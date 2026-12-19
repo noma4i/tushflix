@@ -4,17 +4,17 @@
 
 ### Added
 
-- Home screen with rows of movies and series and a large banner on top.
-- Movie and series pages with a season and episode grid.
-- Player with seek, pause and short buttons for audio, subtitles and quality in one row; each button opens its own list.
-- In the player, Back hides the buttons first, a second Back returns to the movie. Pause stays after exit to the TV menu.
-- A large spinner shows in the center while a video loads.
-- Search and a filter by genre, year and country.
-- Bookmarks with folders and a preview of the content.
-- History ordered by last watch date; cards do not move while the screen is open.
-- Watching section, collections and TV channels.
-- Moving through rows with the arrow keys softly dims the other cards.
-- Continue watching on the Android TV home screen and a New releases channel (enable it in Customize channels).
-- Settings.
-- Sign in by a code from the phone.
-- Data is stored on the device and refreshed in the background at launch. Images are cached, the cache is at most 200 MB.
+- Главный экран с рядами фильмов и сериалов и большой афишей сверху.
+- Страницы фильма и сериала, сетка сезонов и серий.
+- Плеер: перемотка, пауза и короткие кнопки звука, субтитров и качества в одном ряду; у каждой кнопки свой список.
+- В плеере «Назад» сначала прячет кнопки, второе «Назад» возвращает к фильму. Пауза сохраняется после выхода в меню телевизора.
+- Во время загрузки видео в центре экрана крутится индикатор.
+- Поиск и фильтр по жанрам, годам и странам.
+- Закладки с папками и предпросмотром содержимого.
+- История по дате последнего просмотра; карточки не переставляются, пока экран открыт.
+- Раздел «Смотрю», подборки и ТВ-каналы.
+- При движении стрелками по рядам остальные карточки плавно приглушаются.
+- «Продолжить просмотр» на главном экране Android TV и канал «Новинки» (включается в «Настроить каналы»).
+- Настройки.
+- Вход по коду с телефона.
+- Данные хранятся на устройстве и обновляются в фоне при запуске. Картинки кэшируются, кэш не больше 200 МБ.
