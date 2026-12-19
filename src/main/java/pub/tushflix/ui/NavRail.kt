@@ -7,6 +7,7 @@ import android.util.AttributeSet
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewTreeObserver
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -46,6 +47,7 @@ class NavRail @JvmOverloads constructor(
     private val labels = mutableListOf<TextView>()
     private var homePill: View? = null
     private var widthAnimator: ValueAnimator? = null
+    private var isExpanded = false
 
     init {
         orientation = VERTICAL
@@ -102,18 +104,19 @@ class NavRail @JvmOverloads constructor(
     /** Moves focus to the Home item; returns false when the rail cannot take focus. */
     fun focusHome(): Boolean = homePill?.requestFocus() ?: false
 
-    override fun requestChildFocus(child: View?, focused: View?) {
-        super.requestChildFocus(child, focused)
-        setExpanded(true)
+    /** Fires on every focus move in the window, including moves out of the rail that the ViewGroup child-focus callbacks miss. */
+    private val focusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ ->
+        setExpanded(hasFocus())
     }
 
-    override fun clearChildFocus(child: View?) {
-        super.clearChildFocus(child)
-        // Focus may only move between rail items: decide after the move settles.
-        post { if (!hasFocus()) setExpanded(false) }
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        viewTreeObserver.addOnGlobalFocusChangeListener(focusListener)
     }
 
     private fun setExpanded(expanded: Boolean) {
+        if (expanded == isExpanded) return
+        isExpanded = expanded
         labels.forEach { it.visibility = if (expanded) View.VISIBLE else View.GONE }
         val params = layoutParams ?: return
         val target = if (expanded) expandedWidth else collapsedWidth
@@ -129,6 +132,7 @@ class NavRail @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        viewTreeObserver.removeOnGlobalFocusChangeListener(focusListener)
         widthAnimator?.cancel()
         super.onDetachedFromWindow()
     }
