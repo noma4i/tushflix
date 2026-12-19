@@ -138,6 +138,15 @@ class PlayerLabelsTest {
     }
 
     @Test
+    fun loaderRunsOnlyWhileBufferingAndStarted() {
+        val buffering = androidx.media3.common.Player.STATE_BUFFERING
+        assertEquals(true, loaderRuns(buffering, true))
+        assertEquals(false, loaderRuns(buffering, false))
+        assertEquals(false, loaderRuns(androidx.media3.common.Player.STATE_READY, true))
+        assertEquals(false, loaderRuns(androidx.media3.common.Player.STATE_IDLE, true))
+    }
+
+    @Test
     fun remainingTimeLabelIsPlaceholderWithoutDuration() {
         assertEquals("--:--", remainingTimeLabel(0, -1))
         assertEquals("-0:10", remainingTimeLabel(50_000, 60_000))

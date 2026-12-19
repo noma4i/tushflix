@@ -321,8 +321,14 @@ class PlayerActivity : FragmentActivity() {
             duration = BUFFERING_TURN_MS
             interpolator = LinearInterpolator()
             repeatCount = ValueAnimator.INFINITE
-            start()
         }
+    }
+
+    /** Runs the loader turn only while the player buffers and the activity is started; else stops it. */
+    private fun syncLoader() {
+        val turn = loaderTurn ?: return
+        val run = loaderRuns(player?.getPlayer()?.playbackState ?: Player.STATE_IDLE, !stopped)
+        if (run && !turn.isStarted) turn.start() else if (!run && turn.isStarted) turn.cancel()
     }
 
     /** Small centered text shown while the player waits for the network; always on top of the video. */
@@ -388,6 +394,7 @@ class PlayerActivity : FragmentActivity() {
         registerNetworkCallback()
         if (!stopped) return
         stopped = false
+        syncLoader()
         if (player == null) {
             createPlayer()
             startSource()
@@ -400,6 +407,7 @@ class PlayerActivity : FragmentActivity() {
     /** Pauses and saves the position; the player is released at once on finish, else after 60 s stopped. */
     override fun onStop() {
         stopped = true
+        syncLoader()
         unregisterNetworkCallback()
         player?.let { current ->
             rememberedPositionMs = current.getPlayer()?.currentPosition ?: rememberedPositionMs
@@ -424,6 +432,7 @@ class PlayerActivity : FragmentActivity() {
         loadJob?.cancel()
         loadJob = null
         closeTrackPanel()
+        loaderTurn?.cancel()
         player?.release()
         player = null
         binding.playerView.player = null
@@ -450,10 +459,12 @@ class PlayerActivity : FragmentActivity() {
         subtitlesButton = addTrackButton(container, PanelPage.SUBTITLES)
         qualityButton = addTrackButton(container, PanelPage.QUALITY)
         p.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) = syncLoader()
             override fun onTracksChanged(tracks: Tracks) = refreshPills()
             override fun onTrackSelectionParametersChanged(parameters: androidx.media3.common.TrackSelectionParameters) = refreshPills()
         })
         refreshPills()
+        syncLoader()
     }
 
     private fun addTrackButton(container: ViewGroup, page: PanelPage): View {

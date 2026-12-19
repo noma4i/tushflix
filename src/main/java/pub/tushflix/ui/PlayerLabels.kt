@@ -69,6 +69,10 @@ internal fun remainingTime(positionMs: Long, durationMs: Long): String {
     }
 }
 
+/** The loader turns only while the player buffers and the activity is started. */
+internal fun loaderRuns(playbackState: Int, started: Boolean): Boolean =
+    started && playbackState == androidx.media3.common.Player.STATE_BUFFERING
+
 /** Shown on a track button while the tracks are not known, and while the duration is not known. */
 internal const val NO_TRACK_LABEL = "\u2014"
 internal const val NO_TIME_LABEL = "--:--"
