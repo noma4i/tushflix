@@ -97,7 +97,7 @@ class ItemCardsAdapter(
 
     override fun onBindViewHolder(holder: CardVH, position: Int) {
         val item = items[position]
-        holder.title.text = item.title ?: ""
+        holder.title.text = splitTitle(item.title).first
         holder.year.text = item.year?.toString() ?: ""
         val url = item.posters?.medium?.takeIf { it.isNotBlank() }
             ?: item.posters?.small.orEmpty()

@@ -3,6 +3,7 @@ package pub.tushflix.ui
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
+import android.view.KeyEvent
 import android.view.View
 import android.widget.TextView
 import android.widget.Toast
@@ -65,6 +66,9 @@ class InfoActivity : FragmentActivity() {
     private var shownBackdropUrl: String? = null
     private var watchlistBusy = false
     private var watchlistOn = false
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        handleSearchKey(event) || super.dispatchKeyEvent(event)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

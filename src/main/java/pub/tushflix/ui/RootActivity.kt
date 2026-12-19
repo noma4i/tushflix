@@ -86,6 +86,7 @@ class RootActivity : FragmentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (handleSearchKey(event)) return true
         if (event.action == KeyEvent.ACTION_DOWN) {
             if (event.keyCode in DPAD_KEYS) userMoved = true
             val rows = supportFragmentManager.findFragmentById(R.id.rows_container) as? HomeRowsFragment
