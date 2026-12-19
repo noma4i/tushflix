@@ -17,12 +17,13 @@ import com.noma4i.dblayer.ListProjection
 import com.noma4i.dblayer.models.ListEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonObject
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.data.DblayerStore
+import pub.tushflix.data.HomeFeed
 import pub.tushflix.data.LocalCatalog
-import pub.tushflix.data.Ttl
+import pub.tushflix.data.homeFeeds
+import pub.tushflix.data.syncHomeFeed
 import pub.tushflix.model.Item
 
 /**
@@ -38,13 +39,10 @@ class HomeRowsFragment : RowsSupportFragment() {
     }
     private val rowsAdapter = ArrayObjectAdapter(rowPresenter)
 
-    /** What one row shows: its list key, header, freshness window and REST fetch. */
-    private class RowSpec(
-        val key: String,
-        val titleRes: Int,
-        val ttlMs: Long,
-        val fetch: suspend () -> List<Item>,
-    )
+    /** What one row shows: its feed (key, ttl, fetch) and header. */
+    private class RowSpec(val feed: HomeFeed, val titleRes: Int) {
+        val key: String get() = feed.key
+    }
 
     /** The cards of one row: [applier] edits [items] and tells [cards] each step. */
     private class RowState(val spec: RowSpec, local: LocalCatalog) {
@@ -112,18 +110,10 @@ class HomeRowsFragment : RowsSupportFragment() {
     }
 
     private fun rowSpecs(): List<RowSpec> {
-        val catalog = (requireActivity().application as TushflixApp).apiClient.catalog
-        val shortcuts = SHORTCUT_ROWS.map { row ->
-            RowSpec(row.key, shortcutTitle(row.shortcut), Ttl.SHORTCUT_ROW) {
-                catalog.getItemByShortcut(row.shortcut, row.type, 1).items.orEmpty()
-            }
-        }
-        val types = ROW_TYPES.map { type ->
-            RowSpec(homeKey(type), titleFor(type), Ttl.HOME_ROW) {
-                catalog.getItems(type = type, page = 1).items.orEmpty()
-            }
-        }
-        return shortcuts + types
+        val app = requireActivity().application as TushflixApp
+        val titles = SHORTCUT_ROWS.associate { it.key to shortcutTitle(it.shortcut) } +
+            ROW_TYPES.associate { homeKey(it) to titleFor(it) }
+        return homeFeeds { app.apiClient.catalog }.map { RowSpec(it, titles.getValue(it.key)) }
     }
 
     private fun loadRows() {
@@ -151,9 +141,7 @@ class HomeRowsFragment : RowsSupportFragment() {
     }
 
     private suspend fun sync(local: LocalCatalog, spec: RowSpec) {
-        val result = local.syncList(spec.key, spec.ttlMs) {
-            spec.fetch().map<Item, JsonObject> { local.encode(it, Item.serializer()) }
-        }
+        val result = local.syncHomeFeed(spec.feed)
         result.exceptionOrNull()?.let { Log.w(TAG, "sync failed: ${spec.key}", it) }
     }
 

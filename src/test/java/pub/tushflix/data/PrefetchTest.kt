@@ -1,6 +1,8 @@
 package pub.tushflix.data
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import pub.tushflix.ui.ROW_KEYS
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -23,6 +25,18 @@ class PrefetchTest {
     fun fifteenMinutesRuns() {
         val left = 1_000_000L
         assertTrue(shouldPrefetchOnStart(left, left + 15 * minute))
+    }
+
+    @Test
+    fun homeFeedsKeepScreenRowOrder() {
+        assertEquals(ROW_KEYS, homeFeeds { error("not fetched") }.map { it.key })
+    }
+
+    @Test
+    fun runAllStartsWithHomeFeeds() {
+        val names = Prefetch.stepNames()
+        assertEquals(ROW_KEYS, names.take(ROW_KEYS.size))
+        assertEquals("history", names[ROW_KEYS.size])
     }
 
     @Test

@@ -25,6 +25,7 @@ import pub.tushflix.model.IdTitle
 import pub.tushflix.model.Item
 import pub.tushflix.model.TVChannel
 import pub.tushflix.model.User
+import pub.tushflix.ui.ROW_KEYS
 
 private const val BACKGROUND_REFRESH_MS = 15 * 60_000L
 
@@ -69,23 +70,34 @@ object Prefetch {
     /** Fetches every user list with ttl 0, in the order of the spec. Failures are logged, never thrown. */
     suspend fun runAll(app: TushflixApp) {
         DblayerStore.ready.await()
-        step("history") { syncHistoryFirstPage(app, 0) }
-        step("bookmarks") { syncBookmarks(app, 0) }
-        step("bookmark folders") { syncAllBookmarkItems(app) }
-        step("watching:serials") { syncWatching(app, "serials", 0) }
-        step("watching:movies") { syncWatching(app, "movies", 0) }
-        step("account:user") { syncUser(app, 0) }
-        step("account:device") { syncDevice(app, 0) }
-        step("collections") { syncCollections(app, 0) }
-        step("tv") { syncTv(app, 0) }
-        step("filter:genres") { syncGenres(app, 0) }
-        step("filter:countries") { syncCountries(app, 0) }
-        step("filter:subtitles") { syncSubtitles(app, 0) }
+        homeFeeds { app.apiClient.catalog }.forEach { feed ->
+            step(feed.key) { app.localCatalog.syncHomeFeed(feed) }
+        }
+        userSteps.forEach { (name, block) -> step(name) { block(app) } }
     }
+
+    /** Step names of [runAll] in run order: the home feeds first, then the user lists. */
+    internal fun stepNames(): List<String> = ROW_KEYS + userSteps.map { it.first }
+
+    private val userSteps: List<Pair<String, suspend (TushflixApp) -> Result<Unit>>> = listOf(
+        "history" to { app -> syncHistoryFirstPage(app, 0) },
+        "bookmarks" to { app -> syncBookmarks(app, 0) },
+        "bookmark folders" to { app -> syncAllBookmarkItems(app) },
+        "watching:serials" to { app -> syncWatching(app, "serials", 0) },
+        "watching:movies" to { app -> syncWatching(app, "movies", 0) },
+        "account:user" to { app -> syncUser(app, 0) },
+        "account:device" to { app -> syncDevice(app, 0) },
+        "collections" to { app -> syncCollections(app, 0) },
+        "tv" to { app -> syncTv(app, 0) },
+        "filter:genres" to { app -> syncGenres(app, 0) },
+        "filter:countries" to { app -> syncCountries(app, 0) },
+        "filter:subtitles" to { app -> syncSubtitles(app, 0) },
+    )
 
     private suspend fun step(name: String, block: suspend () -> Result<Unit>) {
         try {
-            block().exceptionOrNull()?.let { Log.w(TAG, "prefetch failed: $name", it) }
+            val failure = block().exceptionOrNull()
+            if (failure == null) Log.i(TAG, "prefetch ok: $name") else Log.w(TAG, "prefetch failed: $name", failure)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
