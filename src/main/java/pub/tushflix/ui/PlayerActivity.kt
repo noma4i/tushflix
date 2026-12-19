@@ -48,9 +48,10 @@ class PlayerActivity : FragmentActivity() {
         private const val CHECK_MARK = "\u2713"
         private const val CHEVRON = "\u203A"
         private const val KEY_QUALITY_ENTRY = "quality"
+        private const val KEY_SUBTITLES_ENTRY = "subtitles"
     }
 
-    private enum class PanelPage { MAIN, QUALITY }
+    private enum class PanelPage { MAIN, SUBTITLES, QUALITY }
 
     private lateinit var binding: ActivityPlayerBinding
     private var player: TushflixPlayer? = null
@@ -61,9 +62,10 @@ class PlayerActivity : FragmentActivity() {
         override fun handleOnBackPressed() {
             val root = panel
             val p = player?.getPlayer()
-            if (panelPage == PanelPage.QUALITY && root != null && p != null) {
+            if (panelPage != PanelPage.MAIN && root != null && p != null) {
+                val entryKey = if (panelPage == PanelPage.SUBTITLES) KEY_SUBTITLES_ENTRY else KEY_QUALITY_ENTRY
                 panelPage = PanelPage.MAIN
-                populatePanel(root, p, KEY_QUALITY_ENTRY)
+                populatePanel(root, p, entryKey)
             } else {
                 closeTrackPanel()
             }
@@ -251,8 +253,9 @@ class PlayerActivity : FragmentActivity() {
     )
 
     /**
-     * Rebuilds the visible page from the current tracks. Main page: audio, subtitles, quality entry.
-     * Quality page: Auto and the video classes. Focus goes to [focusKey], else to the page default.
+     * Rebuilds the visible page from the current tracks. Main page: audio rows, subtitles and quality entry rows.
+     * Subtitles page: Off and the subtitle tracks. Quality page: Auto and the video classes.
+     * Focus goes to [focusKey], else to the page default.
      */
     private fun populatePanel(root: View, p: Player, focusKey: String?) {
         val tracks = p.currentTracks
@@ -260,24 +263,33 @@ class PlayerActivity : FragmentActivity() {
         val rows = HashMap<String, View>()
         var selectedQuality: View? = null
         var selectedAudio: View? = null
+        var selectedText: View? = null
         val onQualityPage = panelPage == PanelPage.QUALITY
-        root.findViewById<View>(R.id.tracks_main_page).visibility = if (onQualityPage) View.GONE else View.VISIBLE
+        val onTextPage = panelPage == PanelPage.SUBTITLES
+        root.findViewById<View>(R.id.tracks_main_page).visibility = if (panelPage == PanelPage.MAIN) View.VISIBLE else View.GONE
+        root.findViewById<View>(R.id.tracks_text_page).visibility = if (onTextPage) View.VISIBLE else View.GONE
         root.findViewById<View>(R.id.tracks_quality_page).visibility = if (onQualityPage) View.VISIBLE else View.GONE
 
         fun addRow(container: LinearLayout, key: String, label: String, selected: Boolean, onSelect: () -> Unit) {
             val row = trackRow(label, selected) {
                 onSelect()
-                if (key.startsWith("q:")) {
-                    panelPage = PanelPage.MAIN
-                    populatePanel(root, p, KEY_QUALITY_ENTRY)
-                } else {
-                    populatePanel(root, p, key)
+                when {
+                    key.startsWith("q:") -> {
+                        panelPage = PanelPage.MAIN
+                        populatePanel(root, p, KEY_QUALITY_ENTRY)
+                    }
+                    key.startsWith("t:") -> {
+                        panelPage = PanelPage.MAIN
+                        populatePanel(root, p, KEY_SUBTITLES_ENTRY)
+                    }
+                    else -> populatePanel(root, p, key)
                 }
             }
             container.addView(row)
             rows[key] = row
             if (selected && key.startsWith("q:")) selectedQuality = row
             if (selected && key.startsWith("a:")) selectedAudio = row
+            if (selected && key.startsWith("t:")) selectedText = row
         }
 
         val quality = root.findViewById<LinearLayout>(R.id.tracks_quality_rows).apply { removeAllViews() }
@@ -343,24 +355,42 @@ class PlayerActivity : FragmentActivity() {
         val textGroups = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
         val textOff = params.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT) ||
             textGroups.none { group -> (0 until group.length).any { isSelected(group, it, params) } }
-        addRow(text, "t:off", getString(R.string.settings_off), textOff) {
-            p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
-                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                .build()
-        }
-        var textCount = 0
-        textGroups.forEach { group ->
-            for (index in 0 until group.length) {
-                if (!group.isTrackSupported(index)) continue
-                val format = group.getTrackFormat(index)
-                val label = trackLabel(TrackKind.TEXT, null, format.label, format.language, null, false)
-                    .ifBlank { (textCount + 1).toString() }
-                addRow(text, "t:$textCount", label, !textOff && isSelected(group, index, params)) {
-                    overrideTrack(p, group, index)
-                }
-                textCount++
+        if (onTextPage) {
+            addRow(text, "t:off", getString(R.string.settings_off), textOff) {
+                p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                    .build()
             }
         }
+        class TextOption(val group: Tracks.Group, val index: Int, val language: String?, val rawLabel: String?, val forced: Boolean)
+        val textOptions = textGroups.flatMap { group ->
+            (0 until group.length).filter { group.isTrackSupported(it) }.map { index ->
+                val format = group.getTrackFormat(index)
+                TextOption(group, index, format.language, format.label, (format.selectionFlags and C.SELECTION_FLAG_FORCED) != 0)
+            }
+        }
+        val langNames = parseSubtitleLangNames(resources.getStringArray(R.array.subtitle_lang_names))
+        val forcedWord = getString(R.string.player_subtitle_forced)
+        val textLabels = numberDuplicates(
+            textOptions.map { subtitleLabel(it.language, it.rawLabel, it.forced, langNames, forcedWord) },
+        )
+        var selectedTextLabel: String? = null
+        textOptions.forEachIndexed { n, option ->
+            val label = textLabels[n].ifBlank { (n + 1).toString() }
+            val selected = !textOff && isSelected(option.group, option.index, params)
+            if (selected && selectedTextLabel == null) selectedTextLabel = label
+            if (onTextPage) {
+                addRow(text, "t:$n", label, selected) { overrideTrack(p, option.group, option.index) }
+            }
+        }
+
+        val textEntry = root.findViewById<LinearLayout>(R.id.tracks_text_entry).apply { removeAllViews() }
+        val textEntryRow = trackRow(getString(R.string.filter_subtitles_title), false, selectedTextLabel ?: getString(R.string.settings_off)) {
+            panelPage = PanelPage.SUBTITLES
+            populatePanel(root, p, null)
+        }
+        textEntry.addView(textEntryRow)
+        rows[KEY_SUBTITLES_ENTRY] = textEntryRow
 
         val entry = root.findViewById<LinearLayout>(R.id.tracks_quality_entry).apply { removeAllViews() }
         val summary = qualitySummary(if (videoOverridden) qualityOverride else null, getString(R.string.player_auto))
@@ -371,7 +401,11 @@ class PlayerActivity : FragmentActivity() {
         entry.addView(entryRow)
         rows[KEY_QUALITY_ENTRY] = entryRow
 
-        val default = if (onQualityPage) selectedQuality else selectedAudio ?: rows["a:0"] ?: rows["t:off"]
+        val default = when (panelPage) {
+            PanelPage.QUALITY -> selectedQuality
+            PanelPage.SUBTITLES -> selectedText ?: rows["t:off"]
+            PanelPage.MAIN -> selectedAudio ?: rows["a:0"] ?: textEntryRow
+        }
         (focusKey?.let { rows[it] } ?: default)?.requestFocus()
     }
 
@@ -531,6 +565,52 @@ internal fun audioRowLabels(entries: List<Triple<String, Int, String>>): List<St
             channels == 6 && base.isNotBlank() -> "$base, 5.1"
             else -> base
         }
+    }
+}
+
+/** Parses "code,code=Name" items into a code -> name map (codes lower-case). */
+internal fun parseSubtitleLangNames(items: Array<String>): Map<String, String> {
+    val map = HashMap<String, String>()
+    for (item in items) {
+        val name = item.substringAfter('=', "")
+        if (name.isBlank()) continue
+        item.substringBefore('=').split(',').map { it.trim().lowercase(Locale.ROOT) }.filter { it.isNotEmpty() }
+            .forEach { map[it] = name }
+    }
+    return map
+}
+
+private val LEADING_CODE = Regex("^([A-Za-z]{2,3})\\b")
+
+/**
+ * Subtitle row label: the language name from [names] (ISO 639 code from [language], else the leading
+ * 2-3 letter token of [rawLabel]), plus " ([forcedWord])" for forced tracks. Unknown code: upper-case
+ * code. No code: [rawLabel].
+ */
+internal fun subtitleLabel(
+    language: String?,
+    rawLabel: String?,
+    forced: Boolean,
+    names: Map<String, String>,
+    forcedWord: String,
+): String {
+    val fromLanguage = language?.substringBefore('-')?.lowercase(Locale.ROOT)?.takeIf { it.isNotBlank() && it != "und" }
+    val code = fromLanguage ?: rawLabel?.let { LEADING_CODE.find(it.trim())?.groupValues?.get(1)?.lowercase(Locale.ROOT) }
+    val base = when {
+        code != null -> names[code] ?: code.uppercase(Locale.ROOT)
+        else -> rawLabel?.trim().orEmpty()
+    }
+    val isForced = forced || rawLabel?.contains("forced", ignoreCase = true) == true
+    return if (isForced && base.isNotEmpty()) "$base ($forcedWord)" else base
+}
+
+/** Second and later equal labels get " 2", " 3" in list order. */
+internal fun numberDuplicates(labels: List<String>): List<String> {
+    val seen = HashMap<String, Int>()
+    return labels.map { label ->
+        val n = (seen[label] ?: 0) + 1
+        seen[label] = n
+        if (n == 1) label else "$label $n"
     }
 }
 

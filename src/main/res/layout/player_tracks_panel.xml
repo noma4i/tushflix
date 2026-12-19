@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Player track panel (W4.7): main page (audio, subtitles, quality entry) and quality page. Rows are added in code. -->
+<!-- Player track panel (W4.7): main page (audio rows, subtitles and quality entry rows), subtitles page and quality page. Rows are added in code. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/tracks_panel"
     android:layout_width="480dp"
@@ -34,11 +34,32 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical" />
 
+            <LinearLayout
+                android:id="@+id/tracks_text_entry"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:orientation="vertical" />
+
+            <LinearLayout
+                android:id="@+id/tracks_quality_entry"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/tracks_text_page"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
             <TextView
                 android:id="@+id/tracks_text_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:paddingTop="24dp"
+                android:paddingTop="8dp"
                 android:paddingBottom="8dp"
                 android:textColor="@color/tushflix_text_muted"
                 android:textSize="14sp" />
@@ -47,13 +68,6 @@
                 android:id="@+id/tracks_text_rows"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical" />
-
-            <LinearLayout
-                android:id="@+id/tracks_quality_entry"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
                 android:orientation="vertical" />
         </LinearLayout>
 
