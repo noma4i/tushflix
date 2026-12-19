@@ -28,7 +28,7 @@
     <string name="loading">Загрузка…</string>
     <string name="retry">Повторить</string>
     <string name="back">Назад</string>
-    <string name="play">Воспроизвести</string>
+    <string name="play">Смотреть</string>
     <string name="pause">Пауза</string>
     <string name="next_episode">Следующий эпизод</string>
     <string name="trailer_button">Трейлер</string>
