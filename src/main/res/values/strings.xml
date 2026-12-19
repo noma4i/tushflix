@@ -106,6 +106,7 @@
     <string name="filter_quality_title">Качество</string>
     <string name="player_audio">Озвучка</string>
     <string name="player_auto">Авто</string>
+    <string name="player_waiting_network">Нет сети, ждём…</string>
     <string name="player_notice_audio">Озвучка: %1$s</string>
     <string name="player_notice_subtitles">Субтитры: %1$s</string>
     <string name="player_notice_quality">Качество: %1$s</string>

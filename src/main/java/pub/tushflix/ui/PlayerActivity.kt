@@ -1,6 +1,8 @@
 package pub.tushflix.ui
 
 import android.content.pm.ActivityInfo
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Bundle
 import android.graphics.Typeface
 import android.view.Gravity
@@ -18,11 +20,14 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 import pub.tushflix.R
@@ -33,7 +38,9 @@ import pub.tushflix.databinding.ActivityPlayerBinding
 import pub.tushflix.model.Episode
 import pub.tushflix.model.Item
 import pub.tushflix.model.StreamUrls
+import pub.tushflix.player.RELEASE_DELAY_MS
 import pub.tushflix.player.TushflixPlayer
+import pub.tushflix.player.shouldRelease
 
 /**
  * Fullscreen player (singleTop, excludeFromRecents, sensorLandscape).
@@ -56,6 +63,11 @@ class PlayerActivity : FragmentActivity() {
         private const val NOTICE_FADE_IN_MS = 200L
         private const val NOTICE_FADE_OUT_MS = 300L
         private const val NOTICE_TOTAL_MS = 3000L
+        private val NETWORK_ERROR_CODES = setOf(
+            PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+        )
     }
 
     private enum class PanelPage { MAIN, SUBTITLES, QUALITY }
@@ -64,6 +76,13 @@ class PlayerActivity : FragmentActivity() {
     private val noticeView: TextView get() = binding.pickNotice
     private var player: TushflixPlayer? = null
     private lateinit var titleView: TextView
+    private lateinit var offlineView: TextView
+    private var loadJob: Job? = null
+    private var releaseJob: Job? = null
+    private var stopped = false
+    private var rememberedPositionMs: Long? = null
+    private var waitingForNetwork = false
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var panel: View? = null
     private var panelPage = PanelPage.MAIN
     private val closePanelOnBack = object : OnBackPressedCallback(false) {
@@ -89,22 +108,41 @@ class PlayerActivity : FragmentActivity() {
         setContentView(binding.root)
         onBackPressedDispatcher.addCallback(this, closePanelOnBack)
         setUpTitle()
+        setUpOfflineNotice()
         binding.playerView.controllerShowTimeoutMs = CONTROLLER_TIMEOUT_MS
 
+        createPlayer()
+        startSource()
+    }
+
+    private fun createPlayer() {
         val app = application as TushflixApp
         player = TushflixPlayer(this, app.apiClient).apply {
             onError = { error ->
-                Toast.makeText(
-                    this@PlayerActivity,
-                    getString(R.string.error_playback, error.message ?: error.toString()),
-                    Toast.LENGTH_LONG,
-                ).show()
+                if (isNetworkError(error)) {
+                    waitForNetwork()
+                } else {
+                    Toast.makeText(
+                        this@PlayerActivity,
+                        getString(R.string.error_playback, error.message ?: error.toString()),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+            }
+            onStateChange = { state ->
+                if (state == TushflixPlayer.State.PLAYING || state == TushflixPlayer.State.PAUSED) {
+                    offlineView.visibility = View.GONE
+                    waitingForNetwork = false
+                }
             }
             initialize()
         }
         binding.playerView.player = player?.getPlayer()
         setUpPills()
+    }
 
+    /** Starts the source named by the intent: channel stream, trailer or stored item. */
+    private fun startSource() {
         val streamUrl = intent.getStringExtra("stream_url")
         if (!streamUrl.isNullOrBlank()) {
             // TV channel or direct stream: play without item details.
@@ -123,6 +161,7 @@ class PlayerActivity : FragmentActivity() {
                 TushflixPlayer.PlaybackItem(itemId = 0, title = getString(R.string.trailer_button)),
                 StreamUrls(http = trailerUrl, hls = trailerUrl, hls2 = trailerUrl, hls4 = trailerUrl),
             )
+            seekToRemembered()
             return
         }
         val itemId = intent.getIntExtra("item_id", 0)
@@ -136,7 +175,8 @@ class PlayerActivity : FragmentActivity() {
      */
     private fun loadAndPlay(itemId: Int) {
         val app = application as TushflixApp
-        lifecycleScope.launch {
+        loadJob?.cancel()
+        loadJob = lifecycleScope.launch {
             var started = false
             val synced = collectStoredRow(this, app.localCatalog, app.apiClient, itemId, Ttl.STREAM_URLS) { item, fetchedAt ->
                 if (shouldStartPlayback(started, item, fetchedAt, System.currentTimeMillis())) {
@@ -195,6 +235,14 @@ class PlayerActivity : FragmentActivity() {
             ),
             urls,
         )
+        seekToRemembered()
+    }
+
+    /** After a re-create the new player continues at the position the stopped one had. */
+    private fun seekToRemembered() {
+        val position = rememberedPositionMs ?: return
+        rememberedPositionMs = null
+        player?.seekTo(position)
     }
 
     /** Title (local name, episode) top-left, shown together with the controller. */
@@ -221,6 +269,106 @@ class PlayerActivity : FragmentActivity() {
             },
         )
         titleView.visibility = if (binding.playerView.isControllerFullyVisible) View.VISIBLE else View.GONE
+    }
+
+    /** Small centered text shown while the player waits for the network; always on top of the video. */
+    private fun setUpOfflineNotice() {
+        offlineView = TextView(this).apply {
+            setTextColor(ContextCompat.getColor(context, R.color.tushflix_text))
+            textSize = 20f
+            setText(R.string.player_waiting_network)
+            visibility = View.GONE
+        }
+        binding.playerView.overlayFrameLayout?.addView(
+            offlineView,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER,
+            ),
+        )
+    }
+
+    private fun isNetworkError(error: Exception): Boolean =
+        error is PlaybackException && error.errorCode in NETWORK_ERROR_CODES
+
+    /** A network error keeps the screen: the text shows, the callback re-prepares when the network returns. */
+    private fun waitForNetwork() {
+        rememberedPositionMs = player?.getPlayer()?.currentPosition ?: rememberedPositionMs
+        waitingForNetwork = true
+        offlineView.visibility = View.VISIBLE
+    }
+
+    private fun retryAfterNetworkReturns() {
+        if (!waitingForNetwork) return
+        val exo = player?.getPlayer() ?: return
+        waitingForNetwork = false
+        offlineView.visibility = View.GONE
+        exo.prepare()
+        rememberedPositionMs?.let { exo.seekTo(it) }
+        rememberedPositionMs = null
+        exo.playWhenReady = true
+    }
+
+    private fun registerNetworkCallback() {
+        if (networkCallback != null) return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                runOnUiThread { retryAfterNetworkReturns() }
+            }
+        }
+        getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(callback)
+        networkCallback = callback
+    }
+
+    private fun unregisterNetworkCallback() {
+        val callback = networkCallback ?: return
+        networkCallback = null
+        getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(callback)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        releaseJob?.cancel()
+        releaseJob = null
+        registerNetworkCallback()
+        if (!stopped) return
+        stopped = false
+        if (player == null) {
+            createPlayer()
+            startSource()
+        } else {
+            player?.resume()
+        }
+    }
+
+    /** Pauses and saves the position; the player is released at once on finish, else after 60 s stopped. */
+    override fun onStop() {
+        stopped = true
+        unregisterNetworkCallback()
+        player?.let { current ->
+            rememberedPositionMs = current.getPlayer()?.currentPosition ?: rememberedPositionMs
+            current.pause()
+            if (shouldRelease(0, isFinishing)) {
+                releasePlayer()
+            } else {
+                releaseJob?.cancel()
+                releaseJob = lifecycleScope.launch {
+                    delay(RELEASE_DELAY_MS)
+                    if (shouldRelease(RELEASE_DELAY_MS, false)) releasePlayer()
+                }
+            }
+        }
+        super.onStop()
+    }
+
+    private fun releasePlayer() {
+        loadJob?.cancel()
+        loadJob = null
+        closeTrackPanel()
+        player?.release()
+        player = null
+        binding.playerView.player = null
     }
 
     /**
@@ -593,8 +741,7 @@ class PlayerActivity : FragmentActivity() {
     override fun onDestroy() {
         noticeView.removeCallbacks(fadeOutNotice)
         noticeView.animate().cancel()
-        player?.release()
-        player = null
+        releasePlayer()
         super.onDestroy()
     }
 }
