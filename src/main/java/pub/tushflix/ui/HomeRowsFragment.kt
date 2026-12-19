@@ -38,6 +38,8 @@ class HomeRowsFragment : RowsSupportFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         adapter = rowsAdapter
+        // Selected row (header included) sits at the grid top; the default centers it and clips the header.
+        setAlignment(0)
         setOnItemViewSelectedListener(
             OnItemViewSelectedListener { _, item, _, row ->
                 val card = item as? Item ?: return@OnItemViewSelectedListener

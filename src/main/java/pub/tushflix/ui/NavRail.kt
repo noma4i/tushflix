@@ -49,10 +49,35 @@ class NavRail @JvmOverloads constructor(
 
     init {
         orientation = VERTICAL
-        gravity = Gravity.CENTER_VERTICAL
         setBackgroundColor(ContextCompat.getColor(context, R.color.tushflix_nav_bg))
         clipChildren = true
+        addBrandMark()
+        addSpacer()
         NavTarget.entries.forEach { addItem(it) }
+        addSpacer()
+    }
+
+    /** Brand mark at the rail top, centered in the collapsed width; not focusable. */
+    private fun addBrandMark() {
+        val size = resources.getDimensionPixelSize(R.dimen.nav_rail_mark)
+        val gap = resources.getDimensionPixelSize(R.dimen.nav_rail_mark_gap)
+        val mark = ImageView(context).apply {
+            setImageResource(R.drawable.brand_mark)
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        addView(mark, LayoutParams(LayoutParams.WRAP_CONTENT, size).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            topMargin = gap
+            bottomMargin = gap
+        })
+    }
+
+    /** Equal-weight spacers keep the items block vertically centered below the mark. */
+    private fun addSpacer() {
+        addView(View(context), LayoutParams(0, 0, 1f))
     }
 
     private fun addItem(target: NavTarget) {
