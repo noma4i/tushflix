@@ -105,6 +105,8 @@
     <string name="filter_quality_title">Качество</string>
     <string name="player_audio">Озвучка</string>
     <string name="player_auto">Авто</string>
+    <string name="player_rewind">Назад на 10 секунд</string>
+    <string name="player_forward">Вперёд на 10 секунд</string>
     <string name="filter_country_title">Страна</string>
     <string name="filter_subtitles_title">Субтитры</string>
     <string name="player_subtitle_forced">форсированные</string>

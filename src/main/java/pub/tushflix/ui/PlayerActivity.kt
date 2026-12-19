@@ -52,6 +52,7 @@ class PlayerActivity : FragmentActivity() {
         private const val CHEVRON = "\u203A"
         private const val KEY_QUALITY_ENTRY = "quality"
         private const val KEY_SUBTITLES_ENTRY = "subtitles"
+        private const val CONTROLLER_TIMEOUT_MS = 5000
     }
 
     private enum class PanelPage { MAIN, SUBTITLES, QUALITY }
@@ -84,8 +85,7 @@ class PlayerActivity : FragmentActivity() {
         setContentView(binding.root)
         onBackPressedDispatcher.addCallback(this, closePanelOnBack)
         setUpTitle()
-        binding.playerView.setShowSubtitleButton(false)
-        binding.playerView.findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.visibility = View.GONE
+        binding.playerView.controllerShowTimeoutMs = CONTROLLER_TIMEOUT_MS
 
         val app = application as TushflixApp
         player = TushflixPlayer(this, app.apiClient).apply {
@@ -99,6 +99,7 @@ class PlayerActivity : FragmentActivity() {
             initialize()
         }
         binding.playerView.player = player?.getPlayer()
+        setUpPills()
 
         val streamUrl = intent.getStringExtra("stream_url")
         if (!streamUrl.isNullOrBlank()) {
@@ -230,8 +231,35 @@ class PlayerActivity : FragmentActivity() {
         return super.onKeyDown(keyCode, event)
     }
 
-    private fun openTrackPanel() {
+    /**
+     * Pill row of the controller (W4.7.5): audio, subtitles and quality with their current values.
+     * A click opens the track panel on the matching page; values refresh when the tracks change.
+     */
+    private fun setUpPills() {
         val p = player?.getPlayer() ?: return
+        val view = binding.playerView
+        view.findViewById<View>(R.id.pill_audio)?.setOnClickListener { openTrackPanel(PanelPage.MAIN) }
+        view.findViewById<View>(R.id.pill_subtitles)?.setOnClickListener { openTrackPanel(PanelPage.SUBTITLES) }
+        view.findViewById<View>(R.id.pill_quality)?.setOnClickListener { openTrackPanel(PanelPage.QUALITY) }
+        p.addListener(object : Player.Listener {
+            override fun onTracksChanged(tracks: Tracks) = refreshPills()
+            override fun onTrackSelectionParametersChanged(parameters: androidx.media3.common.TrackSelectionParameters) = refreshPills()
+        })
+        refreshPills()
+    }
+
+    private fun refreshPills() {
+        val p = player?.getPlayer() ?: return
+        val values = readTrackOptions(p).currentValues(getString(R.string.settings_off), getString(R.string.player_auto))
+        val view = binding.playerView
+        view.findViewById<TextView>(R.id.pill_audio)?.text = pillText(getString(R.string.player_audio), values.audio)
+        view.findViewById<TextView>(R.id.pill_subtitles)?.text = pillText(getString(R.string.filter_subtitles_title), values.subtitles)
+        view.findViewById<TextView>(R.id.pill_quality)?.text = pillText(getString(R.string.filter_quality_title), values.quality)
+    }
+
+    private fun openTrackPanel(page: PanelPage = PanelPage.MAIN) {
+        val p = player?.getPlayer() ?: return
+        if (panel != null) return
         val view = layoutInflater.inflate(R.layout.player_tracks_panel, null)
         view.findViewById<TextView>(R.id.tracks_quality_title).setText(R.string.filter_quality_title)
         view.findViewById<TextView>(R.id.tracks_audio_title).setText(R.string.player_audio)
@@ -241,7 +269,7 @@ class PlayerActivity : FragmentActivity() {
             FrameLayout.LayoutParams(dp(PANEL_WIDTH_DP), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END),
         )
         panel = view
-        panelPage = PanelPage.MAIN
+        panelPage = page
         closePanelOnBack.isEnabled = true
         populatePanel(view, p, null)
     }
@@ -271,14 +299,109 @@ class PlayerActivity : FragmentActivity() {
         val codec: String,
     )
 
+    /** One selectable track with its row label and selection state. */
+    private class LabeledOption(val group: Tracks.Group, val index: Int, val label: String, val selected: Boolean)
+
+    /** Video classes, audio tracks and subtitle tracks of the current tracks, labelled for the panel and the pills. */
+    private class TrackOptions(
+        val video: List<LabeledOption>,
+        val audio: List<LabeledOption>,
+        val text: List<LabeledOption>,
+        val videoOverridden: Boolean,
+        val textOff: Boolean,
+    ) {
+        fun currentValues(offWord: String, autoWord: String): PillValues = pillValues(
+            audio.firstOrNull { it.selected }?.label,
+            text.firstOrNull { it.selected }?.label,
+            if (videoOverridden) video.firstOrNull { it.selected }?.label else null,
+            offWord,
+            autoWord,
+        )
+    }
+
+    /** The one source of labels and selection for the track panel rows and the control pills. */
+    private fun readTrackOptions(p: Player): TrackOptions {
+        val tracks = p.currentTracks
+        val params = p.trackSelectionParameters
+        val videoOverridden = params.overrides.values.any { it.type == C.TRACK_TYPE_VIDEO }
+
+        val videoOptions = tracks.groups
+            .filter { it.type == C.TRACK_TYPE_VIDEO }
+            .flatMap { group ->
+                (0 until group.length)
+                    .filter { group.isTrackSupported(it) }
+                    .filter { (group.getTrackFormat(it).roleFlags and C.ROLE_FLAG_TRICK_PLAY) == 0 }
+                    .map { index ->
+                        val format = group.getTrackFormat(index)
+                        val bitrate = format.bitrate.takeIf { it > 0 } ?: 0
+                        VideoOption(format.width, format.height, bitrate, isHdr(format.colorInfo), group, index)
+                    }
+            }
+            .filter { it.height > 0 }
+            .distinctBy { Triple(videoClassLabel(it.width, it.height), it.isHdr, it.bitrate) }
+            .sortedWith(compareByDescending<VideoOption> { it.width }.thenByDescending { it.height }.thenByDescending { it.bitrate })
+        val seenLabels = HashSet<String>()
+        val video = videoOptions.map { option ->
+            val selected = params.overrides[option.group.mediaTrackGroup]?.trackIndices?.contains(option.index) == true
+            var label = trackLabel(TrackKind.VIDEO, option.height, null, null, null, option.isHdr, option.width)
+            if (!seenLabels.add(label) && option.bitrate > 0) label += " \u00B7 ${option.bitrate / 1000} kbps"
+            LabeledOption(option.group, option.index, label, selected)
+        }
+
+        val audioOptions = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }.flatMap { group ->
+            (0 until group.length).filter { group.isTrackSupported(it) }.map { index ->
+                val format = group.getTrackFormat(index)
+                AudioOption(
+                    group,
+                    index,
+                    trackLabel(TrackKind.AUDIO, null, format.label, format.language, null, false),
+                    format.channelCount,
+                    codecShortName(format.sampleMimeType),
+                )
+            }
+        }
+        val audioLabels = audioRowLabels(audioOptions.map { Triple(it.base, it.channels, it.codec) })
+        val audio = ArrayList<LabeledOption>()
+        audioOptions.forEachIndexed { n, option ->
+            val label = audioLabels[n] ?: return@forEachIndexed
+            audio.add(
+                LabeledOption(option.group, option.index, label.ifBlank { (audio.size + 1).toString() }, isSelected(option.group, option.index, params)),
+            )
+        }
+
+        val textGroups = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
+        val textOff = params.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT) ||
+            textGroups.none { group -> (0 until group.length).any { isSelected(group, it, params) } }
+        class TextOption(val group: Tracks.Group, val index: Int, val language: String?, val rawLabel: String?, val forced: Boolean)
+        val textOptions = textGroups.flatMap { group ->
+            (0 until group.length).filter { group.isTrackSupported(it) }.map { index ->
+                val format = group.getTrackFormat(index)
+                TextOption(group, index, format.language, format.label, (format.selectionFlags and C.SELECTION_FLAG_FORCED) != 0)
+            }
+        }
+        val langNames = parseSubtitleLangNames(resources.getStringArray(R.array.subtitle_lang_names))
+        val forcedWord = getString(R.string.player_subtitle_forced)
+        val textLabels = numberDuplicates(
+            textOptions.map { subtitleLabel(it.language, it.rawLabel, it.forced, langNames, forcedWord) },
+        )
+        val text = textOptions.mapIndexed { n, option ->
+            LabeledOption(
+                option.group,
+                option.index,
+                textLabels[n].ifBlank { (n + 1).toString() },
+                !textOff && isSelected(option.group, option.index, params),
+            )
+        }
+        return TrackOptions(video, audio, text, videoOverridden, textOff)
+    }
+
     /**
      * Rebuilds the visible page from the current tracks. Main page: audio rows, subtitles and quality entry rows.
      * Subtitles page: Off and the subtitle tracks. Quality page: Auto and the video classes.
      * Focus goes to [focusKey], else to the page default.
      */
     private fun populatePanel(root: View, p: Player, focusKey: String?) {
-        val tracks = p.currentTracks
-        val params = p.trackSelectionParameters
+        val options = readTrackOptions(p)
         val rows = HashMap<String, View>()
         var selectedQuality: View? = null
         var selectedAudio: View? = null
@@ -312,99 +435,37 @@ class PlayerActivity : FragmentActivity() {
         }
 
         val quality = root.findViewById<LinearLayout>(R.id.tracks_quality_rows).apply { removeAllViews() }
-        val videoOverridden = params.overrides.values.any { it.type == C.TRACK_TYPE_VIDEO }
-        var qualityOverride: String? = null
         if (onQualityPage) {
-            addRow(quality, "q:auto", getString(R.string.player_auto), !videoOverridden) {
+            addRow(quality, "q:auto", getString(R.string.player_auto), !options.videoOverridden) {
                 p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                     .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
                     .build()
             }
-        }
-        val options = tracks.groups
-            .filter { it.type == C.TRACK_TYPE_VIDEO }
-            .flatMap { group ->
-                (0 until group.length)
-                    .filter { group.isTrackSupported(it) }
-                    .filter { (group.getTrackFormat(it).roleFlags and C.ROLE_FLAG_TRICK_PLAY) == 0 }
-                    .map { index ->
-                        val format = group.getTrackFormat(index)
-                        val bitrate = format.bitrate.takeIf { it > 0 } ?: 0
-                        VideoOption(format.width, format.height, bitrate, isHdr(format.colorInfo), group, index)
-                    }
-            }
-            .filter { it.height > 0 }
-            .distinctBy { Triple(videoClassLabel(it.width, it.height), it.isHdr, it.bitrate) }
-            .sortedWith(compareByDescending<VideoOption> { it.width }.thenByDescending { it.height }.thenByDescending { it.bitrate })
-        val seenLabels = HashSet<String>()
-        options.forEachIndexed { n, option ->
-            val selected = params.overrides[option.group.mediaTrackGroup]?.trackIndices?.contains(option.index) == true
-            var label = trackLabel(TrackKind.VIDEO, option.height, null, null, null, option.isHdr, option.width)
-            if (!seenLabels.add(label) && option.bitrate > 0) label += " \u00B7 ${option.bitrate / 1000} kbps"
-            if (selected && qualityOverride == null) qualityOverride = label
-            if (onQualityPage) {
-                addRow(quality, "q:$n", label, selected) { overrideTrack(p, option.group, option.index) }
+            options.video.forEachIndexed { n, option ->
+                addRow(quality, "q:$n", option.label, option.selected) { overrideTrack(p, option.group, option.index) }
             }
         }
 
         val audio = root.findViewById<LinearLayout>(R.id.tracks_audio_rows).apply { removeAllViews() }
-        val audioOptions = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }.flatMap { group ->
-            (0 until group.length).filter { group.isTrackSupported(it) }.map { index ->
-                val format = group.getTrackFormat(index)
-                AudioOption(
-                    group,
-                    index,
-                    trackLabel(TrackKind.AUDIO, null, format.label, format.language, null, false),
-                    format.channelCount,
-                    codecShortName(format.sampleMimeType),
-                )
-            }
-        }
-        val audioLabels = audioRowLabels(audioOptions.map { Triple(it.base, it.channels, it.codec) })
-        var audioCount = 0
-        audioOptions.forEachIndexed { n, option ->
-            val label = audioLabels[n] ?: return@forEachIndexed
-            addRow(audio, "a:$audioCount", label.ifBlank { (audioCount + 1).toString() }, isSelected(option.group, option.index, params)) {
-                overrideTrack(p, option.group, option.index)
-            }
-            audioCount++
+        options.audio.forEachIndexed { n, option ->
+            addRow(audio, "a:$n", option.label, option.selected) { overrideTrack(p, option.group, option.index) }
         }
 
         val text = root.findViewById<LinearLayout>(R.id.tracks_text_rows).apply { removeAllViews() }
-        val textGroups = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
-        val textOff = params.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT) ||
-            textGroups.none { group -> (0 until group.length).any { isSelected(group, it, params) } }
         if (onTextPage) {
-            addRow(text, "t:off", getString(R.string.settings_off), textOff) {
+            addRow(text, "t:off", getString(R.string.settings_off), options.textOff) {
                 p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                     .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                     .build()
             }
-        }
-        class TextOption(val group: Tracks.Group, val index: Int, val language: String?, val rawLabel: String?, val forced: Boolean)
-        val textOptions = textGroups.flatMap { group ->
-            (0 until group.length).filter { group.isTrackSupported(it) }.map { index ->
-                val format = group.getTrackFormat(index)
-                TextOption(group, index, format.language, format.label, (format.selectionFlags and C.SELECTION_FLAG_FORCED) != 0)
-            }
-        }
-        val langNames = parseSubtitleLangNames(resources.getStringArray(R.array.subtitle_lang_names))
-        val forcedWord = getString(R.string.player_subtitle_forced)
-        val textLabels = numberDuplicates(
-            textOptions.map { subtitleLabel(it.language, it.rawLabel, it.forced, langNames, forcedWord) },
-        )
-        var selectedTextLabel: String? = null
-        textOptions.forEachIndexed { n, option ->
-            val label = textLabels[n].ifBlank { (n + 1).toString() }
-            val selected = !textOff && isSelected(option.group, option.index, params)
-            if (selected && selectedTextLabel == null) selectedTextLabel = label
-            if (onTextPage) {
-                addRow(text, "t:$n", label, selected) { overrideTrack(p, option.group, option.index) }
+            options.text.forEachIndexed { n, option ->
+                addRow(text, "t:$n", option.label, option.selected) { overrideTrack(p, option.group, option.index) }
             }
         }
 
+        val values = options.currentValues(getString(R.string.settings_off), getString(R.string.player_auto))
         val textEntry = root.findViewById<LinearLayout>(R.id.tracks_text_entry).apply { removeAllViews() }
-        val textEntryRow = trackRow(getString(R.string.filter_subtitles_title), false, selectedTextLabel ?: getString(R.string.settings_off)) {
+        val textEntryRow = trackRow(getString(R.string.filter_subtitles_title), false, values.subtitles) {
             panelPage = PanelPage.SUBTITLES
             populatePanel(root, p, null)
         }
@@ -412,8 +473,7 @@ class PlayerActivity : FragmentActivity() {
         rows[KEY_SUBTITLES_ENTRY] = textEntryRow
 
         val entry = root.findViewById<LinearLayout>(R.id.tracks_quality_entry).apply { removeAllViews() }
-        val summary = qualitySummary(if (videoOverridden) qualityOverride else null, getString(R.string.player_auto))
-        val entryRow = trackRow(getString(R.string.filter_quality_title), false, summary) {
+        val entryRow = trackRow(getString(R.string.filter_quality_title), false, values.quality) {
             panelPage = PanelPage.QUALITY
             populatePanel(root, p, null)
         }
@@ -516,6 +576,20 @@ internal enum class TrackKind { VIDEO, AUDIO, TEXT }
 /** Value of the quality entry row: the selected class label, or [autoWord] when no video override is set. */
 internal fun qualitySummary(override: String?, autoWord: String): String =
     if (override.isNullOrBlank()) autoWord else override
+
+/** Current audio, subtitles and quality values shown by the panel entry rows and the controller pills. */
+internal class PillValues(val audio: String, val subtitles: String, val quality: String)
+
+/** Audio label as is (blank when unknown), subtitles [offWord] when none is selected, quality [autoWord] without an override. */
+internal fun pillValues(audio: String?, subtitle: String?, qualityOverride: String?, offWord: String, autoWord: String): PillValues =
+    PillValues(
+        audio.orEmpty(),
+        subtitle?.takeIf { it.isNotBlank() } ?: offWord,
+        qualitySummary(qualityOverride, autoWord),
+    )
+
+/** Pill caption: "<title> · <value>", or the title alone when the value is blank. */
+internal fun pillText(title: String, value: String): String = if (value.isBlank()) title else "$title \u00B7 $value"
 
 /**
  * Row label for one track. Video: "<height>p" plus " HDR". Audio and text: the
