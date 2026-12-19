@@ -6,9 +6,12 @@ Tushflix — это кино и сериалы с kino.pub на большом �
 телевизор, берёшь пульт и смотришь. Ничего не нужно настраивать, ничего
 не нужно набирать.
 
-<p align="center"><img src="screenshots/02-home.png" width="800" alt="Главный экран"></p>
+<p align="center"><a href="media/tour.mp4"><img src="media/tour.gif" width="800" alt="Видео-тур по Tushflix"></a></p>
+<p align="center"><a href="media/tour.mp4">Видео-тур целиком (MP4, 1 минута)</a> · <a href="#галерея">Все экраны</a></p>
 
 ## Главный экран
+
+![Главный экран](screenshots/02-home.png)
 
 Сверху крупно тот фильм, на котором ты сейчас стоишь: красивый кадр,
 название, год, рейтинги и пара строк о сюжете. Ниже ряды постеров:
@@ -36,22 +39,27 @@ Tushflix — это кино и сериалы с kino.pub на большом �
 
 ## Сериалы
 
-У сериала те же кнопки, плюс «Сезоны». Красная кнопка «Воспроизвести»
+У сериала те же кнопки, плюс «Сезоны». Красная кнопка «Смотреть»
 сразу включает ту серию, на которой ты остановился.
 
 ![Страница сериала](screenshots/07-serial.png)
 
-Сверху переключаешь сезоны, ниже все серии картинками. Слева видно, что
-это за серия, сколько она идёт, с какой озвучкой и докуда ты её досмотрел.
+Сверху переключаешь сезоны, ниже все серии картинками, по три в ряд.
+Название и номер серии написаны прямо на кадре. Слева видно, что это за
+серия, сколько она идёт, с какой озвучкой и докуда ты её досмотрел.
 
 ![Серии](screenshots/08-episodes.png)
 
 ## Плеер
 
-Нажми «Меню» на пульте — справа выедет панель. Там качество, озвучка и
-субтитры, каждая дорожка подписана по-человечески.
+Нажми «Меню» на пульте — справа выедет панель с озвучкой: её меняют
+чаще всего, поэтому она сразу под рукой. Ниже две строки: «Субтитры» и
+«Качество». Каждая открывает свой список. Субтитры подписаны по-русски:
+«Английские», «Испанские», а не загадочные коды.
 
-![Дорожки в плеере](screenshots/06-player-tracks.png)
+![Озвучка в плеере](screenshots/06-player-tracks.png)
+
+![Субтитры](screenshots/20-player-subtitles.png)
 
 ## Поиск
 
@@ -64,12 +72,15 @@ Tushflix — это кино и сериалы с kino.pub на большом �
 качестве? Фильтр собирает подборку по типу, жанру, стране, качеству и
 субтитрам.
 
+![Фильтр](screenshots/18-filter.png)
+
 ## Без ожидания
 
-Tushflix запоминает всё, что ты уже видел. Открываешь приложение — ряды
-сразу на месте, без крутящихся колёсиков. Новое подгружается тихо и
-встаёт на своё место, ничего не прыгает и не мигает. Даже если пропал
-интернет, главный экран и знакомые фильмы никуда не денутся.
+Tushflix хранит всё у себя: ряды, карточки, серии, закладки, историю,
+подборки, фильтры и настройки. Открываешь приложение — всё сразу на месте,
+без крутящихся колёсиков. Новое подгружается тихо и встаёт на своё место,
+ничего не прыгает и не мигает. Даже если пропал интернет, всё, что ты уже
+открывал, никуда не денется.
 
 ## Смотришь — и всё запоминается
 
@@ -79,10 +90,16 @@ Tushflix запоминает всё, что ты уже видел. Откры�
 
 ![Смотрю](screenshots/10-watching.png)
 
+![История](screenshots/15-history.png)
+
+![Закладки](screenshots/16-bookmarks.png)
+
 ## Подборки и ТВ-каналы
 
 Подборки — это готовые списки от редакции: классика, премии, фильмы
 одного режиссёра. А ТВ-каналы можно включить прямо из приложения.
+
+![Подборки](screenshots/17-collections.png)
 
 ![Подборка](screenshots/11-collection.png)
 
@@ -105,6 +122,21 @@ Tushflix запоминает всё, что ты уже видел. Откры�
 потока. Если телевизор больше не нужен, его можно отвязать от аккаунта.
 
 ![Настройки](screenshots/13-settings.png)
+
+## Галерея
+
+Все экраны приложения. Нажми на картинку, чтобы открыть её целиком.
+
+| | | |
+| --- | --- | --- |
+| <a href="screenshots/01-splash.png"><img src="screenshots/01-splash.png" width="260" alt="Заставка"></a><br>Заставка | <a href="screenshots/02-home.png"><img src="screenshots/02-home.png" width="260" alt="Главный экран"></a><br>Главный экран | <a href="screenshots/03-home-serials.png"><img src="screenshots/03-home-serials.png" width="260" alt="Ряды"></a><br>Ряды |
+| <a href="screenshots/04-menu.png"><img src="screenshots/04-menu.png" width="260" alt="Меню"></a><br>Меню | <a href="screenshots/05-item.png"><img src="screenshots/05-item.png" width="260" alt="Фильм"></a><br>Фильм | <a href="screenshots/07-serial.png"><img src="screenshots/07-serial.png" width="260" alt="Сериал"></a><br>Сериал |
+| <a href="screenshots/08-episodes.png"><img src="screenshots/08-episodes.png" width="260" alt="Серии"></a><br>Серии | <a href="screenshots/19-episode-focus.png"><img src="screenshots/19-episode-focus.png" width="260" alt="Выбранная серия"></a><br>Выбранная серия | <a href="screenshots/06-player-tracks.png"><img src="screenshots/06-player-tracks.png" width="260" alt="Озвучка"></a><br>Озвучка |
+| <a href="screenshots/20-player-subtitles.png"><img src="screenshots/20-player-subtitles.png" width="260" alt="Субтитры"></a><br>Субтитры | <a href="screenshots/21-player-quality.png"><img src="screenshots/21-player-quality.png" width="260" alt="Качество"></a><br>Качество | <a href="screenshots/09-search.png"><img src="screenshots/09-search.png" width="260" alt="Поиск"></a><br>Поиск |
+| <a href="screenshots/18-filter.png"><img src="screenshots/18-filter.png" width="260" alt="Фильтр"></a><br>Фильтр | <a href="screenshots/22-filter-genre.png"><img src="screenshots/22-filter-genre.png" width="260" alt="Выбор жанра"></a><br>Выбор жанра | <a href="screenshots/10-watching.png"><img src="screenshots/10-watching.png" width="260" alt="Смотрю"></a><br>Смотрю |
+| <a href="screenshots/15-history.png"><img src="screenshots/15-history.png" width="260" alt="История"></a><br>История | <a href="screenshots/16-bookmarks.png"><img src="screenshots/16-bookmarks.png" width="260" alt="Закладки"></a><br>Закладки | <a href="screenshots/17-collections.png"><img src="screenshots/17-collections.png" width="260" alt="Подборки"></a><br>Подборки |
+| <a href="screenshots/11-collection.png"><img src="screenshots/11-collection.png" width="260" alt="Подборка"></a><br>Подборка | <a href="screenshots/12-tv.png"><img src="screenshots/12-tv.png" width="260" alt="ТВ-каналы"></a><br>ТВ-каналы | <a href="screenshots/13-settings.png"><img src="screenshots/13-settings.png" width="260" alt="Настройки"></a><br>Настройки |
+| <a href="screenshots/14-activation.png"><img src="screenshots/14-activation.png" width="260" alt="Вход по коду"></a><br>Вход по коду |
 
 ## На каком телевизоре работает
 
