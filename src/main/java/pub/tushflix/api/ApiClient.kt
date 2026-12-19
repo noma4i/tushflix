@@ -27,11 +27,6 @@ class ApiClient private constructor(private val context: Context) {
     @Volatile
     private var authToken: String? = null
 
-    private val json = Json {
-        ignoreUnknownKeys = true
-        isLenient = true
-    }
-
     private fun newClient(withAuth: Boolean): HttpClient = HttpClient(Android) {
         install(ContentNegotiation) { json(json) }
         if (withAuth) {
@@ -79,6 +74,12 @@ class ApiClient private constructor(private val context: Context) {
 
     companion object {
         const val BASE_URL = "http://cdn-service.online"
+
+        /** The one Json instance of the app: REST bodies and stored payloads decode with it. */
+        val json = Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+        }
 
         @Volatile
         private var instance: ApiClient? = null

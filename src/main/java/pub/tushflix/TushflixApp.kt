@@ -11,6 +11,7 @@ import okhttp3.OkHttpClient
 import pub.tushflix.api.ApiClient
 import pub.tushflix.auth.AuthRepository
 import pub.tushflix.data.DblayerStore
+import pub.tushflix.data.LocalCatalog
 import pub.tushflix.data.TokenStore
 import pub.tushflix.media.Images
 import pub.tushflix.media.MediaLayerInterceptor
@@ -27,6 +28,8 @@ class TushflixApp : Application() {
 
     lateinit var authRepository: AuthRepository
         private set
+
+    val localCatalog: LocalCatalog by lazy { LocalCatalog(ApiClient.json) }
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 

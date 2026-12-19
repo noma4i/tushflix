@@ -1,0 +1,185 @@
+package pub.tushflix.data
+
+import com.noma4i.dblayer.AccountScope
+import com.noma4i.dblayer.Projected
+import com.noma4i.dblayer.eq
+import com.noma4i.dblayer.models.CachedItem
+import com.noma4i.dblayer.models.ListEntry
+import com.noma4i.dblayer.models.ListMeta
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import pub.tushflix.model.Item
+
+/** Freshness windows of stored data, spec 08-local-first L2.2. */
+object Ttl {
+    private const val MINUTE = 60_000L
+    private const val HOUR = 60 * MINUTE
+
+    const val HOME_ROW = 15 * MINUTE
+    const val SHORTCUT_ROW = 15 * MINUTE
+    const val ITEM = 30 * MINUTE
+    const val BOOKMARKS = 2 * MINUTE
+    const val WATCHING = MINUTE
+    const val HISTORY = MINUTE
+    const val COLLECTIONS = HOUR
+    const val TV = HOUR
+    const val SIMILAR = 24 * HOUR
+}
+
+/** One row-level step of a list update, at a position of the new list. */
+sealed interface Op {
+    val position: Int
+
+    data class Keep(override val position: Int) : Op
+    data class Update(override val position: Int) : Op
+    data class Create(override val position: Int) : Op
+    data class Destroy(override val position: Int) : Op
+}
+
+/** A stored or fetched list row: the api id and the item object. */
+typealias ListRow = Pair<Long, JsonElement>
+
+/**
+ * Row steps that turn [old] into [new], spec L2.3. Same apiId and payload at a position = Keep,
+ * same position with other data = Update, position beyond [old] = Create, rows beyond [new] = Destroy.
+ */
+fun planListWrites(old: List<ListRow>, new: List<ListRow>): List<Op> {
+    val steps = new.indices.map { i ->
+        when {
+            i >= old.size -> Op.Create(i)
+            old[i] == new[i] -> Op.Keep(i)
+            else -> Op.Update(i)
+        }
+    }
+    val destroys = (new.size until old.size).map { Op.Destroy(it) }
+    return steps + destroys
+}
+
+/** True when nothing was fetched yet, the clock went back, or the data is older than [ttlMs]. */
+fun isStale(fetchedAt: Long?, now: Long, ttlMs: Long): Boolean =
+    fetchedAt == null || now < fetchedAt || now - fetchedAt > ttlMs
+
+/**
+ * Local-first catalog on DBlayer, spec 08-local-first L2. Screens read through [listStream] and
+ * [itemStream]; [syncList] and [syncItem] fetch from REST only when the stored data is stale and
+ * write only the differences. The caller waits for [DblayerStore.ready] before use.
+ */
+class LocalCatalog(
+    val json: Json,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+
+    private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val inFlight = HashMap<String, Deferred<Result<Unit>>>()
+
+    fun listStream(key: String, scope: CoroutineScope): Projected<ListEntry> = Projected(
+        AccountScope.current().stream(
+            ListEntry.where(ListEntry.listKey eq key).order(ListEntry.position.asc),
+        ),
+        ListEntry,
+        scope,
+    )
+
+    fun itemStream(id: Long, scope: CoroutineScope): Projected<CachedItem> = Projected(
+        AccountScope.current().stream(CachedItem.where(CachedItem.apiId eq id)),
+        CachedItem,
+        scope,
+    )
+
+    fun <T> decode(payload: JsonElement, serializer: KSerializer<T>): T =
+        json.decodeFromJsonElement(serializer, payload)
+
+    fun decodeItem(payload: JsonElement): Item = decode(payload, Item.serializer())
+
+    fun <T> encode(value: T, serializer: KSerializer<T>): JsonObject =
+        json.encodeToJsonElement(serializer, value) as JsonObject
+
+    /**
+     * Fetches [key] when its [ListMeta] is missing or older than [ttlMs] and stores the differences.
+     * A second call for the same key joins the running fetch. A failure writes nothing.
+     */
+    suspend fun syncList(key: String, ttlMs: Long, fetch: suspend () -> List<JsonObject>): Result<Unit> =
+        joinOrStart("list:$key") { runSyncList(key, ttlMs, fetch) }.await()
+
+    /** Item counterpart of [syncList]: [CachedItem.fetchedAt] decides, one fetch per id. */
+    suspend fun syncItem(id: Long, ttlMs: Long, fetch: suspend () -> JsonObject): Result<Unit> =
+        joinOrStart("item:$id") { runSyncItem(id, ttlMs, fetch) }.await()
+
+    private fun joinOrStart(key: String, block: suspend () -> Result<Unit>): Deferred<Result<Unit>> {
+        val created = synchronized(inFlight) {
+            inFlight[key]?.let { return@synchronized it to false }
+            val deferred = syncScope.async(start = CoroutineStart.LAZY) { block() }
+            inFlight[key] = deferred
+            deferred.invokeOnCompletion { synchronized(inFlight) { inFlight.remove(key, deferred) } }
+            deferred to true
+        }
+        if (created.second) created.first.start()
+        return created.first
+    }
+
+    private suspend fun runSyncList(key: String, ttlMs: Long, fetch: suspend () -> List<JsonObject>): Result<Unit> =
+        attempt {
+            val meta = ListMeta.where(ListMeta.listKey eq key).read().firstOrNull()
+            if (!isStale(meta?.fetchedAt, clock(), ttlMs)) return@attempt
+            val fetched = fetch().map { apiId(it) to it }
+            val rows = ListEntry.where(ListEntry.listKey eq key).order(ListEntry.position.asc).read()
+            val ops = planListWrites(rows.map { it.apiId to it.payload }, fetched)
+            ops.forEach { op ->
+                when (op) {
+                    is Op.Keep -> Unit
+                    is Op.Update -> rows[op.position].update(
+                        apiId = fetched[op.position].first,
+                        payload = fetched[op.position].second,
+                    )
+                    is Op.Create -> ListEntry.create(
+                        listKey = key,
+                        position = op.position.toLong(),
+                        apiId = fetched[op.position].first,
+                        payload = fetched[op.position].second,
+                    )
+                    is Op.Destroy -> rows[op.position].destroy()
+                }
+            }
+            val now = clock()
+            if (meta == null) ListMeta.create(key, now) else meta.update(fetchedAt = now)
+        }
+
+    private suspend fun runSyncItem(id: Long, ttlMs: Long, fetch: suspend () -> JsonObject): Result<Unit> =
+        attempt {
+            val stored = CachedItem.where(CachedItem.apiId eq id).read().firstOrNull()
+            if (!isStale(stored?.fetchedAt, clock(), ttlMs)) return@attempt
+            val payload = fetch()
+            val now = clock()
+            when {
+                stored == null -> CachedItem.create(apiId = id, payload = payload, fetchedAt = now)
+                stored.payload == payload -> stored.update(fetchedAt = now)
+                else -> stored.update(payload = payload, fetchedAt = now)
+            }
+        }
+
+    private suspend fun attempt(block: suspend () -> Unit): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            block()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private fun apiId(item: JsonObject): Long =
+        requireNotNull(item["id"]) { "list item has no id" }.jsonPrimitive.long
+}

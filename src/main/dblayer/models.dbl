@@ -11,3 +11,24 @@ model HistoryEntry, storage: :local do
     order time: :desc
   end
 end
+
+model ListEntry, storage: :local do
+  attribute :listKey, :string
+  attribute :position, :int
+  attribute :apiId, :int
+  attribute :payload, :json
+  index :listKey
+end
+
+model ListMeta, storage: :local do
+  attribute :listKey, :string
+  attribute :fetchedAt, :int
+  index :listKey
+end
+
+model CachedItem, storage: :local do
+  attribute :apiId, :int
+  attribute :payload, :json
+  attribute :fetchedAt, :int
+  index :apiId
+end
