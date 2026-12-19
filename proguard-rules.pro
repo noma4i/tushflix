@@ -16,3 +16,7 @@
 # Kotlin synthetic methods
 -keep class kotlin.Metadata { *; }
 -dontwarn org.jetbrains.annotations.**
+
+# Room (WorkManager's WorkDatabase) creates <Db>_Impl by reflection from the class name.
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep class androidx.work.impl.WorkDatabase_Impl { *; }
