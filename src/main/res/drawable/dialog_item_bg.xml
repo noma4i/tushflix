@@ -1,15 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Dialog list item: white pill when focused or selected with the D-pad, clear otherwise (W4.1). -->
+<!-- Dialog list item (W5.1): focused or D-pad selected = lighter card + 2dp white outline, clear otherwise. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
         <shape android:shape="rectangle">
-            <solid android:color="@color/tushflix_focused" />
+            <solid android:color="#2a2a32" />
+            <stroke
+                android:width="2dp"
+                android:color="@android:color/white" />
             <corners android:radius="12dp" />
         </shape>
     </item>
     <item android:state_selected="true">
         <shape android:shape="rectangle">
-            <solid android:color="@color/tushflix_focused" />
+            <solid android:color="#2a2a32" />
+            <stroke
+                android:width="2dp"
+                android:color="@android:color/white" />
             <corners android:radius="12dp" />
         </shape>
     </item>

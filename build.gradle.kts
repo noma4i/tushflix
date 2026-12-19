@@ -74,6 +74,11 @@ android {
         }
     }
 
+    lint {
+        // Sideloaded to Android TV (BRAVIA = API 31), not published on Google Play.
+        disable += "ExpiredTargetSdkVersion"
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -113,6 +118,7 @@ dependencies {
     implementation("io.coil-kt:coil:2.7.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.0")
     implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:5.5.0")
+    implementation("com.squareup.okhttp3:okhttp-sse:5.5.0")
 
     // Media3 ExoPlayer + UI (HLS module: .m3u8 playback)
     implementation("androidx.media3:media3-exoplayer:1.5.1")
