@@ -5,6 +5,7 @@ import io.ktor.client.call.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
+import pub.tushflix.model.DeviceSettingsResponse
 import java.net.URLEncoder
 
 /**
@@ -64,7 +65,7 @@ class MainRepository(
         mixedPlaylist: Int,
         streamingType: Int,
         serverLocation: Int,
-    ): DeviceResponse = postForm(
+    ): DeviceSettingsResponse = postForm(
         "api/v1/device/$id/settings",
         "supportSsl" to supportSsl.toString(),
         "supportHevc" to supportHevc.toString(),

@@ -245,10 +245,11 @@ class SettingsActivity : FragmentActivity() {
                     streamingType = values.streaming,
                     serverLocation = values.location,
                 )
-                settings = answer.device?.settings ?: error("no settings in answer")
+                settings = answer.settings ?: error("no settings in answer")
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.e(TAG, "updateDeviceSettings failed", e)
                 Toast.makeText(this@SettingsActivity, R.string.error_server, Toast.LENGTH_SHORT).show()
             } finally {
                 busy = false

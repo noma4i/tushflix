@@ -47,6 +47,13 @@ data class Device(
     @SerialName("settings") val settings: DeviceSettings? = null
 )
 
+/** Answer of `POST device/{id}/settings`: the new settings, no `device` wrapper. */
+@Serializable
+data class DeviceSettingsResponse(
+    @SerialName("status") val status: Int? = null,
+    @SerialName("settings") val settings: DeviceSettings? = null
+)
+
 /**
  * Device settings: HEVC, HDR, 4K, streaming type, server location.
  * Maps to v5/w0.
