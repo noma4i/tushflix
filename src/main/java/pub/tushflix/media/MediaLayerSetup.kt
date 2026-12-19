@@ -9,6 +9,10 @@ import coil.Coil
 import coil.ImageLoader
 import coil.memory.MemoryCache
 import com.noma4i.medialayer.BodyReader
+import com.noma4i.medialayer.CacheStrategy
+import com.noma4i.medialayer.Kind
+import com.noma4i.medialayer.MediaItem as CoreMediaItem
+import kotlinx.coroutines.CancellationException
 import com.noma4i.medialayer.DeviceMemory
 import com.noma4i.medialayer.Evict
 import com.noma4i.medialayer.Fetcher
@@ -33,12 +37,13 @@ import java.io.File
 import java.io.InputStream
 
 /**
- * MediaLayer owner settings: disk cache budget 100 MB (owner order),
- * LRU eviction, images fetched through the core. Opened once at start.
+ * MediaLayer owner settings: one shared disk cache budget of 200 MB for
+ * images and video, LRU eviction, images fetched through the core, video
+ * streams routed through the core proxy. Opened once at start.
  */
 object MediaLayerSetup {
 
-    const val BUDGET_MB = 100L
+    const val BUDGET_MB = 200L
 
     internal const val LOW_BUDGET_MB = 30L
 
@@ -60,7 +65,7 @@ object MediaLayerSetup {
                 heapClassMb = (Runtime.getRuntime().maxMemory() / (1024 * 1024)).toUInt(),
                 lowRam = mem.lowMemory,
             )
-            val budgetMb = imageBudgetMb(context.filesDir.let { StatFs(it.absolutePath).availableBytes })
+            val budgetMb = cacheBudgetMb(context.filesDir.let { StatFs(it.absolutePath).availableBytes })
             val limits = Limits(
                 budget = budgetMb.toULong() * 1024UL * 1024UL,
                 minBudget = minOf(budgetMb, 64).toULong() * 1024UL * 1024UL,
@@ -101,6 +106,21 @@ object MediaLayerSetup {
         File(context.cacheDir, "image_cache").deleteRecursively()
     }
 
+    /**
+     * Playable url for a video stream: the core proxy url that caches chunks on disk.
+     * Returns the input url when the core is down or the route fails.
+     */
+    suspend fun streamUrl(url: String): String {
+        val layer = media ?: return url
+        return try {
+            layer.readRoute(CoreMediaItem(Kind.VIDEO, url, emptyMap(), null, null, false, CacheStrategy.WINDOW)).url
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            Log.w(TAG, "readRoute failed, direct url", e)
+            url
+        }
+    }
+
     /** Bytes from the MediaLayer cache core; null when the core is down. */
     fun fetchImageBytes(url: String): ByteArray? {
         val layer = media ?: return null
@@ -116,7 +136,7 @@ object MediaLayerSetup {
 private const val LOW_FREE_BYTES = 300L * 1024 * 1024
 
 /** Disk budget in MiB: the full budget with 300 MB or more free, the low budget below. */
-internal fun imageBudgetMb(freeBytes: Long): Int =
+internal fun cacheBudgetMb(freeBytes: Long): Int =
     if (freeBytes >= LOW_FREE_BYTES) MediaLayerSetup.BUDGET_MB.toInt() else MediaLayerSetup.LOW_BUDGET_MB.toInt()
 
 /** Network transport for the core: okhttp, cache owned by MediaLayer. */

@@ -1,6 +1,7 @@
 package pub.tushflix.player
 
 import android.content.Context
+import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.MediaItem
@@ -25,6 +26,7 @@ import pub.tushflix.TushflixApp
 import pub.tushflix.api.ApiClient
 import pub.tushflix.data.DblayerStore
 import pub.tushflix.data.WATCH_STATE_KEYS
+import pub.tushflix.media.MediaLayerSetup
 import pub.tushflix.model.StreamUrls
 import pub.tushflix.net.Network
 import pub.tushflix.ui.syncStoredItem
@@ -81,6 +83,7 @@ class TushflixPlayer(
     // Main: every ExoPlayer access runs on the application thread. REST and DB work switch with withContext(IO).
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var reportingJob: Job? = null
+    private var playJob: Job? = null
     private var currentItem: PlaybackItem? = null
     private var lastReportedPosition = 0L
 
@@ -152,12 +155,16 @@ class TushflixPlayer(
             return
         }
 
-        player?.setMediaItem(MediaItem.fromUri(url))
-        player?.prepare()
-        player?.playWhenReady = true
-
-        startReporting()
         onStateChange?.invoke(State.LOADING)
+        playJob?.cancel()
+        playJob = scope.launch {
+            val resolved = withContext(Dispatchers.IO) { MediaLayerSetup.streamUrl(url) }
+            android.util.Log.i(TAG, "stream route: proxy=${Uri.parse(resolved).host == "127.0.0.1"}")
+            player?.setMediaItem(MediaItem.fromUri(resolved))
+            player?.prepare()
+            player?.playWhenReady = true
+            startReporting()
+        }
     }
 
     private fun selectUrl(streamUrls: StreamUrls, type: String): String? {
@@ -192,6 +199,8 @@ class TushflixPlayer(
         // The position is read on main before the player is released. The scope stays alive so the
         // final report can finish; it holds no resources after its jobs end.
         savePositionToServer()
+        playJob?.cancel()
+        playJob = null
         reportingJob?.cancel()
         reportingJob = null
         player?.release()
