@@ -12,7 +12,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.noma4i.dblayer.models.ListEntry
 import kotlinx.coroutines.CancellationException
@@ -52,7 +52,7 @@ class BookmarksActivity : FragmentActivity() {
         findViewById<TextView>(R.id.screen_title).setText(R.string.bookmarks_title)
         list = findViewById(R.id.screen_list)
         emptyView = findViewById(R.id.screen_empty)
-        list.layoutManager = LinearLayoutManager(this)
+        list.layoutManager = GridLayoutManager(this, 4)
         attachTouchFocusSync(list)
         adapter = FolderAdapter()
         list.adapter = adapter
@@ -166,15 +166,15 @@ class BookmarksActivity : FragmentActivity() {
     private inner class FolderAdapter : EntryAdapter<FolderAdapter.RowVH>(headerCount = 1) {
 
         inner class RowVH(view: View) : RecyclerView.ViewHolder(view) {
-            val title: TextView = view.findViewById(R.id.row_title)
-            val meta: TextView = view.findViewById(R.id.row_meta)
+            val title: TextView = view.findViewById(R.id.tile_title)
+            val meta: TextView = view.findViewById(R.id.tile_meta)
         }
 
         fun folderAt(position: Int): ListEntry? =
             if (isHeader(position) || isPlaceholder(position)) null else entryAt(position)
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RowVH =
-            RowVH(LayoutInflater.from(parent.context).inflate(R.layout.folder_row, parent, false))
+            RowVH(LayoutInflater.from(parent.context).inflate(R.layout.card_folder_tile, parent, false))
 
         override fun onBindViewHolder(holder: RowVH, position: Int) {
             val view = holder.itemView

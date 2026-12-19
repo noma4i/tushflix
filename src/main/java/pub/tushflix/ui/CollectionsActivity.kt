@@ -7,7 +7,7 @@ import android.view.View
 import android.widget.TextView
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.noma4i.dblayer.models.ListEntry
 import kotlinx.coroutines.CancellationException
@@ -35,11 +35,11 @@ class CollectionsActivity : FragmentActivity() {
         findViewById<TextView>(R.id.screen_title).setText(R.string.collections_title)
         list = findViewById(R.id.screen_list)
         emptyView = findViewById(R.id.screen_empty)
-        list.layoutManager = LinearLayoutManager(this)
+        list.layoutManager = GridLayoutManager(this, 4)
         attachTouchFocusSync(list)
         val app = application as TushflixApp
         val collections = mutableListOf<Collection>()
-        val adapter = SimpleRowAdapter(collections, ::row) { position ->
+        val adapter = CollectionTilesAdapter(collections) { position ->
             val collection = collections[position]
             startActivity(Intent(this, CollectionActivity::class.java).apply {
                 putExtra("collection_id", collection.id ?: 0)
@@ -55,9 +55,6 @@ class CollectionsActivity : FragmentActivity() {
         )
         load(app)
     }
-
-    private fun row(collection: Collection) =
-        (collection.title ?: "") to getString(R.string.collections_watchers, collection.watchers ?: 0)
 
     private fun load(app: TushflixApp) {
         lifecycleScope.launch {

@@ -61,14 +61,15 @@ class FilterActivity : FragmentActivity() {
         emptyView.visibility = View.GONE
         val any = getString(R.string.filter_any)
         val rows = listOf(
-            getString(R.string.filter_type_row, typeLabel(type)) to "",
-            getString(R.string.filter_genre_row, genreTitle ?: any) to "",
-            getString(R.string.filter_quality_row, qualityLabel() ?: any) to "",
-            getString(R.string.filter_country_row, countryTitle ?: any) to "",
-            getString(R.string.filter_subtitles_row, subtitlesTitle ?: any) to "",
+            getString(R.string.filter_type_title) to typeLabel(type),
+            getString(R.string.filter_genre_title) to (genreTitle ?: any),
+            getString(R.string.filter_quality_title) to (qualityLabel() ?: any),
+            getString(R.string.filter_country_title) to (countryTitle ?: any),
+            getString(R.string.filter_subtitles_title) to (subtitlesTitle ?: any),
             getString(R.string.filter_show) to "",
         )
-        list.adapter = SimpleRowAdapter(rows) { position ->
+        val maxWidth = (FILTER_ROW_MAX_WIDTH_DP * resources.displayMetrics.density).toInt()
+        list.adapter = SimpleRowAdapter(rows, R.layout.filter_row, maxWidth) { position ->
             when (position) {
                 0 -> pickType()
                 1 -> pickGenre()
@@ -221,6 +222,7 @@ class FilterActivity : FragmentActivity() {
     }
 
     private companion object {
+        const val FILTER_ROW_MAX_WIDTH_DP = 960
         val TYPE_IDS = listOf("movie", "serial", "3D", "concert", "documovie", "docuserial", "tvshow")
         val TYPE_LABELS = listOf(
             R.string.row_movies,

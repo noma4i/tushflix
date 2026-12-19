@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- List row focus: scale 1.02 in 150 ms, back to 1 when unfocused. -->
+<!-- List row focus: scale 1.03 in 150 ms, back to 1 when unfocused. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
         <set>
             <objectAnimator
                 android:duration="150"
                 android:propertyName="scaleX"
-                android:valueTo="1.02"
+                android:valueTo="1.03"
                 android:valueType="floatType" />
             <objectAnimator
                 android:duration="150"
                 android:propertyName="scaleY"
-                android:valueTo="1.02"
+                android:valueTo="1.03"
                 android:valueType="floatType" />
         </set>
     </item>

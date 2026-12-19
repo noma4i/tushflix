@@ -6,11 +6,14 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.annotation.LayoutRes
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import pub.tushflix.R
+import pub.tushflix.model.Collection
 import pub.tushflix.model.Item
+import pub.tushflix.model.Posters
 
 /**
  * Keeps the focus highlight honest during touch scrolling: when a touch
@@ -46,6 +49,8 @@ class SimpleRowAdapter<T>(
     private val rows: List<T>,
     private val toRow: (T) -> Pair<String, String>,
     private val onClick: (Int) -> Unit,
+    @LayoutRes private val layout: Int = R.layout.folder_row,
+    private val maxWidthPx: Int = 0,
 ) : RecyclerView.Adapter<SimpleRowAdapter.RowVH>() {
 
     class RowVH(view: View) : RecyclerView.ViewHolder(view) {
@@ -54,8 +59,11 @@ class SimpleRowAdapter<T>(
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RowVH {
-        val view = LayoutInflater.from(parent.context)
-            .inflate(R.layout.folder_row, parent, false)
+        val view = LayoutInflater.from(parent.context).inflate(layout, parent, false)
+        if (maxWidthPx > 0) {
+            val available = parent.width - parent.paddingLeft - parent.paddingRight
+            if (available > maxWidthPx) view.layoutParams.width = maxWidthPx
+        }
         return RowVH(view)
     }
 
@@ -72,8 +80,50 @@ class SimpleRowAdapter<T>(
 /** Rows that are title and meta pairs already. */
 fun SimpleRowAdapter(
     rows: List<Pair<String, String>>,
+    @LayoutRes layout: Int = R.layout.folder_row,
+    maxWidthPx: Int = 0,
     onClick: (Int) -> Unit,
-): SimpleRowAdapter<Pair<String, String>> = SimpleRowAdapter(rows, { it }, onClick)
+): SimpleRowAdapter<Pair<String, String>> = SimpleRowAdapter(rows, { it }, onClick, layout, maxWidthPx)
+
+/** The image of a collection tile: medium poster, else big, else small; null when all are blank. */
+internal fun collectionImage(posters: Posters?): String? =
+    listOf(posters?.medium, posters?.big, posters?.small).firstOrNull { !it.isNullOrBlank() }
+
+/** Grid of 16:9 collection tiles: image with scrim, title and watchers; click by position. Reads [items] as given. */
+class CollectionTilesAdapter(
+    private val items: List<Collection>,
+    private val onClick: (Int) -> Unit,
+) : RecyclerView.Adapter<CollectionTilesAdapter.TileVH>() {
+
+    class TileVH(view: View) : RecyclerView.ViewHolder(view) {
+        val image: ImageView = view.findViewById(R.id.tile_image)
+        val scrim: View = view.findViewById(R.id.tile_scrim)
+        val title: TextView = view.findViewById(R.id.tile_title)
+        val meta: TextView = view.findViewById(R.id.tile_meta)
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): TileVH =
+        TileVH(LayoutInflater.from(parent.context).inflate(R.layout.card_collection_tile, parent, false))
+
+    override fun getItemCount(): Int = items.size
+
+    override fun onBindViewHolder(holder: TileVH, position: Int) {
+        val collection = items[position]
+        holder.title.text = collection.title.orEmpty()
+        holder.meta.text = holder.itemView.context.getString(R.string.collections_watchers, collection.watchers ?: 0)
+        val url = collectionImage(collection.posters)
+        if (url != null) {
+            holder.image.visibility = View.VISIBLE
+            holder.scrim.visibility = View.VISIBLE
+            holder.image.load(url) { crossfade(250) }
+        } else {
+            holder.image.setImageDrawable(null)
+            holder.image.visibility = View.GONE
+            holder.scrim.visibility = View.GONE
+        }
+        holder.itemView.setOnClickListener { onClick(position) }
+    }
+}
 
 /** Vertical list of item cards: poster, title, year; click by item id. Reads [items] as given. */
 class ItemCardsAdapter(
