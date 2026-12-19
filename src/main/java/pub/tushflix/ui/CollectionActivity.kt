@@ -2,23 +2,31 @@ package pub.tushflix.ui
 
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import android.view.View
 import android.widget.TextView
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
+import pub.tushflix.data.DblayerStore
+import pub.tushflix.data.Ttl
+import pub.tushflix.model.Item
 
 /**
- * Items inside one collection; card -> InfoActivity.
+ * Items inside one collection, local-first: stored cards render at once, edits apply in place.
+ * Card -> InfoActivity.
  */
 class CollectionActivity : FragmentActivity() {
 
     private lateinit var list: RecyclerView
     private lateinit var emptyView: TextView
+    private lateinit var mirror: StreamMirror<Item>
+    private var syncFailed: Boolean? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,22 +48,54 @@ class CollectionActivity : FragmentActivity() {
             return
         }
         val app = application as TushflixApp
-        lifecycleScope.launch {
-            try {
-                val items = app.apiClient.catalog.getCollectionItems(collectionId).items ?: emptyList()
-                list.adapter = ItemCardsAdapter(items) { id ->
-                    if (id > 0) {
-                        startActivity(Intent(this@CollectionActivity, InfoActivity::class.java).apply {
-                            putExtra("item_id", id)
-                        })
-                    }
-                }
-                emptyView.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
-                if (items.isEmpty()) emptyView.setText(R.string.collections_empty)
-            } catch (_: Exception) {
-                emptyView.setText(R.string.error_server)
-                emptyView.visibility = View.VISIBLE
+        val adapter = ItemCardsAdapter(emptyList()) { id ->
+            if (id > 0) {
+                startActivity(Intent(this, InfoActivity::class.java).apply {
+                    putExtra("item_id", id)
+                })
             }
         }
+        list.adapter = adapter
+        mirror = StreamMirror(decode = { app.localCatalog.decodeItem(it.payload) }, target = adapter)
+        val key = "collection:$collectionId"
+        lifecycleScope.launch {
+            DblayerStore.ready.await()
+            val local = app.localCatalog
+            try {
+                val stream = local.listStream(key, this)
+                launch {
+                    stream.projection.collect {
+                        mirror.deliver(it)
+                        showState()
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "open stream failed: $key", e)
+            }
+            val result = local.syncList(key, Ttl.COLLECTIONS) {
+                app.apiClient.catalog.getCollectionItems(collectionId).items.orEmpty()
+                    .map { local.encode(it, Item.serializer()) }
+            }
+            result.exceptionOrNull()?.let { Log.w(TAG, "sync failed: $key", it) }
+            syncFailed = result.isFailure
+            showState()
+        }
+    }
+
+    /** Text only when nothing is stored: error after a failed first fetch, empty after a good one. */
+    private fun showState() {
+        val failed = syncFailed
+        if (mirror.models.isNotEmpty() || failed == null) {
+            emptyView.visibility = View.GONE
+            return
+        }
+        emptyView.setText(if (failed) R.string.error_server else R.string.collections_empty)
+        emptyView.visibility = View.VISIBLE
+    }
+
+    private companion object {
+        const val TAG = "TushflixCollection"
     }
 }

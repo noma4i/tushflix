@@ -41,11 +41,115 @@ fun attachTouchFocusSync(list: RecyclerView) {
     })
 }
 
+/** In-place edits of a RecyclerView adapter: one notify call per edit, never a full reload. */
+interface InPlaceEdits<T> {
+    fun applyInsert(index: Int, value: T)
+    fun applyRemove(index: Int)
+    fun applyMove(from: Int, to: Int)
+    fun applyRewrite(index: Int, value: T)
+}
+
+/**
+ * Keeps an adapter equal to a DBlayer list stream. [deliver] skips a repeated revision, applies the
+ * delivery edits only when they continue the shown revision, then closes any gap in place
+ * (the projection flow keeps the latest value only). [models] mirrors the adapter rows by position.
+ */
+class StreamMirror<M>(
+    private val decode: (ListEntry) -> M,
+    private val target: InPlaceEdits<M>,
+) {
+    val models = mutableListOf<M>()
+    private val shown = mutableListOf<ListEntry>()
+    private var revision: Long? = null
+
+    fun deliver(projection: ListProjection<ListEntry>) {
+        val next = projection.revision ?: return
+        if (next == revision) return
+        val continuous = projection.base == null || projection.base == revision
+        revision = next
+        if (continuous) projection.lastEdits.forEach(::apply)
+        if (shown.map(::stored) != projection.rows.map(::stored)) reconcile(projection.rows)
+    }
+
+    private fun apply(edit: ListEdit<ListEntry>) {
+        when (edit) {
+            is ListEdit.Insert -> {
+                shown.add(edit.index, edit.row)
+                models.add(edit.index, decode(edit.row))
+                target.applyInsert(edit.index, models[edit.index])
+            }
+            is ListEdit.Remove -> {
+                shown.removeAt(edit.index)
+                models.removeAt(edit.index)
+                target.applyRemove(edit.index)
+            }
+            is ListEdit.Move -> {
+                shown.add(edit.to, shown.removeAt(edit.from))
+                models.add(edit.to, models.removeAt(edit.from))
+                target.applyMove(edit.from, edit.to)
+            }
+            is ListEdit.Rewrite -> {
+                shown[edit.index] = edit.row
+                models[edit.index] = decode(edit.row)
+                target.applyRewrite(edit.index, models[edit.index])
+            }
+        }
+    }
+
+    /** Makes the adapter equal to [rows] with rewrite, insert and tail removal only. */
+    private fun reconcile(rows: List<ListEntry>) {
+        rows.forEachIndexed { index, entry ->
+            when {
+                index >= shown.size -> {
+                    shown.add(entry)
+                    models.add(decode(entry))
+                    target.applyInsert(index, models[index])
+                }
+                stored(shown[index]) != stored(entry) -> {
+                    shown[index] = entry
+                    models[index] = decode(entry)
+                    target.applyRewrite(index, models[index])
+                }
+            }
+        }
+        while (shown.size > rows.size) {
+            val last = shown.lastIndex
+            shown.removeAt(last)
+            models.removeAt(last)
+            target.applyRemove(last)
+        }
+    }
+
+    private fun stored(entry: ListEntry) = entry.apiId to entry.payload
+}
+
 /** Focusable row list: title + meta line, click by position. */
 class SimpleRowAdapter(
-    private val rows: List<Pair<String, String>>,
+    rows: List<Pair<String, String>>,
     private val onClick: (Int) -> Unit,
-) : RecyclerView.Adapter<SimpleRowAdapter.RowVH>() {
+) : RecyclerView.Adapter<SimpleRowAdapter.RowVH>(), InPlaceEdits<Pair<String, String>> {
+
+    private val rows = rows.toMutableList()
+
+    override fun applyInsert(index: Int, value: Pair<String, String>) {
+        rows.add(index, value)
+        notifyItemInserted(index)
+    }
+
+    override fun applyRemove(index: Int) {
+        rows.removeAt(index)
+        notifyItemRemoved(index)
+    }
+
+    override fun applyMove(from: Int, to: Int) {
+        rows.add(to, rows.removeAt(from))
+        notifyItemMoved(from, to)
+    }
+
+    override fun applyRewrite(index: Int, value: Pair<String, String>) {
+        rows[index] = value
+        notifyItemChanged(index)
+    }
 
     inner class RowVH(view: View) : RecyclerView.ViewHolder(view) {
         val title: TextView = view.findViewById(R.id.row_title)
@@ -69,9 +173,31 @@ class SimpleRowAdapter(
 
 /** Vertical list of item cards: poster, title, year; click by item id. */
 class ItemCardsAdapter(
-    private val items: List<Item>,
+    items: List<Item>,
     private val onClick: (Int) -> Unit,
-) : RecyclerView.Adapter<ItemCardsAdapter.CardVH>() {
+) : RecyclerView.Adapter<ItemCardsAdapter.CardVH>(), InPlaceEdits<Item> {
+
+    private val items = items.toMutableList()
+
+    override fun applyInsert(index: Int, value: Item) {
+        items.add(index, value)
+        notifyItemInserted(index)
+    }
+
+    override fun applyRemove(index: Int) {
+        items.removeAt(index)
+        notifyItemRemoved(index)
+    }
+
+    override fun applyMove(from: Int, to: Int) {
+        items.add(to, items.removeAt(from))
+        notifyItemMoved(from, to)
+    }
+
+    override fun applyRewrite(index: Int, value: Item) {
+        items[index] = value
+        notifyItemChanged(index)
+    }
 
     inner class CardVH(view: View) : RecyclerView.ViewHolder(view) {
         val poster: ImageView = view.findViewById(R.id.card_poster)
