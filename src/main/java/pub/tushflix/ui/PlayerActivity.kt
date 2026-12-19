@@ -1,6 +1,7 @@
 package pub.tushflix.ui
 
 import android.content.pm.ActivityInfo
+import android.content.res.ColorStateList
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Bundle
@@ -11,6 +12,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -76,6 +78,8 @@ class PlayerActivity : FragmentActivity() {
         private const val PANEL_WIDTH_DP = 520
         private const val TRACK_BUTTON_HEIGHT_DP = 48
         private const val CONTROLLER_TIMEOUT_MS = 5000
+        private const val BUFFERING_SIZE_DP = 64
+        private const val BUFFERING_BG_SIZE_DP = 96
         private const val NOTICE_FADE_IN_MS = 200L
         private const val NOTICE_FADE_OUT_MS = 300L
         private const val NOTICE_TOTAL_MS = 3000L
@@ -289,6 +293,21 @@ class PlayerActivity : FragmentActivity() {
             PlayerView.ControllerVisibilityListener { visibility -> controllerShown = visibility == View.VISIBLE },
         )
         controllerShown = binding.playerView.isControllerFullyVisible
+        setUpBufferingSpinner()
+    }
+
+    /** Media3 shows exo_buffering while the player buffers; make it large, centered, accent-coloured on a dark disc. */
+    private fun setUpBufferingSpinner() {
+        val spinner = binding.playerView.findViewById<View>(androidx.media3.ui.R.id.exo_buffering) ?: return
+        val density = resources.displayMetrics.density
+        val size = (BUFFERING_SIZE_DP * density).toInt()
+        val padding = ((BUFFERING_BG_SIZE_DP - BUFFERING_SIZE_DP) / 2 * density).toInt()
+        spinner.layoutParams = FrameLayout.LayoutParams(size + 2 * padding, size + 2 * padding, Gravity.CENTER)
+        spinner.setPadding(padding, padding, padding, padding)
+        spinner.setBackgroundResource(R.drawable.player_buffering_bg)
+        if (spinner is ProgressBar) {
+            spinner.indeterminateTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.tushflix_accent))
+        }
     }
 
     /** Small centered text shown while the player waits for the network; always on top of the video. */
