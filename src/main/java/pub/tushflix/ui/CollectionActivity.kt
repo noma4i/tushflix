@@ -36,7 +36,7 @@ class CollectionActivity : FragmentActivity() {
             intent.getStringExtra("collection_title").orEmpty()
         list = findViewById(R.id.screen_list)
         emptyView = findViewById(R.id.screen_empty)
-        list.layoutManager = GridLayoutManager(this, 4)
+        list.layoutManager = GridLayoutManager(this, 6)
         attachTouchFocusSync(list)
         load()
     }

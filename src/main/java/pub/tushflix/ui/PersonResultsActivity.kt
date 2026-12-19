@@ -32,7 +32,7 @@ class PersonResultsActivity : FragmentActivity() {
         findViewById<TextView>(R.id.screen_title).text = person
         list = findViewById(R.id.screen_list)
         emptyView = findViewById(R.id.screen_empty)
-        list.layoutManager = GridLayoutManager(this, 4)
+        list.layoutManager = GridLayoutManager(this, 6)
         attachTouchFocusSync(list)
         if (person.isBlank()) {
             showMessage(R.string.error_server)

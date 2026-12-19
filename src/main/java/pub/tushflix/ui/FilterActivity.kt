@@ -193,7 +193,7 @@ class FilterActivity : FragmentActivity() {
     private fun loadResults() {
         phase = Phase.RESULTS
         titleView.setText(R.string.filter_results)
-        list.layoutManager = GridLayoutManager(this, 4)
+        list.layoutManager = GridLayoutManager(this, 6)
         val app = application as TushflixApp
         lifecycleScope.launch {
             try {

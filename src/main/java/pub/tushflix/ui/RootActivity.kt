@@ -47,6 +47,7 @@ class RootActivity : FragmentActivity() {
         heroMeta = findViewById(R.id.hero_meta)
         heroPlot = findViewById(R.id.hero_plot)
         rail = findViewById(R.id.nav_rail)
+        rail.bindOverlay(findViewById(R.id.nav_dim), findViewById(R.id.nav_shadow))
         if (savedInstanceState == null) {
             supportFragmentManager.beginTransaction()
                 .replace(R.id.rows_container, HomeRowsFragment())

@@ -119,6 +119,26 @@
         android:layout_height="match_parent"
         android:layout_marginTop="@dimen/hero_height" />
 
+    <View
+        android:id="@+id/nav_dim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0"
+        android:background="#99000000"
+        android:focusable="false"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
+
+    <View
+        android:id="@+id/nav_shadow"
+        android:layout_width="48dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="start"
+        android:background="@drawable/nav_shadow"
+        android:focusable="false"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
+
     <pub.tushflix.ui.NavRail
         android:id="@+id/nav_rail"
         android:layout_width="@dimen/nav_rail_collapsed"

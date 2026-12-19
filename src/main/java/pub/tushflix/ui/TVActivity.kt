@@ -1,15 +1,22 @@
 package pub.tushflix.ui
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.util.AttributeSet
 import android.util.Log
+import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import coil.load
 import com.noma4i.dblayer.models.ListEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -36,11 +43,11 @@ class TVActivity : FragmentActivity() {
         findViewById<TextView>(R.id.screen_title).setText(R.string.tv_title)
         list = findViewById(R.id.screen_list)
         emptyView = findViewById(R.id.screen_empty)
-        list.layoutManager = LinearLayoutManager(this)
+        list.layoutManager = GridLayoutManager(this, COLUMNS)
         attachTouchFocusSync(list)
         val app = application as TushflixApp
         val channels = mutableListOf<TVChannel>()
-        val adapter = SimpleRowAdapter(channels, ::row) { position ->
+        val adapter = ChannelAdapter(channels) { position ->
             val stream = channels[position].stream.orEmpty()
             if (stream.isNotBlank()) {
                 startActivity(Intent(this, PlayerActivity::class.java).apply {
@@ -59,8 +66,6 @@ class TVActivity : FragmentActivity() {
         )
         load(app)
     }
-
-    private fun row(channel: TVChannel) = (channel.name ?: channel.title ?: "") to (channel.current ?: "")
 
     private fun load(app: TushflixApp) {
         lifecycleScope.launch {
@@ -103,5 +108,64 @@ class TVActivity : FragmentActivity() {
     private companion object {
         const val TAG = "TushflixTV"
         const val KEY = "tv"
+        const val COLUMNS = 4
+    }
+}
+
+/** 16:9 card box: height follows the width. */
+class ChannelCardView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+) : FrameLayout(context, attrs) {
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        super.onMeasure(
+            widthMeasureSpec,
+            MeasureSpec.makeMeasureSpec(width * 9 / 16, MeasureSpec.EXACTLY),
+        )
+    }
+}
+
+/** Channel cards: logo when the channel has one, else its title; focus ring and scale. */
+private class ChannelAdapter(
+    private val channels: List<TVChannel>,
+    private val onClick: (Int) -> Unit,
+) : RecyclerView.Adapter<ChannelAdapter.VH>() {
+
+    class VH(view: View) : RecyclerView.ViewHolder(view) {
+        val logo: ImageView = view.findViewById(R.id.channel_logo)
+        val title: TextView = view.findViewById(R.id.channel_title)
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+        val view = LayoutInflater.from(parent.context).inflate(R.layout.card_channel, parent, false)
+        view.setOnFocusChangeListener { v, focused ->
+            val scale = if (focused) FOCUSED_SCALE else 1f
+            v.animate().scaleX(scale).scaleY(scale).setDuration(FOCUS_MS).start()
+        }
+        return VH(view)
+    }
+
+    override fun onBindViewHolder(holder: VH, position: Int) {
+        val channel = channels[position]
+        val logo = channel.logos?.let { listOf(it.medium, it.small) }
+            ?.firstOrNull { !it.isNullOrBlank() }
+        if (logo != null) {
+            holder.title.visibility = View.GONE
+            holder.logo.visibility = View.VISIBLE
+            holder.logo.load(logo)
+        } else {
+            holder.logo.visibility = View.GONE
+            holder.title.visibility = View.VISIBLE
+            holder.title.text = channel.name?.takeIf { it.isNotBlank() } ?: channel.title.orEmpty()
+        }
+        holder.itemView.setOnClickListener { onClick(holder.bindingAdapterPosition) }
+    }
+
+    override fun getItemCount(): Int = channels.size
+
+    private companion object {
+        const val FOCUSED_SCALE = 1.05f
+        const val FOCUS_MS = 150L
     }
 }

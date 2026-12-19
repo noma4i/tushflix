@@ -48,6 +48,16 @@ class NavRail @JvmOverloads constructor(
     private var homePill: View? = null
     private var widthAnimator: ValueAnimator? = null
     private var isExpanded = false
+    private var dim: View? = null
+    private var shadow: View? = null
+    private val collapsedColor = ContextCompat.getColor(context, R.color.tushflix_nav_bg)
+    private val expandedColor = ContextCompat.getColor(context, R.color.tushflix_background)
+
+    /** Overlay views from the root layout: [dim] fades over the content, [shadow] sits on the rail right edge. */
+    fun bindOverlay(dim: View, shadow: View) {
+        this.dim = dim
+        this.shadow = shadow
+    }
 
     init {
         orientation = VERTICAL
@@ -118,6 +128,9 @@ class NavRail @JvmOverloads constructor(
         if (expanded == isExpanded) return
         isExpanded = expanded
         labels.forEach { it.visibility = if (expanded) View.VISIBLE else View.GONE }
+        setBackgroundColor(if (expanded) expandedColor else collapsedColor)
+        fadeDim(expanded)
+        shadow?.visibility = if (expanded) View.VISIBLE else View.GONE
         val params = layoutParams ?: return
         val target = if (expanded) expandedWidth else collapsedWidth
         widthAnimator?.cancel()
@@ -126,9 +139,20 @@ class NavRail @JvmOverloads constructor(
             addUpdateListener {
                 params.width = it.animatedValue as Int
                 layoutParams = params
+                shadow?.translationX = params.width.toFloat()
             }
             start()
         }
+    }
+
+    /** Dim view over the content: 200 ms fade, hidden once the fade-out ends. */
+    private fun fadeDim(show: Boolean) {
+        val view = dim ?: return
+        view.animate().cancel()
+        if (show) view.visibility = View.VISIBLE
+        view.animate().alpha(if (show) 1f else 0f).setDuration(WIDTH_MS)
+            .withEndAction { if (!isExpanded) view.visibility = View.GONE }
+            .start()
     }
 
     override fun onDetachedFromWindow() {

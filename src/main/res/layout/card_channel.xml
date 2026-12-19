@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TV channel card: 16:9 card_bg box, logo fit-center with 24 dp padding, else the channel title. -->
+<pub.tushflix.ui.ChannelCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_margin="@dimen/card_spacing"
+    android:background="@drawable/card_channel_bg"
+    android:clipToOutline="true"
+    android:focusable="true"
+    android:focusableInTouchMode="true">
+
+    <ImageView
+        android:id="@+id/channel_logo"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:padding="24dp"
+        android:scaleType="fitCenter" />
+
+    <TextView
+        android:id="@+id/channel_title"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:maxLines="3"
+        android:padding="24dp"
+        android:textColor="@color/tushflix_text"
+        android:textSize="18sp"
+        android:visibility="gone" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/card_channel_stroke"
+        android:duplicateParentState="true" />
+</pub.tushflix.ui.ChannelCardView>

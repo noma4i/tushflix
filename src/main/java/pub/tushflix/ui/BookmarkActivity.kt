@@ -48,7 +48,7 @@ class BookmarkActivity : FragmentActivity() {
             intent.getStringExtra("folder_title").orEmpty()
         list = findViewById(R.id.screen_list)
         emptyView = findViewById(R.id.screen_empty)
-        list.layoutManager = GridLayoutManager(this, 4)
+        list.layoutManager = GridLayoutManager(this, 6)
         attachTouchFocusSync(list)
         folderId = intent.getIntExtra("folder_id", 0)
         if (folderId <= 0) {
