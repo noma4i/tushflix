@@ -19,6 +19,7 @@
         android:layout_height="wrap_content"
         android:ellipsize="end"
         android:maxLines="1"
+        android:duplicateParentState="true"
         android:textColor="@color/list_row_text"
         android:textSize="@dimen/text_body" />
 
@@ -28,6 +29,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
         android:alpha="0.7"
+        android:duplicateParentState="true"
         android:textColor="@color/list_row_text"
         android:textSize="15sp" />
 </LinearLayout>
