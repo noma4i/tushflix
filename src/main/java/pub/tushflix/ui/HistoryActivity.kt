@@ -48,7 +48,7 @@ class HistoryActivity : FragmentActivity() {
     )
     private val rows: List<DbHistoryEntry> get() = applier.items
 
-    /** Card order of the visible screen: set from onStart on, null until rows exist. */
+    /** Card order of this screen instance: set by the first delivery, kept until the activity ends. */
     private var visibleKeys: List<Long>? = null
     private var displayed: List<DbHistoryEntry> = emptyList()
     private var page = 1
@@ -135,13 +135,7 @@ class HistoryActivity : FragmentActivity() {
         }
     }
 
-    /** The stored order (lastSeen desc) applies on each start; while visible the cards keep it. */
-    override fun onStart() {
-        super.onStart()
-        visibleKeys = null
-        if (rows.isNotEmpty()) submitRows()
-    }
-
+    /** The first delivery fixes the card order for the life of this activity; later ones keep it. */
     private fun submitRows() {
         val ordered = orderForDisplay(visibleKeys.orEmpty(), rows) { it.apiId }
         visibleKeys = ordered.map { it.apiId }

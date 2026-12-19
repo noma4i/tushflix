@@ -23,6 +23,13 @@ class HistoryOrderTest {
     }
 
     @Test
+    fun repeatedDeliveriesKeepTheFirstOrder() {
+        val first = order(emptyList(), listOf(3, 1, 2))
+        val second = order(first, listOf(2, 3, 1, 9))
+        assertEquals(listOf(3, 1, 2, 9), order(second, listOf(1, 9, 2, 3)))
+    }
+
+    @Test
     fun emptyVisibleListGivesRowOrder() {
         assertEquals(listOf(3, 1, 2), order(emptyList(), listOf(3, 1, 2)))
     }
