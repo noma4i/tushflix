@@ -35,7 +35,7 @@ data class DeviceResponse(
 data class PaginationResponse(
     val status: Int?,
     val items: List<pub.tushflix.model.Item>?,
-    val pagination: pub.tushflix.model.Pagination?
+    val pagination: pub.tushflix.model.Pagination? = null
 ) {
     fun isEmpty() = items.isNullOrEmpty() || items!!.isEmpty()
 }
@@ -94,7 +94,7 @@ data class BookmarkFolderResponse(
     val status: Int?,
     val folder: pub.tushflix.model.Folder?,
     val items: List<pub.tushflix.model.Item>?,
-    val pagination: pub.tushflix.model.Pagination?
+    val pagination: pub.tushflix.model.Pagination? = null
 )
 
 @Serializable
@@ -109,7 +109,7 @@ data class FolderResponse(
 data class CollectionListResponse(
     val status: Int?,
     val items: List<pub.tushflix.model.Collection>?,
-    val pagination: pub.tushflix.model.Pagination?
+    val pagination: pub.tushflix.model.Pagination? = null
 )
 
 @Serializable
@@ -145,7 +145,7 @@ data class WatchlistResponse(
 @Serializable
 data class HistoryResponse(
     val history: List<pub.tushflix.model.HistoryEntry>?,
-    val pagination: pub.tushflix.model.Pagination?
+    val pagination: pub.tushflix.model.Pagination? = null
 )
 
 @Serializable
