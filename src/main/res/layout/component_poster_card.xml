@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PosterCard component: rounded 2:3 poster (progress on the bottom edge, badge or check top-right,
+     focus stroke through the duplicateParentState chain), title and meta under it.
+     The width is set by PosterCard.create: FIXED = card_width, FILL = match_parent. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="@dimen/card_width"
+    android:layout_height="wrap_content"
+    android:layout_margin="@dimen/card_spacing"
+    android:focusable="true"
+    android:focusableInTouchMode="true"
+    android:orientation="vertical">
+
+    <pub.tushflix.ui.components.RatioFrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/card_poster_bg"
+        android:clipToOutline="true"
+        android:duplicateParentState="true"
+        app:ratio="2:3">
+
+        <ImageView
+            android:id="@+id/pc_image"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop" />
+
+        <TextView
+            android:id="@+id/pc_fallback"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="3"
+            android:padding="@dimen/space_sm"
+            android:textColor="@color/tushflix_text"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/pc_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:layout_margin="@dimen/space_sm"
+            android:background="@drawable/badge_new_bg"
+            android:paddingStart="@dimen/space_sm"
+            android:paddingTop="2dp"
+            android:paddingEnd="@dimen/space_sm"
+            android:paddingBottom="2dp"
+            android:textColor="@color/tushflix_text"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/pc_check"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_gravity="top|end"
+            android:layout_margin="@dimen/space_sm"
+            android:background="@drawable/episode_check_bg"
+            android:importantForAccessibility="no"
+            android:padding="2dp"
+            android:src="@drawable/ic_check"
+            android:visibility="gone" />
+
+        <ProgressBar
+            android:id="@+id/pc_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="4dp"
+            android:layout_gravity="bottom"
+            android:max="100"
+            android:maxHeight="4dp"
+            android:minHeight="4dp"
+            android:progressBackgroundTint="@color/tushflix_card_bg"
+            android:progressTint="@color/tushflix_accent"
+            android:visibility="gone" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/card_poster_stroke"
+            android:duplicateParentState="true" />
+    </pub.tushflix.ui.components.RatioFrameLayout>
+
+    <TextView
+        android:id="@+id/pc_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_sm"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:textColor="@color/tushflix_text"
+        android:textSize="14sp" />
+
+    <TextView
+        android:id="@+id/pc_meta"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/tushflix_text_muted"
+        android:textSize="13sp"
+        android:visibility="gone" />
+</LinearLayout>

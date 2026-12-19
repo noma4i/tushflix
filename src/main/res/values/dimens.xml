@@ -42,4 +42,8 @@
     <dimen name="text_hero_title">34sp</dimen>
     <dimen name="text_hero_meta">15sp</dimen>
     <dimen name="text_hero_plot">16sp</dimen>
+
+    <dimen name="wide_tile_width">240dp</dimen>
+    <dimen name="component_row_min_height">64dp</dimen>
+    <dimen name="component_row_icon">24dp</dimen>
 </resources>

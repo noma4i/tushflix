@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Width:height ratio of RatioFrameLayout, e.g. "2:3" or "16:9". The height follows the measured width. -->
+    <declare-styleable name="RatioFrameLayout">
+        <attr name="ratio" format="string" />
+    </declare-styleable>
+</resources>

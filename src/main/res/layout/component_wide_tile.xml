@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WideTile component: 16:9 tile, image (or card_bg + icon), eased bottom scrim, kicker + title + meta,
+     check top-right, progress on the bottom edge, focus stroke through the duplicateParentState chain.
+     The width is set by WideTile.create: FIXED = wide_tile_width, FILL = match_parent. -->
+<pub.tushflix.ui.components.RatioFrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="@dimen/wide_tile_width"
+    android:layout_height="wrap_content"
+    android:layout_margin="@dimen/card_spacing"
+    android:background="@drawable/card_poster_bg"
+    android:clipToOutline="true"
+    android:focusable="true"
+    android:focusableInTouchMode="true"
+    app:ratio="16:9">
+
+    <ImageView
+        android:id="@+id/wt_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop" />
+
+    <ImageView
+        android:id="@+id/wt_icon"
+        android:layout_width="@dimen/component_row_icon"
+        android:layout_height="@dimen/component_row_icon"
+        android:layout_gravity="top|start"
+        android:layout_margin="@dimen/space_md"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
+
+    <View
+        android:id="@+id/wt_scrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/episode_card_scrim" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:orientation="vertical"
+        android:padding="@dimen/space_md">
+
+        <TextView
+            android:id="@+id/wt_kicker"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:shadowColor="#cc000000"
+            android:shadowDy="1"
+            android:shadowRadius="4"
+            android:textColor="#ccffffff"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/wt_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:shadowColor="#cc000000"
+            android:shadowDy="1"
+            android:shadowRadius="4"
+            android:textColor="@color/tushflix_text"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/wt_meta"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:shadowColor="#cc000000"
+            android:shadowDy="1"
+            android:shadowRadius="4"
+            android:textColor="#ccffffff"
+            android:textSize="13sp"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/wt_check"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_gravity="top|end"
+        android:layout_margin="@dimen/space_sm"
+        android:background="@drawable/episode_check_bg"
+        android:importantForAccessibility="no"
+        android:padding="2dp"
+        android:src="@drawable/ic_check"
+        android:visibility="gone" />
+
+    <ProgressBar
+        android:id="@+id/wt_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:layout_gravity="bottom"
+        android:max="100"
+        android:maxHeight="4dp"
+        android:minHeight="4dp"
+        android:progressBackgroundTint="@color/tushflix_chip_bg"
+        android:progressTint="@color/tushflix_accent"
+        android:visibility="gone" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/card_poster_stroke"
+        android:duplicateParentState="true" />
+</pub.tushflix.ui.components.RatioFrameLayout>
