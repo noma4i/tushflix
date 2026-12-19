@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Activation background (W3.1): dark base, 2 soft radial brand blobs (accent 18% top-left, orange 10% bottom-right). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/tushflix_background" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerColor="#00d92b17"
+                android:centerX="0.12"
+                android:centerY="0.1"
+                android:endColor="#00d92b17"
+                android:gradientRadius="75%p"
+                android:startColor="#2ed92b17"
+                android:type="radial" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerColor="#00e84a10"
+                android:centerX="0.88"
+                android:centerY="0.92"
+                android:endColor="#00e84a10"
+                android:gradientRadius="75%p"
+                android:startColor="#1ae84a10"
+                android:type="radial" />
+        </shape>
+    </item>
+</layer-list>

@@ -17,7 +17,9 @@
     <string name="tv_title">TV-каналы</string>
     <string name="settings_title">Настройки</string>
     <string name="activate_title">Активация</string>
-    <string name="activate_message">Перейдите на %s и введите код %s</string>
+    <string name="activate_heading">Введите код</string>
+    <string name="activate_instruction">Откройте %1$s на телефоне или компьютере\nи введите этот код. Телевизор войдёт сам.</string>
+    <string name="activate_expires">Код обновится через %1$s</string>
     <string name="error_no_network">Нет подключения к сети</string>
     <string name="error_auth">Ошибка авторизации</string>
     <string name="error_server">Сервер недоступен</string>

@@ -3,10 +3,18 @@ package pub.tushflix.ui
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Locale
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.api.DeviceCode
@@ -22,6 +30,7 @@ import pub.tushflix.databinding.ActivityActivateBinding
 class ActivateActivity : FragmentActivity() {
 
     private lateinit var binding: ActivityActivateBinding
+    private var countdown: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,6 +42,10 @@ class ActivateActivity : FragmentActivity() {
 
     private fun startActivation() {
         val app = application as TushflixApp
+        countdown?.cancel()
+        binding.codeRow.removeAllViews()
+        binding.instructionText.text = ""
+        binding.expiresText.text = ""
         binding.progressBar.visibility = View.VISIBLE
         binding.retryButton.visibility = View.GONE
         binding.statusText.text = getString(R.string.loading)
@@ -56,10 +69,49 @@ class ActivateActivity : FragmentActivity() {
     private fun showCode(deviceCode: DeviceCode) {
         val url = deviceCode.verification_uri.takeIf { it.isNotBlank() }
             ?: "http://kino.pub/device"
-        binding.statusText.text = getString(R.string.activate_message, url, deviceCode.user_code)
-        binding.urlText.text = url
-        binding.codeText.text = deviceCode.user_code
+        binding.statusText.text = ""
+        binding.instructionText.text = getString(R.string.activate_instruction, url)
+        buildCodeBoxes(deviceCode.user_code)
         binding.progressBar.visibility = View.GONE
+        startCountdown(deviceCode.expires_in)
+    }
+
+    /** One tall translucent box per code character (W3.3); a new code fades in over 200 ms. */
+    private fun buildCodeBoxes(code: String) {
+        val density = resources.displayMetrics.density
+        binding.codeRow.removeAllViews()
+        code.forEachIndexed { index, char ->
+            val box = TextView(this).apply {
+                text = char.toString()
+                gravity = Gravity.CENTER
+                setTextColor(ContextCompat.getColor(context, R.color.tushflix_focused))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, CODE_CHAR_SP)
+                setBackgroundResource(R.drawable.code_box_bg)
+                layoutParams = LinearLayout.LayoutParams(
+                    (CODE_BOX_WIDTH_DP * density).toInt(),
+                    (CODE_BOX_HEIGHT_DP * density).toInt(),
+                ).apply { if (index > 0) marginStart = (CODE_GAP_DP * density).toInt() }
+            }
+            binding.codeRow.addView(box)
+        }
+        binding.codeRow.alpha = 0f
+        binding.codeRow.animate().alpha(1f).setDuration(FADE_MS).start()
+    }
+
+    /** Countdown text m:ss (string activate_expires), counting down from the server expires_in. */
+    private fun startCountdown(expiresInSeconds: Int) {
+        countdown?.cancel()
+        countdown = lifecycleScope.launch {
+            var left = expiresInSeconds
+            while (left >= 0) {
+                binding.expiresText.text = getString(
+                    R.string.activate_expires,
+                    String.format(Locale.US, "%d:%02d", left / 60, left % 60),
+                )
+                delay(1000L)
+                left--
+            }
+        }
     }
 
     private suspend fun onActivated(app: TushflixApp, token: Token) {
@@ -81,8 +133,18 @@ class ActivateActivity : FragmentActivity() {
     }
 
     private fun showError() {
+        countdown?.cancel()
+        binding.expiresText.text = ""
         binding.progressBar.visibility = View.GONE
         binding.retryButton.visibility = View.VISIBLE
         binding.statusText.text = getString(R.string.error_server)
+    }
+
+    private companion object {
+        const val CODE_BOX_WIDTH_DP = 52
+        const val CODE_BOX_HEIGHT_DP = 90
+        const val CODE_GAP_DP = 10
+        const val CODE_CHAR_SP = 44f
+        const val FADE_MS = 200L
     }
 }

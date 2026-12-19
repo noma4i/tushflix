@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One activation code character box (W3.3): translucent white, 6 dp corners. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#33ffffff" />
+    <corners android:radius="6dp" />
+</shape>
