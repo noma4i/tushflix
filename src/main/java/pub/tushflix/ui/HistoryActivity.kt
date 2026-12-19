@@ -47,6 +47,10 @@ class HistoryActivity : FragmentActivity() {
         key = { listOf(it.apiId, it.title, it.poster, it.year, it.time, it.duration, it.finished) },
     )
     private val rows: List<DbHistoryEntry> get() = applier.items
+
+    /** Card order of the visible screen: set from onStart on, null until rows exist. */
+    private var visibleKeys: List<Long>? = null
+    private var displayed: List<DbHistoryEntry> = emptyList()
     private var page = 1
     private var loading = false
     private var delivered = false
@@ -124,11 +128,25 @@ class HistoryActivity : FragmentActivity() {
                 )
                 if (applied) {
                     delivered = true
-                    adapter.submit(rows.map { it.toCardModel() })
+                    submitRows()
                 }
                 updateEmpty()
             }
         }
+    }
+
+    /** The stored order (lastSeen desc) applies on each start; while visible the cards keep it. */
+    override fun onStart() {
+        super.onStart()
+        visibleKeys = null
+        if (rows.isNotEmpty()) submitRows()
+    }
+
+    private fun submitRows() {
+        val ordered = orderForDisplay(visibleKeys.orEmpty(), rows) { it.apiId }
+        visibleKeys = ordered.map { it.apiId }
+        displayed = ordered
+        adapter.submit(ordered.map { it.toCardModel() })
     }
 
     private fun updateEmpty() {
@@ -208,7 +226,7 @@ class HistoryActivity : FragmentActivity() {
         }
     }
 
-    private fun rowOf(model: PosterCardModel): DbHistoryEntry? = rows.firstOrNull { it.apiId == model.key }
+    private fun rowOf(model: PosterCardModel): DbHistoryEntry? = displayed.firstOrNull { it.apiId == model.key }
 
     private fun openItem(itemId: Int) {
         if (itemId <= 0) return
@@ -235,7 +253,7 @@ class HistoryActivity : FragmentActivity() {
     /** MENU on a focused card opens its removal menu, as a long press does. */
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_MENU) {
-            val row = list.focusedPosition()?.let(rows::getOrNull)
+            val row = list.focusedPosition()?.let(displayed::getOrNull)
             if (row != null) {
                 showRowMenu(row)
                 return true
@@ -280,6 +298,17 @@ internal class PlaceholderCardsAdapter(
     override fun getItemCount(): Int = count
 
     override fun onBindViewHolder(holder: ComponentHolder, position: Int) = Unit
+}
+
+/**
+ * Rows in the order of [visibleKeys]: deleted keys drop out, new keys follow at the end in row
+ * order. An empty [visibleKeys] gives the row order.
+ */
+internal fun <T, K> orderForDisplay(visibleKeys: List<K>, rows: List<T>, key: (T) -> K): List<T> {
+    val byKey = rows.associateBy(key)
+    val kept = visibleKeys.mapNotNull { byKey[it] }
+    val keptKeys = kept.mapTo(HashSet(), key)
+    return kept + rows.filter { key(it) !in keptKeys }
 }
 
 /**
