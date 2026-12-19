@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Write secrets.properties
+        env:
+          OAUTH_CLIENT_SECRET: ${{ secrets.OAUTH_CLIENT_SECRET }}
+        run: printf 'oauth.client.secret=%s\n' "$OAUTH_CLIENT_SECRET" > secrets.properties
+      - name: Build and test
+        run: ./gradlew assembleDebug testDebugUnitTest
+      - name: Name the debug APK
+        run: |
+          apk=$(find build/outputs/apk/debug -name '*.apk' | head -n 1)
+          test -n "$apk"
+          cp "$apk" tushflix-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tushflix-debug
+          path: tushflix-debug.apk
+          retention-days: 14
