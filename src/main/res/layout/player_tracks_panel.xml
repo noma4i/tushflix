@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Player track panel (W4.7): quality, audio and subtitle sections. Rows are added in code. -->
+<!-- Player track panel (W4.7): main page (audio, subtitles, quality entry) and quality page. Rows are added in code. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/tracks_panel"
     android:layout_width="480dp"
@@ -8,55 +8,76 @@
     android:fillViewport="true"
     android:scrollbars="none">
 
-    <LinearLayout
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
         android:padding="32dp">
 
-        <TextView
-            android:id="@+id/tracks_quality_title"
+        <LinearLayout
+            android:id="@+id/tracks_main_page"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp"
-            android:textColor="@color/tushflix_text_muted"
-            android:textSize="14sp" />
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tracks_audio_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp"
+                android:textColor="@color/tushflix_text_muted"
+                android:textSize="14sp" />
+
+            <LinearLayout
+                android:id="@+id/tracks_audio_rows"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <TextView
+                android:id="@+id/tracks_text_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingTop="24dp"
+                android:paddingBottom="8dp"
+                android:textColor="@color/tushflix_text_muted"
+                android:textSize="14sp" />
+
+            <LinearLayout
+                android:id="@+id/tracks_text_rows"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <LinearLayout
+                android:id="@+id/tracks_quality_entry"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:orientation="vertical" />
+        </LinearLayout>
 
         <LinearLayout
-            android:id="@+id/tracks_quality_rows"
+            android:id="@+id/tracks_quality_page"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical" />
+            android:orientation="vertical"
+            android:visibility="gone">
 
-        <TextView
-            android:id="@+id/tracks_audio_title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingTop="24dp"
-            android:paddingBottom="8dp"
-            android:textColor="@color/tushflix_text_muted"
-            android:textSize="14sp" />
+            <TextView
+                android:id="@+id/tracks_quality_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp"
+                android:textColor="@color/tushflix_text_muted"
+                android:textSize="14sp" />
 
-        <LinearLayout
-            android:id="@+id/tracks_audio_rows"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical" />
-
-        <TextView
-            android:id="@+id/tracks_text_title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingTop="24dp"
-            android:paddingBottom="8dp"
-            android:textColor="@color/tushflix_text_muted"
-            android:textSize="14sp" />
-
-        <LinearLayout
-            android:id="@+id/tracks_text_rows"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical" />
-    </LinearLayout>
+            <LinearLayout
+                android:id="@+id/tracks_quality_rows"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </LinearLayout>
+    </FrameLayout>
 </ScrollView>

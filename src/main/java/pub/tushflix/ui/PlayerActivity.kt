@@ -46,14 +46,28 @@ class PlayerActivity : FragmentActivity() {
         private const val TRACK_ROW_GAP_DP = 6
         private const val ROW_HEIGHT_DP = 52
         private const val CHECK_MARK = "\u2713"
+        private const val CHEVRON = "\u203A"
+        private const val KEY_QUALITY_ENTRY = "quality"
     }
+
+    private enum class PanelPage { MAIN, QUALITY }
 
     private lateinit var binding: ActivityPlayerBinding
     private var player: TushflixPlayer? = null
     private lateinit var titleView: TextView
     private var panel: View? = null
+    private var panelPage = PanelPage.MAIN
     private val closePanelOnBack = object : OnBackPressedCallback(false) {
-        override fun handleOnBackPressed() = closeTrackPanel()
+        override fun handleOnBackPressed() {
+            val root = panel
+            val p = player?.getPlayer()
+            if (panelPage == PanelPage.QUALITY && root != null && p != null) {
+                panelPage = PanelPage.MAIN
+                populatePanel(root, p, KEY_QUALITY_ENTRY)
+            } else {
+                closeTrackPanel()
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -206,6 +220,7 @@ class PlayerActivity : FragmentActivity() {
             FrameLayout.LayoutParams(dp(PANEL_WIDTH_DP), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END),
         )
         panel = view
+        panelPage = PanelPage.MAIN
         closePanelOnBack.isEnabled = true
         populatePanel(view, p, null)
     }
@@ -235,29 +250,45 @@ class PlayerActivity : FragmentActivity() {
         val codec: String,
     )
 
-    /** Rebuilds the rows from the current tracks. Focus goes to [focusKey], else to the selected quality row. */
+    /**
+     * Rebuilds the visible page from the current tracks. Main page: audio, subtitles, quality entry.
+     * Quality page: Auto and the video classes. Focus goes to [focusKey], else to the page default.
+     */
     private fun populatePanel(root: View, p: Player, focusKey: String?) {
         val tracks = p.currentTracks
         val params = p.trackSelectionParameters
         val rows = HashMap<String, View>()
         var selectedQuality: View? = null
+        var selectedAudio: View? = null
+        val onQualityPage = panelPage == PanelPage.QUALITY
+        root.findViewById<View>(R.id.tracks_main_page).visibility = if (onQualityPage) View.GONE else View.VISIBLE
+        root.findViewById<View>(R.id.tracks_quality_page).visibility = if (onQualityPage) View.VISIBLE else View.GONE
 
         fun addRow(container: LinearLayout, key: String, label: String, selected: Boolean, onSelect: () -> Unit) {
             val row = trackRow(label, selected) {
                 onSelect()
-                populatePanel(root, p, key)
+                if (key.startsWith("q:")) {
+                    panelPage = PanelPage.MAIN
+                    populatePanel(root, p, KEY_QUALITY_ENTRY)
+                } else {
+                    populatePanel(root, p, key)
+                }
             }
             container.addView(row)
             rows[key] = row
             if (selected && key.startsWith("q:")) selectedQuality = row
+            if (selected && key.startsWith("a:")) selectedAudio = row
         }
 
         val quality = root.findViewById<LinearLayout>(R.id.tracks_quality_rows).apply { removeAllViews() }
         val videoOverridden = params.overrides.values.any { it.type == C.TRACK_TYPE_VIDEO }
-        addRow(quality, "q:auto", getString(R.string.player_auto), !videoOverridden) {
-            p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
-                .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
-                .build()
+        var qualityOverride: String? = null
+        if (onQualityPage) {
+            addRow(quality, "q:auto", getString(R.string.player_auto), !videoOverridden) {
+                p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                    .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                    .build()
+            }
         }
         val options = tracks.groups
             .filter { it.type == C.TRACK_TYPE_VIDEO }
@@ -279,7 +310,10 @@ class PlayerActivity : FragmentActivity() {
             val selected = params.overrides[option.group.mediaTrackGroup]?.trackIndices?.contains(option.index) == true
             var label = trackLabel(TrackKind.VIDEO, option.height, null, null, null, option.isHdr, option.width)
             if (!seenLabels.add(label) && option.bitrate > 0) label += " \u00B7 ${option.bitrate / 1000} kbps"
-            addRow(quality, "q:$n", label, selected) { overrideTrack(p, option.group, option.index) }
+            if (selected && qualityOverride == null) qualityOverride = label
+            if (onQualityPage) {
+                addRow(quality, "q:$n", label, selected) { overrideTrack(p, option.group, option.index) }
+            }
         }
 
         val audio = root.findViewById<LinearLayout>(R.id.tracks_audio_rows).apply { removeAllViews() }
@@ -328,7 +362,17 @@ class PlayerActivity : FragmentActivity() {
             }
         }
 
-        (focusKey?.let { rows[it] } ?: selectedQuality)?.requestFocus()
+        val entry = root.findViewById<LinearLayout>(R.id.tracks_quality_entry).apply { removeAllViews() }
+        val summary = qualitySummary(if (videoOverridden) qualityOverride else null, getString(R.string.player_auto))
+        val entryRow = trackRow(getString(R.string.filter_quality_title), false, summary) {
+            panelPage = PanelPage.QUALITY
+            populatePanel(root, p, null)
+        }
+        entry.addView(entryRow)
+        rows[KEY_QUALITY_ENTRY] = entryRow
+
+        val default = if (onQualityPage) selectedQuality else selectedAudio ?: rows["a:0"] ?: rows["t:off"]
+        (focusKey?.let { rows[it] } ?: default)?.requestFocus()
     }
 
     /** Applies one track of [group] as the override for its type; re-enables the type when it was disabled. */
@@ -352,7 +396,8 @@ class PlayerActivity : FragmentActivity() {
         return transfer == C.COLOR_TRANSFER_ST2084 || transfer == C.COLOR_TRANSFER_HLG
     }
 
-    private fun trackRow(label: String, selected: Boolean, onClick: () -> Unit): View {
+    /** Row with a check on the right. With [value]: the value and a chevron instead (page entry row). */
+    private fun trackRow(label: String, selected: Boolean, value: String? = null, onClick: () -> Unit): View {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -375,6 +420,24 @@ class PlayerActivity : FragmentActivity() {
             },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
         )
+        if (value != null) {
+            row.addView(
+                TextView(this).apply {
+                    text = value
+                    textSize = 18f
+                    setTextColor(ContextCompat.getColor(context, R.color.tushflix_text_muted))
+                },
+            )
+            row.addView(
+                TextView(this).apply {
+                    text = CHEVRON
+                    textSize = 24f
+                    setTextColor(ContextCompat.getColor(context, R.color.tushflix_text_muted))
+                    setPadding(dp(12), 0, 0, 0)
+                },
+            )
+            return row
+        }
         row.addView(
             TextView(this).apply {
                 text = CHECK_MARK
@@ -396,6 +459,10 @@ class PlayerActivity : FragmentActivity() {
 }
 
 internal enum class TrackKind { VIDEO, AUDIO, TEXT }
+
+/** Value of the quality entry row: the selected class label, or [autoWord] when no video override is set. */
+internal fun qualitySummary(override: String?, autoWord: String): String =
+    if (override.isNullOrBlank()) autoWord else override
 
 /**
  * Row label for one track. Video: "<height>p" plus " HDR". Audio and text: the
