@@ -129,7 +129,10 @@ class InfoActivity : FragmentActivity() {
     }
 
     private fun bind(item: Item) {
-        binding.infoTitle.text = item.title ?: ""
+        val (local, original) = splitTitle(item.title)
+        binding.infoTitle.text = local
+        binding.infoOriginal.text = original.orEmpty()
+        binding.infoOriginal.visibility = if (original != null) View.VISIBLE else View.GONE
         bindChip(binding.chipYear, binding.infoYear, item.year?.takeIf { it != 0 }?.toString())
         bindChip(
             binding.chipKp, binding.infoKp,

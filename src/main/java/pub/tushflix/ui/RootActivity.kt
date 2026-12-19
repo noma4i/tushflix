@@ -25,6 +25,7 @@ class RootActivity : FragmentActivity() {
     private lateinit var backdrop: ImageView
     private lateinit var heroBlock: View
     private lateinit var heroTitle: TextView
+    private lateinit var heroOriginal: TextView
     private lateinit var heroMeta: TextView
     private lateinit var heroPlot: TextView
     private lateinit var rail: NavRail
@@ -38,6 +39,7 @@ class RootActivity : FragmentActivity() {
         backdrop = findViewById(R.id.hero_backdrop)
         heroBlock = findViewById(R.id.hero_block)
         heroTitle = findViewById(R.id.hero_title)
+        heroOriginal = findViewById(R.id.hero_original)
         heroMeta = findViewById(R.id.hero_meta)
         heroPlot = findViewById(R.id.hero_plot)
         rail = findViewById(R.id.nav_rail)
@@ -68,7 +70,10 @@ class RootActivity : FragmentActivity() {
             backdrop.load(url) { crossfade(BACKDROP_FADE_MS) }
         }
         heroBlock.animate().alpha(0f).setDuration(TEXT_FADE_MS).withEndAction {
-            heroTitle.text = item.title.orEmpty()
+            val (local, original) = splitTitle(item.title)
+            heroTitle.text = local
+            heroOriginal.text = original.orEmpty()
+            heroOriginal.isVisible = original != null
             heroMeta.text = heroMetaLine(item)
             heroMeta.isVisible = heroMeta.text.isNotEmpty()
             heroPlot.text = item.plot?.trim().orEmpty()

@@ -1,11 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Left scrim over the backdrop: solid at the edge, clear at 60% of the view width. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <gradient
-        android:angle="0"
-        android:centerColor="@color/tushflix_scrim_end"
-        android:centerX="0.6"
-        android:endColor="@color/tushflix_scrim_end"
-        android:startColor="@color/tushflix_scrim_start"
-        android:type="linear" />
-</shape>
+<!-- Left scrim over the backdrop: solid to 35% of the view width, fades to clear at 75%. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <inset android:insetRight="65%">
+            <shape>
+                <solid android:color="@color/tushflix_scrim_start" />
+            </shape>
+        </inset>
+    </item>
+    <item>
+        <inset
+            android:insetLeft="35%"
+            android:insetRight="25%">
+            <shape>
+                <gradient
+                    android:angle="0"
+                    android:endColor="@color/tushflix_scrim_end"
+                    android:startColor="@color/tushflix_scrim_start"
+                    android:type="linear" />
+            </shape>
+        </inset>
+    </item>
+</layer-list>

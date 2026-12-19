@@ -31,4 +31,15 @@ fun heroMetaLine(item: Item): String {
     return parts.joinToString(META_SEPARATOR)
 }
 
+private const val TITLE_SEPARATOR = " / "
+
+/** Splits a kino.pub title "Local / Original" at the first separator: (local, original or null). */
+fun splitTitle(title: String?): Pair<String, String?> {
+    if (title == null) return "" to null
+    val cut = title.indexOf(TITLE_SEPARATOR)
+    if (cut < 0) return title to null
+    val original = title.substring(cut + TITLE_SEPARATOR.length)
+    return title.substring(0, cut) to original.takeIf { it.isNotBlank() }
+}
+
 private fun oneDecimal(value: Double): String = String.format(Locale.US, "%.1f", value)

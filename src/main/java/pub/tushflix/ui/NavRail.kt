@@ -57,7 +57,7 @@ class NavRail @JvmOverloads constructor(
         addSpacer()
     }
 
-    /** Brand mark at the rail top, centered in the collapsed width; not focusable. */
+    /** Brand mark at the rail top, centered in the collapsed width (stays put when the rail widens); not focusable. */
     private fun addBrandMark() {
         val size = resources.getDimensionPixelSize(R.dimen.nav_rail_mark)
         val gap = resources.getDimensionPixelSize(R.dimen.nav_rail_mark_gap)
@@ -69,7 +69,8 @@ class NavRail @JvmOverloads constructor(
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         addView(mark, LayoutParams(LayoutParams.WRAP_CONTENT, size).apply {
-            gravity = Gravity.CENTER_HORIZONTAL
+            gravity = Gravity.START
+            marginStart = (collapsedWidth - size) / 2
             topMargin = gap
             bottomMargin = gap
         })

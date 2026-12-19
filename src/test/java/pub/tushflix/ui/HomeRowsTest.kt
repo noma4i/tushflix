@@ -13,4 +13,14 @@ class HomeRowsTest {
         }
         assertEquals(ROW_TYPES, screen)
     }
+
+    @Test
+    fun splitTitleCutsAtFirstSeparator() {
+        listOf(
+            "A / B" to ("A" to "B"),
+            "A" to ("A" to null),
+            "A / B / C" to ("A" to "B / C"),
+            null to ("" to null),
+        ).forEach { (input, expected) -> assertEquals(input, expected, splitTitle(input)) }
+    }
 }

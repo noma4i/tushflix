@@ -23,6 +23,34 @@
         android:background="@drawable/hero_scrim_bottom" />
 
     <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="27dp"
+        android:layout_marginEnd="@dimen/screen_margin_h"
+        android:focusable="false"
+        android:gravity="end"
+        android:orientation="vertical">
+
+        <ImageView
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:adjustViewBounds="true"
+            android:focusable="false"
+            android:importantForAccessibility="no"
+            android:src="@drawable/brand_wordmark" />
+
+        <ImageView
+            android:layout_width="wrap_content"
+            android:layout_height="11dp"
+            android:layout_marginTop="6dp"
+            android:adjustViewBounds="true"
+            android:focusable="false"
+            android:importantForAccessibility="no"
+            android:src="@drawable/brand_tagline" />
+    </LinearLayout>
+
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginStart="@dimen/home_content_start"
@@ -46,6 +74,17 @@
                 android:textColor="@color/tushflix_text"
                 android:textSize="@dimen/text_hero_title"
                 android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/hero_original"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/tushflix_text_muted"
+                android:textSize="@dimen/text_hero_meta"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/hero_meta"
