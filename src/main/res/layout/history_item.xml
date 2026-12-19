@@ -5,7 +5,8 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginBottom="@dimen/row_gap"
-    android:background="@drawable/history_row_bg"
+    android:background="@drawable/list_row_bg"
+    android:stateListAnimator="@animator/list_row_focus"
     android:focusable="true"
     android:gravity="center_vertical"
     android:orientation="horizontal"
@@ -40,16 +41,17 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/tushflix_text"
-            android:textSize="18sp" />
+            android:textColor="@color/list_row_text"
+            android:textSize="@dimen/text_body" />
 
         <TextView
             android:id="@+id/history_meta"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:textColor="@color/tushflix_text_muted"
-            android:textSize="@dimen/text_meta" />
+            android:alpha="0.7"
+            android:textColor="@color/list_row_text"
+            android:textSize="15sp" />
 
         <ProgressBar
             android:id="@+id/history_progress"

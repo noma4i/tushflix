@@ -85,8 +85,9 @@
         android:layout_marginTop="@dimen/space_lg"
         android:text="@string/settings_unlink" />
 
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/settings_logout"
+        style="@style/Widget.Tushflix.Button.Secondary"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_xl"
