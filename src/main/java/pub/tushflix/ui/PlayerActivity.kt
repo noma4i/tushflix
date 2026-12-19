@@ -53,11 +53,15 @@ class PlayerActivity : FragmentActivity() {
         private const val KEY_QUALITY_ENTRY = "quality"
         private const val KEY_SUBTITLES_ENTRY = "subtitles"
         private const val CONTROLLER_TIMEOUT_MS = 5000
+        private const val NOTICE_FADE_IN_MS = 200L
+        private const val NOTICE_FADE_OUT_MS = 300L
+        private const val NOTICE_TOTAL_MS = 3000L
     }
 
     private enum class PanelPage { MAIN, SUBTITLES, QUALITY }
 
     private lateinit var binding: ActivityPlayerBinding
+    private val noticeView: TextView get() = binding.pickNotice
     private var player: TushflixPlayer? = null
     private lateinit var titleView: TextView
     private var panel: View? = null
@@ -282,6 +286,38 @@ class PlayerActivity : FragmentActivity() {
         binding.playerView.requestFocus()
     }
 
+    /** A pick (W4.7.6): the selection is applied; close the panel, hide the controls, show the notice. */
+    private fun finishPick(kind: TrackKind, label: String) {
+        closeTrackPanel()
+        binding.playerView.hideController()
+        val format = getString(
+            when (kind) {
+                TrackKind.AUDIO -> R.string.player_notice_audio
+                TrackKind.TEXT -> R.string.player_notice_subtitles
+                TrackKind.VIDEO -> R.string.player_notice_quality
+            },
+        )
+        showNotice(pickNotice(format, label, getString(R.string.settings_off)))
+    }
+
+    /** Notice top-right: fade in 200 ms, hold, fade out 300 ms, 3000 ms in total; a new pick restarts it. */
+    private fun showNotice(text: String) {
+        val view = noticeView
+        view.removeCallbacks(fadeOutNotice)
+        view.animate().cancel()
+        view.text = text
+        view.alpha = 0f
+        view.visibility = View.VISIBLE
+        view.animate().alpha(1f).setDuration(NOTICE_FADE_IN_MS).start()
+        view.postDelayed(fadeOutNotice, NOTICE_TOTAL_MS - NOTICE_FADE_OUT_MS)
+    }
+
+    private val fadeOutNotice = Runnable {
+        noticeView.animate().alpha(0f).setDuration(NOTICE_FADE_OUT_MS)
+            .withEndAction { noticeView.visibility = View.GONE }
+            .start()
+    }
+
     private class VideoOption(
         val width: Int,
         val height: Int,
@@ -412,20 +448,10 @@ class PlayerActivity : FragmentActivity() {
         root.findViewById<View>(R.id.tracks_text_page).visibility = if (onTextPage) View.VISIBLE else View.GONE
         root.findViewById<View>(R.id.tracks_quality_page).visibility = if (onQualityPage) View.VISIBLE else View.GONE
 
-        fun addRow(container: LinearLayout, key: String, label: String, selected: Boolean, onSelect: () -> Unit) {
+        fun addRow(container: LinearLayout, key: String, kind: TrackKind, label: String, selected: Boolean, onSelect: () -> Unit) {
             val row = trackRow(label, selected) {
                 onSelect()
-                when {
-                    key.startsWith("q:") -> {
-                        panelPage = PanelPage.MAIN
-                        populatePanel(root, p, KEY_QUALITY_ENTRY)
-                    }
-                    key.startsWith("t:") -> {
-                        panelPage = PanelPage.MAIN
-                        populatePanel(root, p, KEY_SUBTITLES_ENTRY)
-                    }
-                    else -> populatePanel(root, p, key)
-                }
+                finishPick(kind, label)
             }
             container.addView(row)
             rows[key] = row
@@ -436,30 +462,30 @@ class PlayerActivity : FragmentActivity() {
 
         val quality = root.findViewById<LinearLayout>(R.id.tracks_quality_rows).apply { removeAllViews() }
         if (onQualityPage) {
-            addRow(quality, "q:auto", getString(R.string.player_auto), !options.videoOverridden) {
+            addRow(quality, "q:auto", TrackKind.VIDEO, getString(R.string.player_auto), !options.videoOverridden) {
                 p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                     .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
                     .build()
             }
             options.video.forEachIndexed { n, option ->
-                addRow(quality, "q:$n", option.label, option.selected) { overrideTrack(p, option.group, option.index) }
+                addRow(quality, "q:$n", TrackKind.VIDEO, option.label, option.selected) { overrideTrack(p, option.group, option.index) }
             }
         }
 
         val audio = root.findViewById<LinearLayout>(R.id.tracks_audio_rows).apply { removeAllViews() }
         options.audio.forEachIndexed { n, option ->
-            addRow(audio, "a:$n", option.label, option.selected) { overrideTrack(p, option.group, option.index) }
+            addRow(audio, "a:$n", TrackKind.AUDIO, option.label, option.selected) { overrideTrack(p, option.group, option.index) }
         }
 
         val text = root.findViewById<LinearLayout>(R.id.tracks_text_rows).apply { removeAllViews() }
         if (onTextPage) {
-            addRow(text, "t:off", getString(R.string.settings_off), options.textOff) {
+            addRow(text, "t:off", TrackKind.TEXT, getString(R.string.settings_off), options.textOff) {
                 p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                     .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                     .build()
             }
             options.text.forEachIndexed { n, option ->
-                addRow(text, "t:$n", option.label, option.selected) { overrideTrack(p, option.group, option.index) }
+                addRow(text, "t:$n", TrackKind.TEXT, option.label, option.selected) { overrideTrack(p, option.group, option.index) }
             }
         }
 
@@ -565,6 +591,8 @@ class PlayerActivity : FragmentActivity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
+        noticeView.removeCallbacks(fadeOutNotice)
+        noticeView.animate().cancel()
         player?.release()
         player = null
         super.onDestroy()
@@ -587,6 +615,10 @@ internal fun pillValues(audio: String?, subtitle: String?, qualityOverride: Stri
         subtitle?.takeIf { it.isNotBlank() } ?: offWord,
         qualitySummary(qualityOverride, autoWord),
     )
+
+/** Notice text of a pick: [format] with the picked [label], or [offWord] when the label is blank. */
+internal fun pickNotice(format: String, label: String, offWord: String): String =
+    String.format(Locale.ROOT, format, label.ifBlank { offWord })
 
 /** Pill caption: "<title> · <value>", or the title alone when the value is blank. */
 internal fun pillText(title: String, value: String): String = if (value.isBlank()) title else "$title \u00B7 $value"
