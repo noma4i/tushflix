@@ -306,9 +306,10 @@ class SettingsActivity : FragmentActivity() {
                 val stored = device ?: error("no stored device")
                 settings = answered
                 // The answer is the new device state: one write, no second REST call.
-                local.syncList(DEVICE_KEY, 0L) {
-                    listOf(local.encode(stored.copy(settings = answered), Device.serializer()))
-                }.getOrThrow()
+                local.replaceList(
+                    DEVICE_KEY,
+                    listOf(local.encode(stored.copy(settings = answered), Device.serializer())),
+                ).getOrThrow()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

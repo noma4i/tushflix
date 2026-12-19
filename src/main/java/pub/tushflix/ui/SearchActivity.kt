@@ -47,10 +47,12 @@ private const val GRID_COLUMNS = 6
 private const val PULSE_MS = 500L
 private const val PULSE_SCALE = 1.3f
 private const val TAG = "TushflixSearch"
+private const val SEARCH_PREFIX = "search:"
+private const val SEARCH_KEEP = 30
 
 /** List key of one search: the query trimmed, lowercased, inner spaces collapsed. */
 internal fun searchKey(query: String): String =
-    "search:" + query.trim().lowercase().replace(Regex("\\s+"), " ")
+    SEARCH_PREFIX +query.trim().lowercase().replace(Regex("\\s+"), " ")
 
 /**
  * Opens the search screen with voice mode on when [event] is KEYCODE_SEARCH or KEYCODE_VOICE_ASSIST.
@@ -235,6 +237,9 @@ class SearchActivity : FragmentActivity() {
                 .map { local.encode(it, Item.serializer()) }
         }
         result.exceptionOrNull()?.let { Log.w(TAG, "sync failed: $key", it) }
+        if (result.isSuccess) {
+            local.pruneLists(SEARCH_PREFIX, SEARCH_KEEP).exceptionOrNull()?.let { Log.w(TAG, "prune failed", it) }
+        }
         failed = result.isFailure
         showState()
     }

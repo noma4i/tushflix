@@ -3,6 +3,8 @@ package pub.tushflix.data
 import com.noma4i.dblayer.AccountScope
 import com.noma4i.dblayer.Projected
 import com.noma4i.dblayer.eq
+import com.noma4i.dblayer.gte
+import com.noma4i.dblayer.within
 import com.noma4i.dblayer.models.CachedItem
 import com.noma4i.dblayer.models.ListEntry
 import com.noma4i.dblayer.models.ListMeta
@@ -90,6 +92,13 @@ fun planListWrites(
     return steps + destroys
 }
 
+/**
+ * Keys of [metas] (key to fetchedAt) that start with [prefix], newest first, beyond the first [keep].
+ * Equal times keep the input order.
+ */
+internal fun keysToDrop(metas: List<Pair<String, Long>>, prefix: String, keep: Int): List<String> =
+    metas.filter { it.first.startsWith(prefix) }.sortedByDescending { it.second }.drop(keep).map { it.first }
+
 /** True when nothing was fetched yet, the clock went back, or the data is older than [ttlMs]. */
 fun isStale(fetchedAt: Long?, now: Long, ttlMs: Long): Boolean =
     fetchedAt == null || now < fetchedAt || now - fetchedAt > ttlMs
@@ -167,34 +176,57 @@ class LocalCatalog(
         return created.first
     }
 
+    /**
+     * Stores [rows] as the whole list [key] by a diff write and sets [ListMeta.fetchedAt] = now. It does not
+     * fetch and does not join a running [syncList], so the given rows are always stored.
+     */
+    suspend fun replaceList(key: String, rows: List<JsonObject>): Result<Unit> = attempt {
+        writeList(key, rows.map { apiId(it) to it }, ListMeta.where(ListMeta.listKey eq key).read().firstOrNull())
+    }
+
+    /**
+     * Keeps the [keep] lists with the newest [ListMeta.fetchedAt] among the keys that start with [prefix]
+     * and destroys the rows and the meta of the other ones.
+     */
+    suspend fun pruneLists(prefix: String, keep: Int): Result<Unit> = attempt {
+        val metas = ListMeta.where(ListMeta.fetchedAt gte 0L).read()
+        val drop = keysToDrop(metas.map { it.listKey to it.fetchedAt }, prefix, keep).toSet()
+        if (drop.isEmpty()) return@attempt
+        ListEntry.where(ListEntry.listKey within drop.toList()).read().forEach { it.destroy() }
+        metas.filter { it.listKey in drop }.forEach { it.destroy() }
+    }
+
     private suspend fun runSyncList(key: String, ttlMs: Long, fetch: suspend () -> List<JsonObject>): Result<Unit> =
         attempt {
             val meta = ListMeta.where(ListMeta.listKey eq key).read().firstOrNull()
             if (!isStale(meta?.fetchedAt, clock(), ttlMs)) return@attempt
-            val fetched = fetch().map { apiId(it) to it }
-            val rows = ListEntry.where(ListEntry.listKey eq key).order(ListEntry.position.asc).read()
-            val ops = planListWrites(rows.map { it.apiId to it.payload }, fetched, rows.map { it.position })
-            ops.forEach { op ->
-                when (op) {
-                    is Op.Keep -> Unit
-                    is Op.Reposition -> rows[op.position].update(position = op.position.toLong())
-                    is Op.Update -> rows[op.position].update(
-                        position = op.position.toLong(),
-                        apiId = fetched[op.position].first,
-                        payload = fetched[op.position].second,
-                    )
-                    is Op.Create -> ListEntry.create(
-                        listKey = key,
-                        position = op.position.toLong(),
-                        apiId = fetched[op.position].first,
-                        payload = fetched[op.position].second,
-                    )
-                    is Op.Destroy -> rows[op.position].destroy()
-                }
-            }
-            val now = clock()
-            if (meta == null) ListMeta.create(key, now) else meta.update(fetchedAt = now)
+            writeList(key, fetch().map { apiId(it) to it }, meta)
         }
+
+    private suspend fun writeList(key: String, fetched: List<ListRow>, storedMeta: ListMeta?) {
+        val rows = ListEntry.where(ListEntry.listKey eq key).order(ListEntry.position.asc).read()
+        val ops = planListWrites(rows.map { it.apiId to it.payload }, fetched, rows.map { it.position })
+        ops.forEach { op ->
+            when (op) {
+                is Op.Keep -> Unit
+                is Op.Reposition -> rows[op.position].update(position = op.position.toLong())
+                is Op.Update -> rows[op.position].update(
+                    position = op.position.toLong(),
+                    apiId = fetched[op.position].first,
+                    payload = fetched[op.position].second,
+                )
+                is Op.Create -> ListEntry.create(
+                    listKey = key,
+                    position = op.position.toLong(),
+                    apiId = fetched[op.position].first,
+                    payload = fetched[op.position].second,
+                )
+                is Op.Destroy -> rows[op.position].destroy()
+            }
+        }
+        val now = clock()
+        if (storedMeta == null) ListMeta.create(key, now) else storedMeta.update(fetchedAt = now)
+    }
 
     private suspend fun runSyncItem(id: Long, ttlMs: Long, fetch: suspend () -> JsonObject): Result<Unit> =
         attempt {
