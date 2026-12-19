@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Episode card: 16:9 thumbnail 320x180, check, progress, title, duration. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="320dp"
+    android:layout_height="wrap_content"
+    android:layout_margin="@dimen/card_spacing"
+    android:focusable="true"
+    android:focusableInTouchMode="true"
+    android:orientation="vertical">
+
+    <FrameLayout
+        android:layout_width="320dp"
+        android:layout_height="180dp"
+        android:background="@drawable/card_poster_bg"
+        android:clipToOutline="true">
+
+        <ImageView
+            android:id="@+id/episode_thumb"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop" />
+
+        <ImageView
+            android:id="@+id/episode_check"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_gravity="top|end"
+            android:layout_margin="@dimen/space_sm"
+            android:background="@drawable/episode_check_bg"
+            android:importantForAccessibility="no"
+            android:padding="2dp"
+            android:src="@drawable/ic_check"
+            android:visibility="gone" />
+
+        <ProgressBar
+            android:id="@+id/episode_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="4dp"
+            android:layout_gravity="bottom"
+            android:max="100"
+            android:progressBackgroundTint="@color/tushflix_chip_bg"
+            android:progressTint="@color/tushflix_accent"
+            android:visibility="gone" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/card_poster_stroke"
+            android:duplicateParentState="true" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/episode_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_sm"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:textColor="@color/tushflix_text"
+        android:textSize="15sp" />
+
+    <TextView
+        android:id="@+id/episode_duration"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_xs"
+        android:textColor="@color/tushflix_text_muted"
+        android:textSize="13sp" />
+</LinearLayout>

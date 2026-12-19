@@ -1,6 +1,5 @@
 package pub.tushflix.ui
 
-import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.TextView
@@ -13,7 +12,7 @@ import pub.tushflix.R
 import pub.tushflix.TushflixApp
 
 /**
- * All videos of an item (episodes of a movie pack or series); row plays it.
+ * All videos of an item (episodes of a movie pack); episode cards without season chips.
  */
 class VideoActivity : FragmentActivity() {
 
@@ -22,11 +21,12 @@ class VideoActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_list)
+        setContentView(R.layout.activity_season)
         findViewById<TextView>(R.id.screen_title).setText(R.string.episodes_title)
+        findViewById<View>(R.id.season_chips).visibility = View.GONE
         list = findViewById(R.id.screen_list)
         emptyView = findViewById(R.id.screen_empty)
-        list.layoutManager = LinearLayoutManager(this)
+        list.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
         attachTouchFocusSync(list)
         load()
     }
@@ -34,7 +34,7 @@ class VideoActivity : FragmentActivity() {
     private fun load() {
         val itemId = intent.getIntExtra("item_id", 0)
         if (itemId <= 0) {
-            showError()
+            showMessage(R.string.error_server)
             return
         }
         val app = application as TushflixApp
@@ -43,38 +43,22 @@ class VideoActivity : FragmentActivity() {
                 val item = app.apiClient.catalog.getItemDetails(itemId).item
                 val videos = item?.videos ?: emptyList()
                 if (videos.isEmpty()) {
-                    showEmpty(R.string.episodes_empty)
+                    showMessage(R.string.episodes_empty)
                     return@launch
                 }
-                val rows = videos.map { video ->
-                    "${video.number ?: 0}. ${video.title ?: ""}".trim() to
-                        durationText(video.duration ?: 0L)
-                }
-                list.adapter = SimpleRowAdapter(rows) { position ->
-                    startActivity(Intent(this@VideoActivity, PlayerActivity::class.java).apply {
-                        putExtra("item_id", itemId)
-                        putExtra("video_id", videos[position].id ?: 0)
-                    })
-                }
+                list.adapter = EpisodeCardsAdapter(videos) { video -> playEpisode(this@VideoActivity, itemId, video) }
                 emptyView.visibility = View.GONE
+                val start = pickStartPosition(listOf(videos.map { it.isWatched() })).second
+                list.scrollToPosition(start)
+                list.post { list.findViewHolderForAdapterPosition(start)?.itemView?.requestFocus() }
             } catch (_: Exception) {
-                showError()
+                showMessage(R.string.error_server)
             }
         }
     }
 
-    private fun durationText(seconds: Long): String {
-        if (seconds <= 0) return ""
-        return "%d:%02d".format(seconds / 60, seconds % 60)
-    }
-
-    private fun showEmpty(res: Int) {
+    private fun showMessage(res: Int) {
         emptyView.setText(res)
-        emptyView.visibility = View.VISIBLE
-    }
-
-    private fun showError() {
-        emptyView.setText(R.string.error_server)
         emptyView.visibility = View.VISIBLE
     }
 }

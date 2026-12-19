@@ -105,11 +105,6 @@
             android:launchMode="singleTop" />
 
         <activity
-            android:name=".ui.EpisodeActivity"
-            android:exported="false"
-            android:launchMode="singleTop" />
-
-        <activity
             android:name=".ui.VideoActivity"
             android:exported="false"
             android:launchMode="singleTop" />
