@@ -10,7 +10,8 @@
         android:layout_height="match_parent"
         android:background="@android:color/black"
         android:keepScreenOn="true"
-        app:controller_layout_id="@layout/player_controls" />
+        app:controller_layout_id="@layout/player_controls"
+        app:show_buffering="always" />
 
     <!-- Pick notice (W4.7.6): top-right, faded in and out by PlayerActivity. -->
     <TextView
