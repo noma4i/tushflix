@@ -14,8 +14,8 @@
         android:layout_height="match_parent"
         android:alpha="1"
         android:contentDescription="@null"
-        android:scaleType="centerCrop"
-        android:src="@drawable/tv_banner" />
+        android:background="@color/tushflix_chip_bg"
+        android:scaleType="centerCrop" />
 
     <View
         android:layout_width="match_parent"
@@ -186,25 +186,71 @@
                 android:textColor="@color/tushflix_text"
                 android:textSize="@dimen/text_hero_plot" />
 
-            <TextView
-                android:id="@+id/info_cast"
+            <LinearLayout
+                android:id="@+id/info_cast_row"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_lg"
-                android:ellipsize="end"
-                android:maxLines="2"
-                android:textColor="@color/tushflix_text_muted"
-                android:textSize="14sp" />
+                android:layout_marginTop="@dimen/space_md"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
 
-            <TextView
-                android:id="@+id/info_director"
+                <TextView
+                    android:id="@+id/info_cast"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="12dp"
+                    android:textColor="@color/tushflix_text_muted"
+                    android:textSize="14sp" />
+
+                <HorizontalScrollView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/info_cast_chips"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal" />
+                </HorizontalScrollView>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/info_director_row"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:ellipsize="end"
-                android:maxLines="2"
-                android:textColor="@color/tushflix_text_muted"
-                android:textSize="14sp" />
+                android:layout_marginTop="@dimen/space_sm"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/info_director"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="12dp"
+                    android:textColor="@color/tushflix_text_muted"
+                    android:textSize="14sp" />
+
+                <HorizontalScrollView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/info_director_chips"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal" />
+                </HorizontalScrollView>
+            </LinearLayout>
         </LinearLayout>
         </LinearLayout>
 
@@ -282,5 +328,15 @@
                 android:text="@string/comments_title"
                 app:icon="@drawable/ic_comments" />
         </LinearLayout>
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/similar_list"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_sm"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:visibility="gone" />
+
     </LinearLayout>
 </FrameLayout>

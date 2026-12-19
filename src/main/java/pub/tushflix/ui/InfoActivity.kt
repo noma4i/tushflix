@@ -2,35 +2,65 @@ package pub.tushflix.ui
 
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import android.view.View
 import android.widget.TextView
 import android.widget.Toast
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import android.widget.ImageView
+import androidx.appcompat.app.AlertDialog
+import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
-import androidx.appcompat.app.AlertDialog
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import coil.load
+import com.google.android.material.button.MaterialButton
+import com.noma4i.dblayer.eq
+import com.noma4i.dblayer.models.ListEntry
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.data.DblayerStore
 import pub.tushflix.data.Ttl
 import pub.tushflix.databinding.ActivityInfoBinding
+import pub.tushflix.model.IdTitle
 import pub.tushflix.model.Item
 
 /**
  * Item details screen (singleTop). Local-first: the stored row of the item renders at once,
  * then one sync refreshes it from api/v1/items/{id} and every stored change rebinds the screen.
- * Play opens PlayerActivity; the bookmark button opens a folder picker dialog and adds the item
- * to the chosen folder.
+ * Any stored list row of the item fills the first frame before the item stream delivers.
+ * Play opens PlayerActivity; the bookmark button opens a folder picker that checks the folders
+ * holding the item; cast and director names open PersonResultsActivity; the similar row opens
+ * another item.
  */
 class InfoActivity : FragmentActivity() {
 
     private companion object {
         val SERIAL_TYPES = setOf("serial", "docuserial", "tvshow")
+        const val TAG = "TushflixInfo"
+        const val MAX_CAST_CHIPS = 6
     }
 
     private lateinit var binding: ActivityInfoBinding
+    private lateinit var similarAdapter: SimilarCardsAdapter
+    private val similarApplier = ProjectionApplier<ListEntry, Item>(
+        notifier = object : ListNotifier {
+            override fun inserted(index: Int) = similarAdapter.notifyItemInserted(index)
+            override fun changed(index: Int) = similarAdapter.notifyItemChanged(index)
+            override fun removed(index: Int, count: Int) = similarAdapter.notifyItemRangeRemoved(index, count)
+            override fun moved(from: Int, to: Int) = similarAdapter.notifyItemMoved(from, to)
+        },
+        map = { (application as TushflixApp).localCatalog.decodeItem(it.payload) },
+        key = { it.apiId to it.payload },
+    )
     private var currentItem: Item? = null
+    private var detailShown = false
     private var firstBindDone = false
     private var shownBackdropUrl: String? = null
     private var watchlistBusy = false
@@ -90,8 +120,79 @@ class InfoActivity : FragmentActivity() {
             })
         }
 
+        similarAdapter = SimilarCardsAdapter(similarApplier.items) { id -> openItem(id) }
+        binding.similarList.layoutManager =
+            LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        binding.similarList.adapter = similarAdapter
+
         val itemId = intent.getIntExtra("item_id", 0)
-        if (itemId > 0) loadItem(itemId)
+        if (itemId > 0) {
+            loadItem(itemId)
+            loadSimilar(itemId)
+        }
+    }
+
+    /** A similar card opens its item. singleTop would route the intent back here, so this screen reopens. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        recreate()
+    }
+
+    private fun openItem(id: Int) {
+        if (id <= 0) return
+        startActivity(Intent(this, InfoActivity::class.java).apply { putExtra("item_id", id) })
+    }
+
+    /** The "similar" row: stored cards stream in, a stale list is fetched once; hidden while empty. */
+    private fun loadSimilar(itemId: Int) {
+        val app = application as TushflixApp
+        val key = "similar:$itemId"
+        lifecycleScope.launch {
+            DblayerStore.ready.await()
+            val local = app.localCatalog
+            try {
+                val stream = local.listStream(key, this)
+                launch {
+                    stream.projection.collect { projection ->
+                        similarApplier.deliver(
+                            projection.revision, projection.base, projection.lastEdits, projection.rows,
+                        )
+                        binding.similarList.isVisible = similarApplier.items.isNotEmpty()
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "open stream failed: $key", e)
+            }
+            val result = local.syncList(key, Ttl.SIMILAR) {
+                app.apiClient.catalog.getSimilarItems(itemId).items.orEmpty()
+                    .filter { (it.id ?: 0) > 0 }
+                    .map { local.encode(it, Item.serializer()) }
+            }
+            result.exceptionOrNull()?.let { Log.w(TAG, "sync failed: $key", it) }
+        }
+    }
+
+    /** First frame: any stored list row of the item, until the item stream delivers the full row. */
+    private suspend fun bindFromListRow(itemId: Int) {
+        val local = (application as TushflixApp).localCatalog
+        val row = withContext(Dispatchers.IO) {
+            try {
+                ListEntry.where(ListEntry.apiId eq itemId.toLong()).limit(1).read().firstOrNull()
+                    ?.let { local.decodeItem(it.payload) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "list row read failed item=$itemId", e)
+                null
+            }
+        } ?: return
+        if (currentItem == null) {
+            currentItem = row
+            bind(row)
+        }
     }
 
     private fun loadItem(itemId: Int) {
@@ -99,6 +200,7 @@ class InfoActivity : FragmentActivity() {
         lifecycleScope.launch {
             DblayerStore.ready.await()
             val local = app.localCatalog
+            bindFromListRow(itemId)
             try {
                 val stream = local.itemStream(itemId.toLong(), this)
                 launch {
@@ -107,6 +209,7 @@ class InfoActivity : FragmentActivity() {
                         try {
                             val item = local.decodeItem(payload)
                             currentItem = item
+                            detailShown = true
                             bind(item)
                         } catch (e: Exception) {
                             android.util.Log.e("TushflixInfo", "decode failed item=$itemId", e)
@@ -117,7 +220,7 @@ class InfoActivity : FragmentActivity() {
                 android.util.Log.e("TushflixInfo", "open stream failed item=$itemId", e)
             }
             val synced = syncStored(itemId, Ttl.ITEM)
-            if (synced.isFailure && currentItem == null) {
+            if (synced.isFailure && !detailShown) {
                 Toast.makeText(this@InfoActivity, R.string.error_server, Toast.LENGTH_LONG).show()
             }
         }
@@ -170,6 +273,8 @@ class InfoActivity : FragmentActivity() {
         lifecycleScope.launch {
             val folders = try {
                 app.apiClient.catalog.getBookmarks().items ?: emptyList()
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 emptyList()
             }
@@ -177,23 +282,35 @@ class InfoActivity : FragmentActivity() {
                 Toast.makeText(this@InfoActivity, R.string.bookmarks_empty, Toast.LENGTH_SHORT).show()
                 return@launch
             }
+            val held = currentItem?.bookmarks.orEmpty().mapNotNull { it.id }.toSet()
+            val checked = BooleanArray(folders.size) { folders[it].id in held }
             AlertDialog.Builder(this@InfoActivity)
                 .setTitle(R.string.bookmark_pick_folder)
-                .setItems(folders.map { it.title ?: "" }.toTypedArray()) { _, which ->
-                    addBookmark(itemId, folders[which].id ?: 0)
+                .setMultiChoiceItems(
+                    folders.map { it.title ?: "" }.toTypedArray(),
+                    checked,
+                ) { dialog, which, isChecked ->
+                    setBookmark(itemId, folders[which], isChecked, dialog as AlertDialog, which)
                 }
+                .setPositiveButton(android.R.string.ok, null)
                 .show()
         }
     }
 
-    private fun addBookmark(itemId: Int, folderId: Int) {
+    /** Adds or removes the item in [folder]; the stored row refreshes after, a failure unchecks the box again. */
+    private fun setBookmark(itemId: Int, folder: IdTitle, add: Boolean, dialog: AlertDialog, position: Int) {
         val app = application as TushflixApp
+        val folderId = folder.id ?: return
         lifecycleScope.launch {
             try {
-                app.apiClient.catalog.addBookmarkItem(itemId, folderId)
-                Toast.makeText(this@InfoActivity, R.string.bookmark_added, Toast.LENGTH_SHORT).show()
+                val catalog = app.apiClient.catalog
+                if (add) catalog.addBookmarkItem(itemId, folderId) else catalog.removeBookmarkItem(itemId, folderId)
+                syncStored(itemId, 0L)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                android.util.Log.e("TushflixBookmark", "add failed item=$itemId folder=$folderId", e)
+                Log.e("TushflixBookmark", "set failed item=$itemId folder=$folderId add=$add", e)
+                dialog.listView?.setItemChecked(position, !add)
                 Toast.makeText(this@InfoActivity, R.string.error_server, Toast.LENGTH_SHORT).show()
             }
         }
