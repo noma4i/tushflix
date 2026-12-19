@@ -18,9 +18,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import pub.tushflix.TushflixApp
 import pub.tushflix.api.ApiClient
 import pub.tushflix.data.DblayerStore
@@ -58,6 +58,7 @@ class TushflixPlayer(
     companion object {
         private const val TAG = "TushflixPlayer"
         private const val PROGRESS_REPORT_MS = 30_000L
+        private const val SEEK_INCREMENT_MS = 10_000L
         private const val MIN_BUFFER_MS = 10_000
         private const val MAX_BUFFER_MS = 30_000
     }
@@ -76,7 +77,8 @@ class TushflixPlayer(
     var onPlaybackComplete: (() -> Unit)? = null
 
     private var player: ExoPlayer? = null
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // Main: every ExoPlayer access runs on the application thread. REST and DB work switch with withContext(IO).
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var reportingJob: Job? = null
     private var currentItem: PlaybackItem? = null
     private var lastReportedPosition = 0L
@@ -103,6 +105,8 @@ class TushflixPlayer(
         player = ExoPlayer.Builder(context, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
             .setAudioAttributes(audioAttributes, true)
+            .setSeekBackIncrementMs(SEEK_INCREMENT_MS)
+            .setSeekForwardIncrementMs(SEEK_INCREMENT_MS)
             .setLoadControl(loadControl)
             .build()
 
@@ -179,12 +183,13 @@ class TushflixPlayer(
     }
 
     fun release() {
+        // The position is read on main before the player is released. The scope stays alive so the
+        // final report can finish; it holds no resources after its jobs end.
         savePositionToServer()
         reportingJob?.cancel()
         reportingJob = null
         player?.release()
         player = null
-        scope.cancel()
         onStateChange = null
         onError = null
         onPlaybackComplete = null
@@ -218,34 +223,38 @@ class TushflixPlayer(
     private fun reportProgress(metadata: PlaybackItem, positionMs: Long) {
         val timeSeconds = (positionMs / 1000).toInt()
         scope.launch {
-            try {
-                when {
-                    metadata.videoId != null && metadata.seasonId != null ->
-                        apiClient.catalog.markTimeSerial(
-                            metadata.itemId, metadata.seasonId!!, metadata.videoId!!, timeSeconds
-                        )
-                    metadata.videoId != null ->
-                        apiClient.catalog.markTime(metadata.itemId, metadata.videoId!!, timeSeconds)
-                    else -> return@launch
+            withContext(Dispatchers.IO) {
+                try {
+                    when {
+                        metadata.videoId != null && metadata.seasonId != null ->
+                            apiClient.catalog.markTimeSerial(
+                                metadata.itemId, metadata.seasonId!!, metadata.videoId!!, timeSeconds
+                            )
+                        metadata.videoId != null ->
+                            apiClient.catalog.markTime(metadata.itemId, metadata.videoId!!, timeSeconds)
+                        else -> return@withContext
+                    }
+                } catch (_: Exception) {
+                    // Progress sync must never break playback.
+                    return@withContext
                 }
-            } catch (_: Exception) {
-                // Progress sync must never break playback.
-                return@launch
+                markStored(metadata.itemId)
             }
-            markStored(metadata.itemId)
         }
     }
 
     fun toggleWatched(metadata: PlaybackItem, watched: Boolean) {
         val status = if (watched) 1 else -1
         scope.launch {
-            try {
-                apiClient.catalog.toggleWatched(metadata.itemId, metadata.seasonId, metadata.videoId, status)
-            } catch (_: Exception) {
-                // Swallowed: watch state sync must not break playback.
-                return@launch
+            withContext(Dispatchers.IO) {
+                try {
+                    apiClient.catalog.toggleWatched(metadata.itemId, metadata.seasonId, metadata.videoId, status)
+                } catch (_: Exception) {
+                    // Swallowed: watch state sync must not break playback.
+                    return@withContext
+                }
+                writeThrough(metadata.itemId)
             }
-            writeThrough(metadata.itemId)
         }
     }
 
@@ -288,10 +297,12 @@ class TushflixPlayer(
 
     fun toggleWatchlist(itemId: Int) {
         scope.launch {
-            try {
-                apiClient.catalog.toggleWatchlist(itemId)
-            } catch (_: Exception) {
-                // Swallowed.
+            withContext(Dispatchers.IO) {
+                try {
+                    apiClient.catalog.toggleWatchlist(itemId)
+                } catch (_: Exception) {
+                    // Swallowed.
+                }
             }
         }
     }
