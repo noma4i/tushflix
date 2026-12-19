@@ -27,6 +27,8 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
+import pub.tushflix.data.Ttl
+import pub.tushflix.data.isStale
 import pub.tushflix.databinding.ActivityPlayerBinding
 import pub.tushflix.model.Episode
 import pub.tushflix.model.Item
@@ -123,18 +125,19 @@ class PlayerActivity : FragmentActivity() {
     }
 
     /**
-     * Local-first: the stored item starts playback at once, else the first stored row after the sync.
-     * Playback starts once per screen; later stored rows only refresh the title.
+     * Local-first: a stored item fetched within [Ttl.STREAM_URLS] starts playback at once (stream URL
+     * tokens expire 24 h after the fetch); an older row waits for the sync. Playback starts once per
+     * screen; later stored rows only refresh the title.
      */
     private fun loadAndPlay(itemId: Int) {
         val app = application as TushflixApp
         lifecycleScope.launch {
             var started = false
-            val synced = collectStoredItem(this, app.localCatalog, app.apiClient, itemId) { item ->
-                if (shouldStartPlayback(started, item)) {
+            val synced = collectStoredRow(this, app.localCatalog, app.apiClient, itemId, Ttl.STREAM_URLS) { item, fetchedAt ->
+                if (shouldStartPlayback(started, item, fetchedAt, System.currentTimeMillis())) {
                     started = true
                     startPlayback(item)
-                } else {
+                } else if (started) {
                     titleView.text = titleFor(item)
                 }
             }
@@ -636,8 +639,12 @@ private fun languageName(language: String?): String {
     return Locale(language).getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }
 }
 
-/** Playback starts once per screen: only the first stored item starts it, later rows never re-prepare. */
-internal fun shouldStartPlayback(started: Boolean, item: Item?): Boolean = !started && item != null
+/**
+ * Playback starts once per screen, from an item whose stream URLs are still valid: the row was
+ * fetched within [Ttl.STREAM_URLS]. Later rows never re-prepare the player.
+ */
+internal fun shouldStartPlayback(started: Boolean, item: Item?, fetchedAt: Long?, now: Long): Boolean =
+    !started && item != null && !isStale(fetchedAt, now, Ttl.STREAM_URLS)
 
 /** Overlay title: local name, plus the episode title when the item is a series. */
 internal fun playerTitle(itemTitle: String?, episodeTitle: String?): String {

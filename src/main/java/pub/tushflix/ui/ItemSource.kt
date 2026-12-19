@@ -37,15 +37,28 @@ internal suspend fun collectStoredItem(
     api: ApiClient,
     itemId: Int,
     onItem: (Item) -> Unit,
+): Result<Unit> = collectStoredRow(scope, local, api, itemId, Ttl.ITEM) { item, _ -> onItem(item) }
+
+/**
+ * [collectStoredItem] with the sync window [ttlMs] and the row's fetchedAt passed to [onItem], for
+ * callers that judge the age of the stored data (stream URL tokens).
+ */
+internal suspend fun collectStoredRow(
+    scope: CoroutineScope,
+    local: LocalCatalog,
+    api: ApiClient,
+    itemId: Int,
+    ttlMs: Long,
+    onItem: (Item, Long?) -> Unit,
 ): Result<Unit> {
     DblayerStore.ready.await()
     try {
         val stream = local.itemStream(itemId.toLong(), scope)
         scope.launch {
             stream.projection.collect { delivery ->
-                val payload = delivery.rows.firstOrNull()?.payload ?: return@collect
+                val row = delivery.rows.firstOrNull() ?: return@collect
                 try {
-                    onItem(local.decodeItem(payload))
+                    onItem(local.decodeItem(row.payload), row.fetchedAt)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -58,5 +71,5 @@ internal suspend fun collectStoredItem(
     } catch (e: Exception) {
         Log.e(TAG, "open stream failed item=$itemId", e)
     }
-    return syncStoredItem(local, api, itemId, Ttl.ITEM)
+    return syncStoredItem(local, api, itemId, ttlMs)
 }

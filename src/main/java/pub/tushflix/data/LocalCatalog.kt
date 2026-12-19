@@ -30,6 +30,9 @@ object Ttl {
     const val HOME_ROW = 15 * MINUTE
     const val SHORTCUT_ROW = 15 * MINUTE
     const val ITEM = 30 * MINUTE
+
+    /** kino.pub stream URL tokens expire 24 h after the item fetch; playback needs a row fetched within 12 h. */
+    const val STREAM_URLS = 12 * HOUR
     const val BOOKMARKS = 2 * MINUTE
     const val WATCHING = MINUTE
     const val HISTORY = MINUTE
