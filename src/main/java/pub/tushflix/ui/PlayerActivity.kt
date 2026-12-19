@@ -263,6 +263,7 @@ class PlayerActivity : FragmentActivity() {
             .flatMap { group ->
                 (0 until group.length)
                     .filter { group.isTrackSupported(it) }
+                    .filter { (group.getTrackFormat(it).roleFlags and C.ROLE_FLAG_TRICK_PLAY) == 0 }
                     .map { index ->
                         val format = group.getTrackFormat(index)
                         val bitrate = format.bitrate.takeIf { it > 0 } ?: 0
@@ -420,7 +421,7 @@ internal fun videoClassLabel(width: Int, height: Int): String = when {
     width >= 3200 -> "2160p"
     width >= 1800 -> "1080p"
     width >= 1200 -> "720p"
-    width >= 800 -> "480p"
+    width >= 600 -> "480p"
     else -> "${height}p"
 }
 

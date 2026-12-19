@@ -64,7 +64,9 @@ class PlayerTrackLabelTest {
             Triple(1920, 800, "1080p"),
             Triple(1280, 534, "720p"),
             Triple(854, 356, "480p"),
-            Triple(640, 266, "266p"),
+            Triple(720, 300, "480p"),
+            Triple(640, 266, "480p"),
+            Triple(480, 200, "200p"),
         )
         cases.forEach { (w, h, expected) ->
             assertEquals("${w}x$h", expected, videoClassLabel(w, h))
