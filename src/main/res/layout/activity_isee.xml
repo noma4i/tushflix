@@ -1,9 +1,61 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Watching screen: title and two card sections (serials, movies). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical">
+    android:orientation="vertical"
+    android:padding="@dimen/screen_margin_h">
 
-    <!-- TODO: Watching list (ISee) -->
+    <TextView
+        android:id="@+id/screen_title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textColor="@color/tushflix_text"
+        android:textSize="@dimen/text_title"
+        android:textStyle="bold" />
 
+    <TextView
+        android:id="@+id/screen_empty"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:textColor="@color/tushflix_text"
+        android:textSize="@dimen/text_meta"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/isee_serials_header"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="@string/row_serials"
+        android:textColor="@color/tushflix_text"
+        android:textSize="@dimen/text_meta"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/isee_serials"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipToPadding="false"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/isee_movies_header"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="@string/row_movies"
+        android:textColor="@color/tushflix_text"
+        android:textSize="@dimen/text_meta"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/isee_movies"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipToPadding="false"
+        android:visibility="gone" />
 </LinearLayout>

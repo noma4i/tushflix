@@ -2,38 +2,59 @@ package pub.tushflix.ui
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
+import com.noma4i.dblayer.AccountScope
+import com.noma4i.dblayer.Projected
 import com.noma4i.dblayer.eq
 import com.noma4i.dblayer.models.HistoryEntry as DbHistoryEntry
+import com.noma4i.dblayer.models.ListMeta
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.data.DblayerStore
+import pub.tushflix.data.Ttl
+import pub.tushflix.data.isStale
 import pub.tushflix.model.HistoryEntry
 
 /**
- * Watch history: local-first screen. Rows come from the DBlayer SQLite
- * store; a REST page upserts into the store and the list re-reads it.
- * Row click opens InfoActivity for the item.
+ * Watch history, local-first. Rows stream from the DBlayer store and the stream edits the list in
+ * place; a REST page upserts into the store. Page 1 is skipped while its stored rows are fresh.
+ * Row click opens InfoActivity; long press or MENU offers removal from the history.
  */
 class HistoryActivity : FragmentActivity() {
 
     private lateinit var list: RecyclerView
     private lateinit var emptyView: TextView
-    private val rows = mutableListOf<DbHistoryEntry>()
+    private val applier = ProjectionApplier<DbHistoryEntry, DbHistoryEntry>(
+        notifier = object : ListNotifier {
+            override fun inserted(index: Int) = adapter.notifyItemInserted(index)
+            override fun changed(index: Int) = adapter.notifyItemChanged(index)
+            override fun removed(index: Int, count: Int) = adapter.notifyItemRangeRemoved(index, count)
+            override fun moved(from: Int, to: Int) = adapter.notifyItemMoved(from, to)
+        },
+        map = { it },
+        key = { listOf(it.apiId, it.title, it.poster, it.year, it.time, it.duration, it.finished) },
+    )
+    private val rows: List<DbHistoryEntry> get() = applier.items
     private var page = 1
     private var loading = false
-    private var renderedOnce = false
+    private var delivered = false
+    private var firstLoadDone = false
+    private var failed = false
     private lateinit var adapter: HistoryAdapter
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,15 +63,11 @@ class HistoryActivity : FragmentActivity() {
 
         list = findViewById(R.id.history_list)
         emptyView = findViewById(R.id.history_empty)
-        // Loading state until the first read lands (no silent blank screen).
-        emptyView.setText(R.string.loading)
-        emptyView.visibility = View.VISIBLE
 
         adapter = HistoryAdapter()
         list.layoutManager = LinearLayoutManager(this)
         attachTouchFocusSync(list)
         list.adapter = adapter
-        list.alpha = 0f
         list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
                 val lm = rv.layoutManager as LinearLayoutManager
@@ -61,23 +78,52 @@ class HistoryActivity : FragmentActivity() {
         })
         lifecycleScope.launch {
             DblayerStore.ready.await()
-            renderDb()
+            openStream()
+            val meta = ListMeta.where(ListMeta.listKey eq META_KEY).read().firstOrNull()
+            if (isStale(meta?.fetchedAt, System.currentTimeMillis(), Ttl.HISTORY)) {
+                loadPage()
+            } else {
+                page = 2
+                firstLoadDone = true
+                updateEmpty()
+            }
         }
-        loadPage()
     }
 
-    private suspend fun renderDb() {
-        val loaded = DbHistoryEntry.recent.read()
-        rows.clear()
-        rows.addAll(loaded)
-        emptyView.setText(R.string.history_empty)
-        emptyView.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
-        adapter.notifyDataSetChanged()
-        if (!renderedOnce && rows.isNotEmpty()) {
-            renderedOnce = true
-            // First rows arrive: fade the list in.
-            list.animate().alpha(1f).setDuration(240).start()
+    private fun openStream() {
+        val stream = Projected(AccountScope.current().stream(DbHistoryEntry.recent), DbHistoryEntry, lifecycleScope)
+        lifecycleScope.launch {
+            stream.projection.collect { projection ->
+                val applied = applier.deliver(
+                    projection.revision, projection.base, projection.lastEdits, projection.rows,
+                )
+                if (applied) delivered = true
+                updateEmpty()
+            }
         }
+    }
+
+    private fun updateEmpty() {
+        if (rows.isNotEmpty()) {
+            emptyView.visibility = View.GONE
+            if (list.adapter !== adapter) list.adapter = adapter
+            return
+        }
+        if (!delivered) return
+        if (!firstLoadDone) {
+            // Nothing stored and the first page is loading: empty row blocks, no text.
+            emptyView.visibility = View.GONE
+            if (list.adapter !is PlaceholderAdapter) {
+                list.adapter = PlaceholderAdapter(R.layout.history_item, PLACEHOLDER_ROWS) { row ->
+                    row.findViewById<ImageView>(R.id.history_poster).setImageDrawable(null)
+                    row.findViewById<ProgressBar>(R.id.history_progress).visibility = View.INVISIBLE
+                }
+            }
+            return
+        }
+        if (list.adapter !== adapter) list.adapter = adapter
+        emptyView.setText(if (failed) R.string.error_server else R.string.history_empty)
+        emptyView.visibility = View.VISIBLE
     }
 
     private fun loadPage() {
@@ -90,19 +136,26 @@ class HistoryActivity : FragmentActivity() {
                 val response = app.apiClient.catalog.getHistory(requestPage)
                 val items = response.history ?: emptyList()
                 items.forEach { upsert(it) }
+                if (requestPage == 1) touchMeta()
                 page = requestPage + 1
-                renderDb()
+                failed = false
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.e("TushflixHistory", "loadPage failed page=$requestPage", e)
-                if (rows.isEmpty()) {
-                    // Error state only when the local store has nothing to show.
-                    emptyView.setText(R.string.error_server)
-                    emptyView.visibility = View.VISIBLE
-                }
+                failed = true
             } finally {
                 loading = false
+                firstLoadDone = true
+                updateEmpty()
             }
         }
+    }
+
+    private suspend fun touchMeta() {
+        val now = System.currentTimeMillis()
+        val meta = ListMeta.where(ListMeta.listKey eq META_KEY).read().firstOrNull()
+        if (meta == null) ListMeta.create(META_KEY, now) else meta.update(fetchedAt = now)
     }
 
     private suspend fun upsert(entry: HistoryEntry) {
@@ -119,7 +172,39 @@ class HistoryActivity : FragmentActivity() {
         if (existing.isEmpty()) {
             DbHistoryEntry.create(apiId, item.title, poster, year, time, duration, finished)
         } else {
-            existing[0].update(apiId = apiId, time = time, duration = duration, finished = finished)
+            val row = existing[0]
+            if (row.time == time && row.duration == duration && row.finished == finished) return
+            row.update(apiId = apiId, time = time, duration = duration, finished = finished)
+        }
+    }
+
+    private fun showRowMenu(row: DbHistoryEntry) {
+        AlertDialog.Builder(this)
+            .setItems(arrayOf(getString(R.string.history_remove))) { _, _ -> removeFromHistory(row) }
+            .show()
+    }
+
+    /** Local row first, then REST; a failed call recreates the row and shows the error toast. */
+    private fun removeFromHistory(row: DbHistoryEntry) {
+        val app = application as TushflixApp
+        val apiId = row.apiId
+        val title = row.title
+        val poster = row.poster
+        val year = row.year
+        val time = row.time
+        val duration = row.duration
+        val finished = row.finished
+        lifecycleScope.launch {
+            row.destroy()
+            try {
+                app.apiClient.catalog.clearItemHistory(apiId.toInt())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.e("TushflixHistory", "clearItemHistory failed id=$apiId", e)
+                DbHistoryEntry.create(apiId, title, poster, year, time, duration, finished)
+                Toast.makeText(this@HistoryActivity, R.string.error_server, Toast.LENGTH_LONG).show()
+            }
         }
     }
 
@@ -173,6 +258,23 @@ class HistoryActivity : FragmentActivity() {
                     })
                 }
             }
+            holder.itemView.setOnLongClickListener {
+                showRowMenu(row)
+                true
+            }
+            holder.itemView.setOnKeyListener { _, keyCode, event ->
+                if (keyCode == KeyEvent.KEYCODE_MENU && event.action == KeyEvent.ACTION_UP) {
+                    showRowMenu(row)
+                    true
+                } else {
+                    false
+                }
+            }
         }
+    }
+
+    private companion object {
+        const val META_KEY = "history"
+        const val PLACEHOLDER_ROWS = 6
     }
 }
