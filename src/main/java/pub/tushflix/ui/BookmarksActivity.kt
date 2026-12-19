@@ -13,10 +13,13 @@ import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.noma4i.dblayer.models.ListEntry
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pub.tushflix.R
@@ -24,6 +27,7 @@ import pub.tushflix.TushflixApp
 import pub.tushflix.data.DblayerStore
 import pub.tushflix.data.Prefetch
 import pub.tushflix.data.Ttl
+import pub.tushflix.data.paneKey
 import pub.tushflix.model.Folder
 
 internal const val FOLDERS_KEY = Prefetch.BOOKMARKS_KEY
@@ -32,28 +36,41 @@ internal const val FOLDERS_KEY = Prefetch.BOOKMARKS_KEY
 internal suspend fun syncFolders(app: TushflixApp, ttlMs: Long): Result<Unit> = Prefetch.syncBookmarks(app, ttlMs)
 
 /**
- * Bookmark folders, local-first: rows come from the DBlayer stream "bookmarks" and update in
- * place. First row creates a folder; long press or MENU on a folder deletes it. Row -> BookmarkActivity.
+ * Bookmarks, local-first, 2 panes (W5.4). Left: folder rows from the DBlayer stream "bookmarks".
+ * Right: poster tiles of the focused folder from the stream [paneKey]. A focus move swaps the right
+ * pane after [FOCUS_DEBOUNCE_MS]; the old tiles stay on screen until the stored rows of the new
+ * folder arrive. First row creates a folder; long press or MENU on a folder deletes it.
  */
 class BookmarksActivity : FragmentActivity() {
 
-    private lateinit var list: RecyclerView
+    private lateinit var folderList: RecyclerView
+    private lateinit var paneList: RecyclerView
     private lateinit var emptyView: TextView
-    private lateinit var adapter: FolderAdapter
-    private var synced = false
-    private var syncFailed = false
+    private lateinit var folderAdapter: FolderAdapter
+    private var paneAdapter: BookmarkCardAdapter? = null
+    private var foldersSynced = false
+    private var foldersFailed = false
+    private var paneFolder: Int? = null
+    private var paneSynced = false
+    private var paneFailed = false
+    private var pendingEnter = false
+    private var focusJob: Job? = null
+    private var paneJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_list)
+        setContentView(R.layout.activity_bookmarks)
         findViewById<TextView>(R.id.screen_title).setText(R.string.bookmarks_title)
-        list = findViewById(R.id.screen_list)
-        emptyView = findViewById(R.id.screen_empty)
-        list.layoutManager = GridLayoutManager(this, 4)
-        attachTouchFocusSync(list)
-        adapter = FolderAdapter()
-        list.adapter = adapter
-        adapter.setPlaceholders(PLACEHOLDERS)
+        folderList = findViewById(R.id.folder_list)
+        paneList = findViewById(R.id.pane_list)
+        emptyView = findViewById(R.id.pane_empty)
+        folderList.layoutManager = LinearLayoutManager(this)
+        paneList.layoutManager = GridLayoutManager(this, COLUMNS)
+        attachTouchFocusSync(folderList)
+        attachTouchFocusSync(paneList)
+        folderAdapter = FolderAdapter()
+        folderList.adapter = folderAdapter
+        folderAdapter.setPlaceholders(PLACEHOLDERS)
         open()
     }
 
@@ -65,35 +82,155 @@ class BookmarksActivity : FragmentActivity() {
                 val stream = app.localCatalog.listStream(FOLDERS_KEY, this)
                 launch {
                     stream.projection.collect {
-                        adapter.apply(it)
-                        render()
+                        folderAdapter.apply(it)
+                        renderFolders()
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 android.util.Log.e("TushflixBookmarks", "open stream failed", e)
-                syncFailed = true
+                foldersFailed = true
             }
-            syncFailed = syncFailed || syncFolders(app, Ttl.BOOKMARKS).isFailure
-            synced = true
-            render()
+            foldersFailed = foldersFailed || syncFolders(app, Ttl.BOOKMARKS).isFailure
+            foldersSynced = true
+            renderFolders()
         }
     }
 
-    private fun render() {
-        val empty = adapter.entries.isEmpty()
-        adapter.setPlaceholders(if (empty && !synced) PLACEHOLDERS else 0)
-        val showText = empty && synced
-        emptyView.visibility = if (showText) View.VISIBLE else View.GONE
-        if (showText) emptyView.setText(if (syncFailed) R.string.error_server else R.string.bookmarks_empty)
+    private fun renderFolders() {
+        val empty = folderAdapter.entries.isEmpty()
+        folderAdapter.setPlaceholders(if (empty && !foldersSynced) PLACEHOLDERS else 0)
+        val ids = folderAdapter.entries.map { it.apiId.toInt() }
+        val current = paneFolder
+        when {
+            ids.isEmpty() -> if (foldersSynced) clearPane()
+            current == null || current !in ids -> showFolder(ids.first())
+        }
+        renderPane()
+    }
+
+    private fun renderPane() {
+        val noFolders = folderAdapter.entries.isEmpty()
+        val paneEmpty = paneAdapter?.entries?.isEmpty() ?: true
+        val text = when {
+            noFolders && foldersSynced ->
+                if (foldersFailed) R.string.error_server else R.string.bookmarks_empty
+            !noFolders && paneFolder != null && paneSynced && paneEmpty ->
+                if (paneFailed) R.string.error_server else R.string.folder_empty
+            else -> null
+        }
+        emptyView.visibility = if (text != null) View.VISIBLE else View.GONE
+        if (text != null) emptyView.setText(text)
+    }
+
+    /** Focus on a folder row: the pane follows after the debounce, only when the folder differs. */
+    private fun onFolderFocused(folderId: Int) {
+        focusJob?.cancel()
+        if (!shouldSwapPane(paneFolder, folderId)) return
+        focusJob = lifecycleScope.launch {
+            delay(FOCUS_DEBOUNCE_MS)
+            showFolder(folderId)
+        }
+    }
+
+    /** Swaps the right pane to [folderId]: a new stream is opened, the list switches on its first delivery. */
+    private fun showFolder(folderId: Int) {
+        if (!shouldSwapPane(paneFolder, folderId)) return
+        val app = application as TushflixApp
+        paneFolder = folderId
+        paneSynced = false
+        paneFailed = false
+        paneJob?.cancel()
+        paneJob = lifecycleScope.launch {
+            DblayerStore.ready.await()
+            val next = BookmarkCardAdapter(
+                catalog = app.localCatalog,
+                columns = COLUMNS,
+                onOpen = ::openItem,
+                onRemove = ::confirmRemove,
+                onLeftEdge = ::focusOwningFolder,
+            )
+            try {
+                val stream = app.localCatalog.listStream(paneKey(folderId), this)
+                launch {
+                    stream.projection.collect {
+                        next.apply(it)
+                        showPane(next)
+                        renderPane()
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.e("TushflixBookmarks", "open pane stream failed folder=$folderId", e)
+                paneFailed = true
+            }
+            paneFailed = paneFailed || Prefetch.syncBookmarkItems(app, folderId, Ttl.BOOKMARKS).isFailure
+            paneSynced = true
+            showPane(next)
+            renderPane()
+        }
+    }
+
+    private fun showPane(next: BookmarkCardAdapter) {
+        if (paneAdapter === next) return
+        paneAdapter = next
+        paneList.adapter = next
+        if (pendingEnter) {
+            pendingEnter = false
+            focusFirstTile()
+        }
+    }
+
+    private fun clearPane() {
+        paneJob?.cancel()
+        paneFolder = null
+        paneAdapter = null
+        paneList.adapter = null
+    }
+
+    private fun focusFirstTile() {
+        paneList.post { paneList.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus() }
+    }
+
+    /** RIGHT or click on a folder row: into the tiles of that folder, once its pane is shown. */
+    private fun enterPane(folderId: Int?) {
+        focusJob?.cancel()
+        if (folderId == null || !shouldSwapPane(paneFolder, folderId)) {
+            focusFirstTile()
+            return
+        }
+        pendingEnter = true
+        showFolder(folderId)
+    }
+
+    /** LEFT from the first tile column: back to the row of the folder that owns the pane. */
+    private fun focusOwningFolder() {
+        val position = paneFolder?.let { folderAdapter.positionOf(it) } ?: return
+        val holder = folderList.findViewHolderForAdapterPosition(position)
+        if (holder != null) {
+            holder.itemView.requestFocus()
+            return
+        }
+        folderList.scrollToPosition(position)
+        folderList.post { folderList.findViewHolderForAdapterPosition(position)?.itemView?.requestFocus() }
+    }
+
+    private fun openItem(id: Int) {
+        startActivity(Intent(this, InfoActivity::class.java).apply { putExtra("item_id", id) })
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_MENU) {
-            val position = list.focusedPosition()
-            if (position != null && adapter.folderAt(position) != null) {
-                confirmDelete(adapter.folderAt(position)!!)
+            val tile = paneList.focusedPosition()?.let { paneAdapter?.cardAt(it) }
+            if (tile != null) {
+                confirmRemove(tile)
+                return true
+            }
+            val folder = folderList.focusedPosition()?.let { folderAdapter.folderAt(it) }
+            if (folder != null) {
+                confirmDelete(folder)
                 return true
             }
         }
@@ -160,31 +297,69 @@ class BookmarksActivity : FragmentActivity() {
         }
     }
 
+    private fun confirmRemove(entry: ListEntry) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.folder_remove_item)
+            .setPositiveButton(R.string.folder_remove_item) { _, _ -> removeItem(entry) }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    /** The stored tile goes first and the stream removes it from the screen; a REST failure restores it. */
+    private fun removeItem(entry: ListEntry) {
+        val app = application as TushflixApp
+        val folderId = paneFolder ?: return
+        lifecycleScope.launch {
+            withContext(NonCancellable) {
+                try {
+                    entry.destroy()
+                    app.apiClient.catalog.removeBookmarkItem(entry.apiId.toInt(), folderId)
+                    syncFolders(app, 0)
+                } catch (e: Exception) {
+                    android.util.Log.e("TushflixBookmarks", "remove item failed id=${entry.apiId}", e)
+                    Prefetch.syncBookmarkItems(app, folderId, 0)
+                    Toast.makeText(this@BookmarksActivity, R.string.error_server, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
     private inner class FolderAdapter : EntryAdapter<FolderAdapter.RowVH>(headerCount = 1) {
 
         inner class RowVH(view: View) : RecyclerView.ViewHolder(view) {
-            val title: TextView = view.findViewById(R.id.tile_title)
-            val meta: TextView = view.findViewById(R.id.tile_meta)
+            val title: TextView = view.findViewById(R.id.pane_row_title)
+            val meta: TextView = view.findViewById(R.id.pane_row_meta)
         }
 
         fun folderAt(position: Int): ListEntry? =
             if (isHeader(position) || isPlaceholder(position)) null else entryAt(position)
 
+        /** The adapter position of the folder row with [folderId], or -1. */
+        fun positionOf(folderId: Int): Int {
+            val index = entries.indexOfFirst { it.apiId.toInt() == folderId }
+            return if (index < 0) -1 else index + 1
+        }
+
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RowVH =
-            RowVH(LayoutInflater.from(parent.context).inflate(R.layout.card_folder_tile, parent, false))
+            RowVH(LayoutInflater.from(parent.context).inflate(R.layout.folder_pane_row, parent, false))
 
         override fun onBindViewHolder(holder: RowVH, position: Int) {
             val view = holder.itemView
             view.setOnClickListener(null)
             view.setOnLongClickListener(null)
+            view.setOnKeyListener(null)
+            view.onFocusChangeListener = null
             view.isClickable = false
             view.isFocusable = false
             holder.title.text = ""
             holder.meta.text = ""
+            holder.meta.visibility = View.VISIBLE
             when {
                 isHeader(position) -> {
                     holder.title.setText(R.string.folder_new)
+                    holder.meta.visibility = View.GONE
                     view.setOnClickListener { askNewFolder() }
+                    view.setOnKeyListener(rightKey { enterPane(null) })
                     view.isFocusable = true
                 }
                 isPlaceholder(position) -> Unit
@@ -192,25 +367,34 @@ class BookmarksActivity : FragmentActivity() {
                     val entry = entryAt(position)
                     val folder = (application as TushflixApp).localCatalog
                         .decode(entry.payload, Folder.serializer())
+                    val folderId = entry.apiId.toInt()
                     holder.title.text = folder.title.orEmpty()
                     holder.meta.text = getString(R.string.bookmarks_count, folder.count ?: 0)
-                    view.setOnClickListener {
-                        startActivity(Intent(this@BookmarksActivity, BookmarkActivity::class.java).apply {
-                            putExtra("folder_id", folder.id ?: 0)
-                            putExtra("folder_title", folder.title.orEmpty())
-                        })
-                    }
+                    view.setOnClickListener { enterPane(folderId) }
                     view.setOnLongClickListener {
                         confirmDelete(entry)
                         true
                     }
+                    view.setOnKeyListener(rightKey { enterPane(folderId) })
+                    view.setOnFocusChangeListener { _, focused -> if (focused) onFolderFocused(folderId) }
                     view.isFocusable = true
                 }
+            }
+        }
+
+        private fun rightKey(action: () -> Unit) = View.OnKeyListener { _, keyCode, event ->
+            if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && event.action == KeyEvent.ACTION_DOWN) {
+                action()
+                true
+            } else {
+                false
             }
         }
     }
 
     private companion object {
         const val PLACEHOLDERS = 3
+        const val COLUMNS = 4
+        const val FOCUS_DEBOUNCE_MS = 150L
     }
 }

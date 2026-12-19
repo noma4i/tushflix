@@ -56,6 +56,7 @@
     <string name="upload_channel_title">Tushflix</string>
     <string name="upload_channel_text">Фоновая загрузка файлов</string>
     <string name="bookmarks_count">%1$d шт.</string>
+    <string name="folder_empty">Папка пуста</string>
     <string name="folder_new">Новая папка</string>
     <string name="folder_new_hint">Название папки</string>
     <string name="folder_create">Создать</string>

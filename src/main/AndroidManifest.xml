@@ -115,11 +115,6 @@
             android:launchMode="singleTop" />
 
         <activity
-            android:name=".ui.BookmarkActivity"
-            android:exported="false"
-            android:launchMode="singleTop" />
-
-        <activity
             android:name=".ui.CollectionsActivity"
             android:exported="false"
             android:launchMode="singleTop" />

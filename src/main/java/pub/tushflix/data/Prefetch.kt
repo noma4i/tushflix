@@ -3,6 +3,7 @@ package pub.tushflix.data
 import android.util.Log
 import com.noma4i.dblayer.eq
 import com.noma4i.dblayer.models.HistoryEntry as DbHistoryEntry
+import com.noma4i.dblayer.models.ListEntry
 import com.noma4i.dblayer.models.ListMeta
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +31,9 @@ private const val BACKGROUND_REFRESH_MS = 15 * 60_000L
 /** A subtitle language as stored: the list needs a numeric id, the API id is the language code. */
 @Serializable
 data class SubtitleOption(val id: Long, val code: String, val title: String)
+
+/** The stored list of one bookmark folder: the right pane of the bookmarks screen reads it. */
+internal fun paneKey(folderId: Int): String = "bookmark:$folderId"
 
 /** True when the app was in the background for at least 15 minutes; null means it never went there. */
 internal fun shouldPrefetchOnStart(lastBackgroundAt: Long?, now: Long): Boolean =
@@ -67,6 +71,7 @@ object Prefetch {
         DblayerStore.ready.await()
         step("history") { syncHistoryFirstPage(app, 0) }
         step("bookmarks") { syncBookmarks(app, 0) }
+        step("bookmark folders") { syncAllBookmarkItems(app) }
         step("watching:serials") { syncWatching(app, "serials", 0) }
         step("watching:movies") { syncWatching(app, "movies", 0) }
         step("account:user") { syncUser(app, 0) }
@@ -94,6 +99,20 @@ object Prefetch {
             (app.apiClient.catalog.getBookmarks().items ?: emptyList())
                 .map { app.localCatalog.encode(it, Folder.serializer()) }
         }
+
+    /** Page 1 of one bookmark folder into the list [paneKey]; stored rows are kept when the fetch fails. */
+    suspend fun syncBookmarkItems(app: TushflixApp, folderId: Int, ttlMs: Long): Result<Unit> =
+        app.localCatalog.syncList(paneKey(folderId), ttlMs) {
+            (app.apiClient.catalog.getBookmarkItems(folderId, 1).items ?: emptyList())
+                .map { app.localCatalog.encode(it, Item.serializer()) }
+        }
+
+    /** Every stored folder in row order, one after another; a failed folder is logged and the next one runs. */
+    private suspend fun syncAllBookmarkItems(app: TushflixApp): Result<Unit> {
+        val folders = ListEntry.where(ListEntry.listKey eq BOOKMARKS_KEY).order(ListEntry.position.asc).read()
+        folders.forEach { step("bookmark:${it.apiId}") { syncBookmarkItems(app, it.apiId.toInt(), 0) } }
+        return Result.success(Unit)
+    }
 
     suspend fun syncWatching(app: TushflixApp, type: String, ttlMs: Long): Result<Unit> =
         app.localCatalog.syncList(watchingKey(type), ttlMs) {
