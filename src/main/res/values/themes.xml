@@ -26,6 +26,7 @@
 
     <style name="Theme.Tushflix.Launcher" parent="Theme.Tushflix">
         <item name="android:windowFullscreen">true</item>
+        <item name="android:windowBackground">@drawable/launch_splash</item>
     </style>
 
 </resources>
