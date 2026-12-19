@@ -4,16 +4,23 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
 import android.widget.TextView
 import androidx.annotation.LayoutRes
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import coil.load
 import pub.tushflix.R
 import pub.tushflix.model.Collection
 import pub.tushflix.model.Item
 import pub.tushflix.model.Posters
+import pub.tushflix.ui.components.CardWidth
+import pub.tushflix.ui.components.Component
+import pub.tushflix.ui.components.ComponentHolder
+import pub.tushflix.ui.components.ListRow
+import pub.tushflix.ui.components.ListRowModel
+import pub.tushflix.ui.components.PosterCard
+import pub.tushflix.ui.components.PosterCardModel
+import pub.tushflix.ui.components.WideTile
+import pub.tushflix.ui.components.WideTileModel
 
 /**
  * Keeps the focus highlight honest during touch scrolling: when a touch
@@ -49,38 +56,53 @@ class SimpleRowAdapter<T>(
     private val rows: List<T>,
     private val toRow: (T) -> Pair<String, String>,
     private val onClick: (Int) -> Unit,
-    @LayoutRes private val layout: Int = R.layout.folder_row,
+    @LayoutRes private val layout: Int? = null,
     private val maxWidthPx: Int = 0,
-) : RecyclerView.Adapter<SimpleRowAdapter.RowVH>() {
+) : RecyclerView.Adapter<ComponentHolder>() {
 
-    class RowVH(view: View) : RecyclerView.ViewHolder(view) {
-        val title: TextView = view.findViewById(R.id.row_title)
-        val meta: TextView = view.findViewById(R.id.row_meta)
-    }
+    private val component: Component<Pair<String, String>> = if (layout == null) ListRowPairs else LayoutPairs(layout)
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RowVH {
-        val view = LayoutInflater.from(parent.context).inflate(layout, parent, false)
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ComponentHolder {
+        val view = component.create(parent)
         if (maxWidthPx > 0) {
             val available = parent.width - parent.paddingLeft - parent.paddingRight
             if (available > maxWidthPx) view.layoutParams.width = maxWidthPx
         }
-        return RowVH(view)
+        return ComponentHolder(view)
     }
 
     override fun getItemCount(): Int = rows.size
 
-    override fun onBindViewHolder(holder: RowVH, position: Int) {
-        val (title, meta) = toRow(rows[position])
-        holder.title.text = title
-        holder.meta.text = meta
+    override fun onBindViewHolder(holder: ComponentHolder, position: Int) {
+        component.bind(holder.itemView, toRow(rows[position]))
         holder.itemView.setOnClickListener { onClick(position) }
+    }
+}
+
+/** Title and meta pair on the [ListRow] component: the meta is the subtitle. */
+private object ListRowPairs : Component<Pair<String, String>> {
+    private val row = ListRow()
+
+    override fun create(parent: ViewGroup): View = row.create(parent)
+
+    override fun bind(view: View, model: Pair<String, String>) =
+        row.bind(view, ListRowModel(key = model.first, title = model.first, subtitle = model.second))
+}
+
+/** Title and meta pair on a layout that holds `row_title` and `row_meta` (the filter rows). */
+private class LayoutPairs(@LayoutRes private val layout: Int) : Component<Pair<String, String>> {
+    override fun create(parent: ViewGroup): View = LayoutInflater.from(parent.context).inflate(layout, parent, false)
+
+    override fun bind(view: View, model: Pair<String, String>) {
+        view.findViewById<TextView>(R.id.row_title).text = model.first
+        view.findViewById<TextView>(R.id.row_meta).text = model.second
     }
 }
 
 /** Rows that are title and meta pairs already. */
 fun SimpleRowAdapter(
     rows: List<Pair<String, String>>,
-    @LayoutRes layout: Int = R.layout.folder_row,
+    @LayoutRes layout: Int? = null,
     maxWidthPx: Int = 0,
     onClick: (Int) -> Unit,
 ): SimpleRowAdapter<Pair<String, String>> = SimpleRowAdapter(rows, { it }, onClick, layout, maxWidthPx)
@@ -93,71 +115,58 @@ internal fun collectionImage(posters: Posters?): String? =
 class CollectionTilesAdapter(
     private val items: List<Collection>,
     private val onClick: (Int) -> Unit,
-) : RecyclerView.Adapter<CollectionTilesAdapter.TileVH>() {
+) : RecyclerView.Adapter<ComponentHolder>() {
 
-    class TileVH(view: View) : RecyclerView.ViewHolder(view) {
-        val image: ImageView = view.findViewById(R.id.tile_image)
-        val scrim: View = view.findViewById(R.id.tile_scrim)
-        val title: TextView = view.findViewById(R.id.tile_title)
-        val meta: TextView = view.findViewById(R.id.tile_meta)
-    }
+    private val tile = WideTile(CardWidth.FILL)
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): TileVH =
-        TileVH(LayoutInflater.from(parent.context).inflate(R.layout.card_collection_tile, parent, false))
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ComponentHolder = ComponentHolder(tile.create(parent))
 
     override fun getItemCount(): Int = items.size
 
-    override fun onBindViewHolder(holder: TileVH, position: Int) {
+    override fun onBindViewHolder(holder: ComponentHolder, position: Int) {
         val collection = items[position]
-        holder.title.text = collection.title.orEmpty()
-        holder.meta.text = holder.itemView.context.getString(R.string.collections_watchers, collection.watchers ?: 0)
-        val url = collectionImage(collection.posters)
-        if (url != null) {
-            holder.image.visibility = View.VISIBLE
-            holder.scrim.visibility = View.VISIBLE
-            holder.image.load(url) { crossfade(250) }
-        } else {
-            holder.image.setImageDrawable(null)
-            holder.image.visibility = View.GONE
-            holder.scrim.visibility = View.GONE
-        }
+        tile.bind(
+            holder.itemView,
+            WideTileModel(
+                key = collection.id ?: position,
+                imageUrl = collectionImage(collection.posters),
+                title = collection.title.orEmpty(),
+                meta = holder.itemView.context.getString(R.string.collections_watchers, collection.watchers ?: 0),
+            ),
+        )
         holder.itemView.setOnClickListener { onClick(position) }
     }
+
+    override fun onViewRecycled(holder: ComponentHolder) = tile.unbind(holder.itemView)
 }
 
 /** Vertical list of item cards: poster, title, year; click by item id. Reads [items] as given. */
 class ItemCardsAdapter(
     private val items: List<Item>,
     private val onClick: (Int) -> Unit,
-) : RecyclerView.Adapter<ItemCardsAdapter.CardVH>() {
+) : RecyclerView.Adapter<ComponentHolder>() {
 
-    inner class CardVH(view: View) : RecyclerView.ViewHolder(view) {
-        val poster: ImageView = view.findViewById(R.id.card_poster)
-        val title: TextView = view.findViewById(R.id.card_title)
-        val year: TextView = view.findViewById(R.id.card_year)
-    }
+    private val card = PosterCard(CardWidth.FILL)
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CardVH {
-        val view = LayoutInflater.from(parent.context)
-            .inflate(R.layout.card_item, parent, false)
-        return CardVH(view)
-    }
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ComponentHolder = ComponentHolder(card.create(parent))
 
     override fun getItemCount(): Int = items.size
 
-    override fun onBindViewHolder(holder: CardVH, position: Int) {
+    override fun onBindViewHolder(holder: ComponentHolder, position: Int) {
         val item = items[position]
-        holder.title.text = splitTitle(item.title).first
-        holder.year.text = item.year?.toString() ?: ""
-        val url = item.posters?.medium?.takeIf { it.isNotBlank() }
-            ?: item.posters?.small.orEmpty()
-        if (url.isNotBlank()) {
-            holder.poster.load(url) { crossfade(250) }
-        } else {
-            holder.poster.setImageResource(R.drawable.tv_banner)
-        }
+        card.bind(
+            holder.itemView,
+            PosterCardModel(
+                key = item.id ?: position,
+                posterUrl = posterUrlOf(item),
+                title = splitTitle(item.title).first,
+                meta = item.year?.toString(),
+            ),
+        )
         holder.itemView.setOnClickListener { onClick(item.id ?: 0) }
     }
+
+    override fun onViewRecycled(holder: ComponentHolder) = card.unbind(holder.itemView)
 }
 
 /** The adapter position of the row that holds focus, or null. */
