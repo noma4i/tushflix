@@ -2,14 +2,29 @@ package pub.tushflix.ui
 
 import android.content.pm.ActivityInfo
 import android.os.Bundle
+import android.graphics.Typeface
+import android.view.Gravity
 import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
+import androidx.activity.OnBackPressedCallback
+import androidx.annotation.OptIn
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
-import androidx.media3.ui.TrackSelectionView
+import androidx.media3.common.C
+import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.launch
+import java.util.Locale
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.databinding.ActivityPlayerBinding
@@ -22,14 +37,27 @@ import pub.tushflix.player.TushflixPlayer
  * Media3 PlayerView provides controls. Movie: plays item.videos[0].
  * Series: first season, first episode, or the video_id extra.
  */
+@OptIn(UnstableApi::class)
 class PlayerActivity : FragmentActivity() {
 
     companion object {
         private const val TAG = "TushflixPlayer"
+        private const val PANEL_WIDTH_DP = 480
+        private const val ROW_HEIGHT_DP = 52
+        private const val CHECK_MARK = "\u2713"
+
+        // Cyrillic stays out of code and strings.xml is closed for this task: audio section title and auto row.
+        private const val AUDIO_TITLE = "\u041E\u0437\u0432\u0443\u0447\u043A\u0430"
+        private const val AUTO_LABEL = "\u0410\u0432\u0442\u043E"
     }
 
     private lateinit var binding: ActivityPlayerBinding
     private var player: TushflixPlayer? = null
+    private lateinit var titleView: TextView
+    private var panel: View? = null
+    private val closePanelOnBack = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = closeTrackPanel()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,6 +66,8 @@ class PlayerActivity : FragmentActivity() {
 
         binding = ActivityPlayerBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        onBackPressedDispatcher.addCallback(this, closePanelOnBack)
+        setUpTitle()
 
         val app = application as TushflixApp
         player = TushflixPlayer(this, app.apiClient).apply {
@@ -55,6 +85,7 @@ class PlayerActivity : FragmentActivity() {
         val streamUrl = intent.getStringExtra("stream_url")
         if (!streamUrl.isNullOrBlank()) {
             // TV channel or direct stream: play without item details.
+            titleView.text = getString(R.string.tv_title)
             player?.play(
                 TushflixPlayer.PlaybackItem(itemId = 0, title = getString(R.string.tv_title)),
                 StreamUrls(http = streamUrl, hls = streamUrl, hls2 = streamUrl, hls4 = streamUrl),
@@ -64,6 +95,7 @@ class PlayerActivity : FragmentActivity() {
         val trailerUrl = intent.getStringExtra("trailer_url")
         if (!trailerUrl.isNullOrBlank()) {
             // Trailer mode: no videoId, so TushflixPlayer reports no marktime and writes no history.
+            titleView.text = getString(R.string.trailer_button)
             player?.play(
                 TushflixPlayer.PlaybackItem(itemId = 0, title = getString(R.string.trailer_button)),
                 StreamUrls(http = trailerUrl, hls = trailerUrl, hls2 = trailerUrl, hls4 = trailerUrl),
@@ -95,11 +127,13 @@ class PlayerActivity : FragmentActivity() {
     private fun startPlayback(item: Item) {
         val season = item.seasons?.firstOrNull()
         val videoId = intent.getIntExtra("video_id", 0)
-        val media = if (videoId > 0) {
+        val video = if (videoId > 0) {
             item.videos?.firstOrNull { it.id == videoId } ?: item.videos?.firstOrNull()
         } else {
             item.videos?.firstOrNull()
-        } ?: season?.episodes?.firstOrNull()
+        }
+        val media = video ?: season?.episodes?.firstOrNull()
+        titleView.text = playerTitle(item.title, if (video == null) media?.title else null)
         val file = media?.files?.maxByOrNull { it.height ?: 0 }
         val urls = file?.urls
 
@@ -124,54 +158,246 @@ class PlayerActivity : FragmentActivity() {
         )
     }
 
+    /** Title (local name, episode) top-left, shown together with the controller. */
+    private fun setUpTitle() {
+        titleView = TextView(this).apply {
+            setTextColor(ContextCompat.getColor(context, R.color.tushflix_text))
+            textSize = 22f
+            setTypeface(typeface, Typeface.BOLD)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(32), dp(24), dp(32), 0)
+        }
+        binding.playerView.overlayFrameLayout?.addView(
+            titleView,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.START,
+            ),
+        )
+        binding.playerView.setControllerVisibilityListener(
+            PlayerView.ControllerVisibilityListener { visibility ->
+                titleView.visibility = if (visibility == View.VISIBLE) View.VISIBLE else View.GONE
+            },
+        )
+        titleView.visibility = if (binding.playerView.isControllerFullyVisible) View.VISIBLE else View.GONE
+    }
+
     /**
-     * Track and quality picker: audio, subtitles and video renditions in one
-     * dialog (Media3 TrackSelectionView). Opened with the MENU key; the
-     * default controls settings menu only lists speed and audio.
+     * Track panel: quality, audio and subtitles in a right-side panel built
+     * from player.currentTracks. Opened and closed with the MENU key.
      */
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_MENU) {
-            showTrackDialog()
+            if (panel == null) openTrackPanel() else closeTrackPanel()
             return true
         }
         return super.onKeyDown(keyCode, event)
     }
 
-    private fun showTrackDialog() {
+    private fun openTrackPanel() {
         val p = player?.getPlayer() ?: return
-        val view = TrackSelectionView(this)
-        view.setAllowAdaptiveSelections(true)
-        view.setShowDisableOption(true)
-        view.setTrackNameProvider { format ->
-            format.label?.takeIf { it.isNotBlank() }
-                ?: format.language
-                ?: getString(R.string.tracks_title)
-        }
-        view.init(
-            p.currentTracks.groups,
-            true,
-            p.trackSelectionParameters.overrides,
-            Comparator { a, b -> (b.height ?: 0).compareTo(a.height ?: 0) },
-        ) { isDisabled, overrides ->
-            val builder = p.trackSelectionParameters.buildUpon()
-            builder.clearOverrides()
-            if (!isDisabled) {
-                overrides.values.forEach { override -> builder.addOverride(override) }
-            }
-            p.trackSelectionParameters = builder.build()
-        }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(R.string.tracks_title)
-            .setView(view)
-            .setPositiveButton(android.R.string.ok, null)
-            .create()
-        dialog.window?.setWindowAnimations(R.style.TushflixDialogAnim)
-        dialog.show()
+        val view = layoutInflater.inflate(R.layout.player_tracks_panel, null)
+        view.findViewById<TextView>(R.id.tracks_quality_title).setText(R.string.filter_quality_title)
+        view.findViewById<TextView>(R.id.tracks_audio_title).text = AUDIO_TITLE
+        view.findViewById<TextView>(R.id.tracks_text_title).setText(R.string.filter_subtitles_title)
+        addContentView(
+            view,
+            FrameLayout.LayoutParams(dp(PANEL_WIDTH_DP), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END),
+        )
+        panel = view
+        closePanelOnBack.isEnabled = true
+        populatePanel(view, p, null)
     }
+
+    private fun closeTrackPanel() {
+        val view = panel ?: return
+        (view.parent as? ViewGroup)?.removeView(view)
+        panel = null
+        closePanelOnBack.isEnabled = false
+        binding.playerView.requestFocus()
+    }
+
+    private class VideoOption(val height: Int, val isHdr: Boolean, val group: Tracks.Group, val index: Int)
+
+    /** Rebuilds the rows from the current tracks. Focus goes to [focusKey], else to the selected quality row. */
+    private fun populatePanel(root: View, p: Player, focusKey: String?) {
+        val tracks = p.currentTracks
+        val params = p.trackSelectionParameters
+        val rows = HashMap<String, View>()
+        var selectedQuality: View? = null
+
+        fun addRow(container: LinearLayout, key: String, label: String, selected: Boolean, onSelect: () -> Unit) {
+            val row = trackRow(label, selected) {
+                onSelect()
+                populatePanel(root, p, key)
+            }
+            container.addView(row)
+            rows[key] = row
+            if (selected && key.startsWith("q:")) selectedQuality = row
+        }
+
+        val quality = root.findViewById<LinearLayout>(R.id.tracks_quality_rows).apply { removeAllViews() }
+        val videoOverridden = params.overrides.values.any { it.type == C.TRACK_TYPE_VIDEO }
+        addRow(quality, "q:auto", AUTO_LABEL, !videoOverridden) {
+            p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                .build()
+        }
+        val options = tracks.groups
+            .filter { it.type == C.TRACK_TYPE_VIDEO }
+            .flatMap { group ->
+                (0 until group.length)
+                    .filter { group.isTrackSupported(it) }
+                    .map { index ->
+                        val format = group.getTrackFormat(index)
+                        VideoOption(format.height, isHdr(format.colorInfo), group, index)
+                    }
+            }
+            .filter { it.height > 0 }
+            .distinctBy { it.height to it.isHdr }
+            .sortedByDescending { it.height }
+        options.forEachIndexed { n, option ->
+            val selected = params.overrides[option.group.mediaTrackGroup]?.trackIndices?.contains(option.index) == true
+            val label = trackLabel(TrackKind.VIDEO, option.height, null, null, null, option.isHdr)
+            addRow(quality, "q:$n", label, selected) { overrideTrack(p, option.group, option.index) }
+        }
+
+        val audio = root.findViewById<LinearLayout>(R.id.tracks_audio_rows).apply { removeAllViews() }
+        var audioCount = 0
+        tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }.forEach { group ->
+            for (index in 0 until group.length) {
+                if (!group.isTrackSupported(index)) continue
+                val format = group.getTrackFormat(index)
+                val label = trackLabel(TrackKind.AUDIO, null, format.label, format.language, format.channelCount, false)
+                    .ifBlank { (audioCount + 1).toString() }
+                addRow(audio, "a:$audioCount", label, isSelected(group, index, params)) {
+                    overrideTrack(p, group, index)
+                }
+                audioCount++
+            }
+        }
+
+        val text = root.findViewById<LinearLayout>(R.id.tracks_text_rows).apply { removeAllViews() }
+        val textGroups = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
+        val textOff = params.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT) ||
+            textGroups.none { group -> (0 until group.length).any { isSelected(group, it, params) } }
+        addRow(text, "t:off", getString(R.string.settings_off), textOff) {
+            p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                .build()
+        }
+        var textCount = 0
+        textGroups.forEach { group ->
+            for (index in 0 until group.length) {
+                if (!group.isTrackSupported(index)) continue
+                val format = group.getTrackFormat(index)
+                val label = trackLabel(TrackKind.TEXT, null, format.label, format.language, null, false)
+                    .ifBlank { (textCount + 1).toString() }
+                addRow(text, "t:$textCount", label, !textOff && isSelected(group, index, params)) {
+                    overrideTrack(p, group, index)
+                }
+                textCount++
+            }
+        }
+
+        (focusKey?.let { rows[it] } ?: selectedQuality)?.requestFocus()
+    }
+
+    /** Applies one track of [group] as the override for its type; re-enables the type when it was disabled. */
+    private fun overrideTrack(p: Player, group: Tracks.Group, index: Int) {
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(group.type, false)
+            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, index))
+            .build()
+    }
+
+    /** A pending override wins over the player's own selection, which updates after the next tracks change. */
+    private fun isSelected(group: Tracks.Group, index: Int, params: androidx.media3.common.TrackSelectionParameters): Boolean {
+        val override = params.overrides[group.mediaTrackGroup]
+        if (override != null) return override.trackIndices.contains(index)
+        if (params.overrides.values.any { it.type == group.type }) return false
+        return group.isTrackSelected(index)
+    }
+
+    private fun isHdr(colorInfo: androidx.media3.common.ColorInfo?): Boolean {
+        val transfer = colorInfo?.colorTransfer
+        return transfer == C.COLOR_TRANSFER_ST2084 || transfer == C.COLOR_TRANSFER_HLG
+    }
+
+    private fun trackRow(label: String, selected: Boolean, onClick: () -> Unit): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isFocusable = true
+            background = ContextCompat.getDrawable(context, R.drawable.list_row_bg)
+            minimumHeight = dp(ROW_HEIGHT_DP)
+            setPadding(dp(16), 0, dp(16), 0)
+            setOnClickListener { onClick() }
+        }
+        row.addView(
+            TextView(this).apply {
+                text = label
+                textSize = 18f
+                setTextColor(ContextCompat.getColorStateList(context, R.color.list_row_text))
+                isDuplicateParentStateEnabled = true
+            },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        row.addView(
+            TextView(this).apply {
+                text = CHECK_MARK
+                textSize = 20f
+                setTextColor(ContextCompat.getColor(context, R.color.tushflix_accent))
+                visibility = if (selected) View.VISIBLE else View.INVISIBLE
+            },
+        )
+        return row
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
         player?.release()
         player = null
         super.onDestroy()
     }
+}
+
+internal enum class TrackKind { VIDEO, AUDIO, TEXT }
+
+/**
+ * Row label for one track. Video: "<height>p" plus " HDR". Audio and text: the
+ * track label, else the capitalized language name; audio adds ", 5.1" for 6
+ * channels. Blank result means the track has nothing to show.
+ */
+internal fun trackLabel(
+    kind: TrackKind,
+    height: Int?,
+    label: String?,
+    language: String?,
+    channels: Int?,
+    isHdr: Boolean,
+): String {
+    if (kind == TrackKind.VIDEO) {
+        if (height == null || height <= 0) return ""
+        return if (isHdr) "${height}p HDR" else "${height}p"
+    }
+    val base = label?.takeIf { it.isNotBlank() } ?: languageName(language)
+    if (base.isBlank()) return ""
+    return if (kind == TrackKind.AUDIO && channels == 6) "$base, 5.1" else base
+}
+
+private fun languageName(language: String?): String {
+    if (language.isNullOrBlank() || language == "und") return ""
+    val locale = Locale.getDefault()
+    return Locale(language).getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }
+}
+
+/** Overlay title: local name, plus the episode title when the item is a series. */
+internal fun playerTitle(itemTitle: String?, episodeTitle: String?): String {
+    val name = splitTitle(itemTitle).first
+    val episode = episodeTitle?.takeIf { it.isNotBlank() } ?: return name
+    return if (name.isBlank()) episode else "$name - $episode"
 }
