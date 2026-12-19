@@ -211,12 +211,16 @@ object Prefetch {
         val time = (entry.time ?: 0).toLong()
         val duration = entry.media?.duration ?: 0L
         val finished = item.finished == true
+        val lastSeen = parseLastSeen(entry.lastSeen)
         if (existing.isEmpty()) {
-            DbHistoryEntry.create(apiId, item.title, poster, year, time, duration, finished)
+            DbHistoryEntry.create(apiId, item.title, poster, year, time, duration, finished, lastSeen)
         } else {
             val row = existing[0]
-            if (row.time == time && row.duration == duration && row.finished == finished) return
-            row.update(apiId = apiId, time = time, duration = duration, finished = finished)
+            if (row.time == time && row.duration == duration && row.finished == finished && row.lastSeen == lastSeen) return
+            row.update(apiId = apiId, time = time, duration = duration, finished = finished, lastSeen = lastSeen)
         }
     }
 }
+
+/** Epoch seconds of the last view from the API `last_seen` field; 0 when missing or not a number. */
+internal fun parseLastSeen(raw: String?): Long = raw?.trim()?.toLongOrNull() ?: 0L

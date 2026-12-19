@@ -191,6 +191,7 @@ class HistoryActivity : FragmentActivity() {
         val time = row.time
         val duration = row.duration
         val finished = row.finished
+        val lastSeen = row.lastSeen
         lifecycleScope.launch {
             row.destroy()
             try {
@@ -199,7 +200,7 @@ class HistoryActivity : FragmentActivity() {
                 throw e
             } catch (e: Exception) {
                 android.util.Log.e("TushflixHistory", "clearItemHistory failed id=$apiId", e)
-                DbHistoryEntry.create(apiId, title, poster, year, time, duration, finished)
+                DbHistoryEntry.create(apiId, title, poster, year, time, duration, finished, lastSeen)
                 Toast.makeText(this@HistoryActivity, R.string.error_server, Toast.LENGTH_LONG).show()
             }
         }
