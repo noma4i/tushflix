@@ -10,7 +10,7 @@ import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
+import pub.tushflix.ui.components.ChoiceDialog
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
@@ -174,9 +174,7 @@ class HistoryActivity : FragmentActivity() {
     }
 
     private fun showRowMenu(row: DbHistoryEntry) {
-        AlertDialog.Builder(this)
-            .setItems(arrayOf(getString(R.string.history_remove))) { _, _ -> removeFromHistory(row) }
-            .show()
+        ChoiceDialog.single(this, null, listOf(getString(R.string.history_remove)), -1) { removeFromHistory(row) }
     }
 
     /** Local row first, then REST; a failed call recreates the row and shows the error toast. */

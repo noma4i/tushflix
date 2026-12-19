@@ -3,7 +3,6 @@ package pub.tushflix.ui
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
-import android.view.LayoutInflater
 import android.view.View
 import android.widget.Button
 import android.widget.TextView
@@ -29,6 +28,10 @@ import pub.tushflix.model.Device
 import pub.tushflix.model.DeviceSettings
 import pub.tushflix.model.SettingOption
 import pub.tushflix.model.User
+import pub.tushflix.ui.components.ChoiceDialog
+import pub.tushflix.ui.components.ListRow
+import pub.tushflix.ui.components.ListRowModel
+import pub.tushflix.ui.components.Trailing
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -40,6 +43,15 @@ import java.util.Locale
 private const val TAG = "TushflixSettings"
 private const val USER_KEY = Prefetch.USER_KEY
 private const val DEVICE_KEY = Prefetch.DEVICE_KEY
+private const val TOGGLE_COUNT = 5
+
+/** Toggle row: server label, on/off switch at the right edge. */
+internal fun toggleModel(key: Int, label: String, on: Boolean) =
+    ListRowModel(key = key, title = label, trailing = Trailing.TOGGLE, toggleOn = on)
+
+/** Choice row: server label, picked option as value, chevron. */
+internal fun listModel(key: Int, label: String, picked: String) =
+    ListRowModel(key = key, title = label, value = picked, trailing = Trailing.CHEVRON)
 
 class SettingsActivity : FragmentActivity() {
 
@@ -62,7 +74,7 @@ class SettingsActivity : FragmentActivity() {
         val with: (Values, Int) -> Values,
     )
 
-    private class ListRow(
+    private class ChoiceRow(
         val view: View,
         val label: (DeviceSettings) -> String,
         val choices: (DeviceSettings) -> List<Choice>,
@@ -76,7 +88,8 @@ class SettingsActivity : FragmentActivity() {
     private var settings: DeviceSettings? = null
     private var busy = false
     private val toggles = mutableListOf<ToggleRow>()
-    private val lists = mutableListOf<ListRow>()
+    private val lists = mutableListOf<ChoiceRow>()
+    private val rowComponent = ListRow()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -183,10 +196,9 @@ class SettingsActivity : FragmentActivity() {
         container.removeAllViews()
         toggles.clear()
         lists.clear()
-        val inflater = LayoutInflater.from(this)
 
         fun toggle(read: (DeviceSettings) -> SettingOption?, with: (Values, Int) -> Values) {
-            val view = inflater.inflate(R.layout.settings_toggle_row, container, false)
+            val view = rowComponent.create(container)
             val row = ToggleRow(view, read, with)
             view.setOnClickListener { onToggle(row) }
             container.addView(view)
@@ -198,8 +210,8 @@ class SettingsActivity : FragmentActivity() {
             choices: (DeviceSettings) -> List<Choice>,
             with: (Values, Int) -> Values,
         ) {
-            val view = inflater.inflate(R.layout.settings_list_row, container, false)
-            val row = ListRow(view, label, choices, with)
+            val view = rowComponent.create(container)
+            val row = ChoiceRow(view, label, choices, with)
             view.setOnClickListener { onList(row) }
             container.addView(view)
             lists += row
@@ -231,17 +243,13 @@ class SettingsActivity : FragmentActivity() {
 
     private fun bind() {
         val s = settings ?: return
-        for (row in toggles) {
+        toggles.forEachIndexed { index, row ->
             val option = row.read(s)
-            row.view.findViewById<TextView>(R.id.row_label).text = option?.label.orEmpty()
-            row.view.findViewById<TextView>(R.id.row_value).setText(
-                if (option?.value == 1) R.string.settings_on else R.string.settings_off,
-            )
+            rowComponent.bind(row.view, toggleModel(index, option?.label.orEmpty(), option?.value == 1))
         }
-        for (row in lists) {
-            row.view.findViewById<TextView>(R.id.row_label).text = row.label(s)
-            row.view.findViewById<TextView>(R.id.row_value).text =
-                row.choices(s).firstOrNull { it.selected }?.label.orEmpty()
+        lists.forEachIndexed { index, row ->
+            val picked = row.choices(s).firstOrNull { it.selected }?.label.orEmpty()
+            rowComponent.bind(row.view, listModel(TOGGLE_COUNT + index, row.label(s), picked))
         }
     }
 
@@ -261,20 +269,13 @@ class SettingsActivity : FragmentActivity() {
         apply(row.with(currentValues(s), if (now == 1) 0 else 1))
     }
 
-    private fun onList(row: ListRow) {
+    private fun onList(row: ChoiceRow) {
         val s = settings ?: return
         val choices = row.choices(s)
         if (choices.isEmpty()) return
-        AlertDialog.Builder(this)
-            .setTitle(row.label(s))
-            .setSingleChoiceItems(
-                choices.map { it.label }.toTypedArray(),
-                choices.indexOfFirst { it.selected },
-            ) { dialog, which ->
-                dialog.dismiss()
-                apply(row.with(currentValues(s), choices[which].id))
-            }
-            .show()
+        ChoiceDialog.single(this, row.label(s), choices.map { it.label }, choices.indexOfFirst { it.selected }) { which ->
+            apply(row.with(currentValues(s), choices[which].id))
+        }
     }
 
     /** Posts all 7 values. Failure keeps the previous state on screen and shows a toast. */

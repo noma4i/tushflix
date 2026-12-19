@@ -36,7 +36,6 @@
         <item name="android:textColorPrimary">@color/tushflix_text</item>
         <item name="android:textColorSecondary">@color/tushflix_text_muted</item>
         <item name="android:windowTitleStyle">@style/Widget.Tushflix.DialogTitle</item>
-        <item name="alertDialogStyle">@style/Widget.Tushflix.AlertDialog</item>
         <item name="buttonBarPositiveButtonStyle">@style/Widget.Tushflix.Button.Primary</item>
         <item name="buttonBarNegativeButtonStyle">@style/Widget.Tushflix.Button.Secondary</item>
         <item name="buttonBarNeutralButtonStyle">@style/Widget.Tushflix.Button.Secondary</item>
@@ -56,11 +55,5 @@
         <item name="android:textSize">20sp</item>
         <item name="android:textColor">@color/tushflix_focused</item>
         <item name="android:fontFamily">sans-serif-medium</item>
-    </style>
-
-    <style name="Widget.Tushflix.AlertDialog" parent="AlertDialog.AppCompat">
-        <item name="listItemLayout">@layout/dialog_item</item>
-        <item name="singleChoiceItemLayout">@layout/dialog_item_single_choice</item>
-        <item name="multiChoiceItemLayout">@layout/dialog_item_multi_choice</item>
     </style>
 </resources>

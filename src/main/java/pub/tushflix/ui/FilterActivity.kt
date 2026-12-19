@@ -5,7 +5,6 @@ import android.os.Bundle
 import android.util.Log
 import android.view.View
 import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
@@ -25,6 +24,11 @@ import pub.tushflix.data.Ttl
 import pub.tushflix.model.Genre
 import pub.tushflix.model.IdTitle
 import pub.tushflix.model.Item
+import pub.tushflix.ui.components.ChoiceDialog
+import pub.tushflix.ui.components.ComponentAdapter
+import pub.tushflix.ui.components.ListRow
+import pub.tushflix.ui.components.ListRowModel
+import pub.tushflix.ui.components.Trailing
 
 private const val TAG = "TushflixFilter"
 
@@ -36,6 +40,17 @@ internal fun filterResultsKey(
     countryId: Int?,
     subtitlesId: String?,
 ): String = "filter:$type:${genreId ?: "-"}:${quality ?: "-"}:${countryId ?: "-"}:${subtitlesId ?: "-"}"
+
+/** Pick rows: label left, picked value and chevron right; the last row (blank value) only shows the results. */
+internal fun filterModels(rows: List<Pair<String, String>>): List<ListRowModel> =
+    rows.mapIndexed { index, (label, value) ->
+        ListRowModel(
+            key = index,
+            title = label,
+            value = value,
+            trailing = if (value.isEmpty()) Trailing.NONE else Trailing.CHEVRON,
+        )
+    }
 
 /** Dictionary lists change no screen rows: the picker reads the applier items. */
 internal object NoNotifier : ListNotifier {
@@ -193,9 +208,8 @@ class FilterActivity : FragmentActivity() {
             getString(R.string.filter_subtitles_title) to (subtitlesTitle ?: any),
             getString(R.string.filter_show) to "",
         )
-        val maxWidth = (FILTER_ROW_MAX_WIDTH_DP * resources.displayMetrics.density).toInt()
-        list.adapter = SimpleRowAdapter(rows, R.layout.filter_row, maxWidth) { position ->
-            when (position) {
+        val adapter = ComponentAdapter(ListRow(), { it.key }, onClick = { model ->
+            when (model.key) {
                 0 -> pickType()
                 1 -> pickGenre()
                 2 -> pickQuality()
@@ -203,7 +217,9 @@ class FilterActivity : FragmentActivity() {
                 4 -> pickSubtitles()
                 else -> loadResults()
             }
-        }
+        })
+        list.adapter = adapter
+        adapter.submit(filterModels(rows))
     }
 
     private fun typeLabel(id: String): String = getString(TYPE_LABELS[TYPE_IDS.indexOf(id)])
@@ -269,13 +285,9 @@ class FilterActivity : FragmentActivity() {
     ) {
         val items = if (withAny) listOf(getString(R.string.filter_any)) + labels else labels
         val offset = if (withAny) 1 else 0
-        AlertDialog.Builder(this)
-            .setTitle(titleRes)
-            .setSingleChoiceItems(items.toTypedArray(), if (checked >= 0) checked + offset else 0) { dialog, which ->
-                dialog.dismiss()
-                onPick(which - offset)
-            }
-            .show()
+        ChoiceDialog.single(this, getString(titleRes), items, if (checked >= 0) checked + offset else 0) { which ->
+            onPick(which - offset)
+        }
     }
 
     private fun loadResults() {
@@ -347,7 +359,6 @@ class FilterActivity : FragmentActivity() {
     }
 
     private companion object {
-        const val FILTER_ROW_MAX_WIDTH_DP = 960
         val TYPE_IDS = listOf("movie", "serial", "3D", "concert", "documovie", "docuserial", "tvshow")
         val TYPE_LABELS = listOf(
             R.string.row_movies,

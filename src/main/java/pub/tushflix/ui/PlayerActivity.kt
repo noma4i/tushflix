@@ -40,7 +40,22 @@ import pub.tushflix.model.Item
 import pub.tushflix.model.StreamUrls
 import pub.tushflix.player.RELEASE_DELAY_MS
 import pub.tushflix.player.TushflixPlayer
+import pub.tushflix.ui.components.ListRow
+import pub.tushflix.ui.components.ListRowModel
+import pub.tushflix.ui.components.Trailing
 import pub.tushflix.player.shouldRelease
+
+/** Track panel row: a [value] makes a page entry row (value and chevron), else CHECK shows on the picked row. */
+internal fun trackRowModel(label: String, selected: Boolean, value: String?) = ListRowModel(
+    key = label,
+    title = label,
+    value = value,
+    trailing = when {
+        value != null -> Trailing.CHEVRON
+        selected -> Trailing.CHECK
+        else -> Trailing.NONE
+    },
+)
 
 /**
  * Fullscreen player (singleTop, excludeFromRecents, sensorLandscape).
@@ -53,10 +68,6 @@ class PlayerActivity : FragmentActivity() {
     companion object {
         private const val TAG = "TushflixPlayer"
         private const val PANEL_WIDTH_DP = 480
-        private const val TRACK_ROW_GAP_DP = 6
-        private const val ROW_HEIGHT_DP = 52
-        private const val CHECK_MARK = "\u2713"
-        private const val CHEVRON = "\u203A"
         private const val KEY_QUALITY_ENTRY = "quality"
         private const val KEY_SUBTITLES_ENTRY = "subtitles"
         private const val CONTROLLER_TIMEOUT_MS = 5000
@@ -593,7 +604,7 @@ class PlayerActivity : FragmentActivity() {
         root.findViewById<View>(R.id.tracks_quality_page).visibility = if (onQualityPage) View.VISIBLE else View.GONE
 
         fun addRow(container: LinearLayout, key: String, kind: TrackKind, label: String, selected: Boolean, onSelect: () -> Unit) {
-            val row = trackRow(label, selected) {
+            val row = trackRow(container, label, selected) {
                 onSelect()
                 finishPick(kind, label)
             }
@@ -635,7 +646,7 @@ class PlayerActivity : FragmentActivity() {
 
         val values = options.currentValues(getString(R.string.settings_off), getString(R.string.player_auto))
         val textEntry = root.findViewById<LinearLayout>(R.id.tracks_text_entry).apply { removeAllViews() }
-        val textEntryRow = trackRow(getString(R.string.filter_subtitles_title), false, values.subtitles) {
+        val textEntryRow = trackRow(textEntry, getString(R.string.filter_subtitles_title), false, values.subtitles) {
             panelPage = PanelPage.SUBTITLES
             populatePanel(root, p, null)
         }
@@ -643,7 +654,7 @@ class PlayerActivity : FragmentActivity() {
         rows[KEY_SUBTITLES_ENTRY] = textEntryRow
 
         val entry = root.findViewById<LinearLayout>(R.id.tracks_quality_entry).apply { removeAllViews() }
-        val entryRow = trackRow(getString(R.string.filter_quality_title), false, values.quality) {
+        val entryRow = trackRow(entry, getString(R.string.filter_quality_title), false, values.quality) {
             panelPage = PanelPage.QUALITY
             populatePanel(root, p, null)
         }
@@ -680,56 +691,12 @@ class PlayerActivity : FragmentActivity() {
     }
 
     /** Row with a check on the right. With [value]: the value and a chevron instead (page entry row). */
-    private fun trackRow(label: String, selected: Boolean, value: String? = null, onClick: () -> Unit): View {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            isFocusable = true
-            background = ContextCompat.getDrawable(context, R.drawable.list_row_bg)
-            minimumHeight = dp(ROW_HEIGHT_DP)
-            setPadding(dp(16), 0, dp(16), 0)
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { bottomMargin = dp(TRACK_ROW_GAP_DP) }
-            setOnClickListener { onClick() }
+    private fun trackRow(parent: ViewGroup, label: String, selected: Boolean, value: String? = null, onClick: () -> Unit): View {
+        val component = ListRow()
+        return component.create(parent).also {
+            component.bind(it, trackRowModel(label, selected, value))
+            it.setOnClickListener { onClick() }
         }
-        row.addView(
-            TextView(this).apply {
-                text = label
-                textSize = 18f
-                setTextColor(ContextCompat.getColorStateList(context, R.color.list_row_text))
-                isDuplicateParentStateEnabled = true
-            },
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-        )
-        if (value != null) {
-            row.addView(
-                TextView(this).apply {
-                    text = value
-                    textSize = 18f
-                    setTextColor(ContextCompat.getColor(context, R.color.tushflix_text_muted))
-                },
-            )
-            row.addView(
-                TextView(this).apply {
-                    text = CHEVRON
-                    textSize = 24f
-                    setTextColor(ContextCompat.getColor(context, R.color.tushflix_text_muted))
-                    setPadding(dp(12), 0, 0, 0)
-                },
-            )
-            return row
-        }
-        row.addView(
-            TextView(this).apply {
-                text = CHECK_MARK
-                textSize = 20f
-                setTextColor(ContextCompat.getColor(context, R.color.tushflix_accent))
-                visibility = if (selected) View.VISIBLE else View.INVISIBLE
-            },
-        )
-        return row
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

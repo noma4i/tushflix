@@ -10,7 +10,7 @@ import android.widget.Toast
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.widget.ImageView
-import androidx.appcompat.app.AlertDialog
+import pub.tushflix.ui.components.ChoiceDialog
 import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
@@ -311,16 +311,15 @@ class InfoActivity : FragmentActivity() {
             }
             val held = currentItem?.bookmarks.orEmpty().mapNotNull { it.id }.toSet()
             val checked = BooleanArray(folders.size) { folders[it].id in held }
-            AlertDialog.Builder(this@InfoActivity)
-                .setTitle(R.string.bookmark_pick_folder)
-                .setMultiChoiceItems(
-                    folders.map { it.title ?: "" }.toTypedArray(),
-                    checked,
-                ) { dialog, which, isChecked ->
-                    setBookmark(itemId, folders[which], isChecked, dialog as AlertDialog, which)
-                }
-                .setPositiveButton(android.R.string.ok, null)
-                .show()
+            ChoiceDialog.multi(
+                this@InfoActivity,
+                getString(R.string.bookmark_pick_folder),
+                folders.map { it.title ?: "" },
+                checked,
+                android.R.string.ok,
+            ) { which, isChecked, dialog ->
+                setBookmark(itemId, folders[which], isChecked, dialog, which)
+            }
         }
     }
 
@@ -338,7 +337,7 @@ class InfoActivity : FragmentActivity() {
     }
 
     /** Adds or removes the item in [folder]; the stored row refreshes after, a failure unchecks the box again. */
-    private fun setBookmark(itemId: Int, folder: Folder, add: Boolean, dialog: AlertDialog, position: Int) {
+    private fun setBookmark(itemId: Int, folder: Folder, add: Boolean, dialog: ChoiceDialog, position: Int) {
         val app = application as TushflixApp
         val folderId = folder.id ?: return
         lifecycleScope.launch {
@@ -350,7 +349,7 @@ class InfoActivity : FragmentActivity() {
                 throw e
             } catch (e: Exception) {
                 Log.e("TushflixBookmark", "set failed item=$itemId folder=$folderId add=$add", e)
-                dialog.listView?.setItemChecked(position, !add)
+                dialog.setChecked(position, !add)
                 Toast.makeText(this@InfoActivity, R.string.error_server, Toast.LENGTH_SHORT).show()
             }
         }
