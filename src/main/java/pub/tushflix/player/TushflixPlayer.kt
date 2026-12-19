@@ -232,7 +232,7 @@ class TushflixPlayer(
                 // Progress sync must never break playback.
                 return@launch
             }
-            writeThrough(metadata.itemId)
+            markStored(metadata.itemId)
         }
     }
 
@@ -250,16 +250,16 @@ class TushflixPlayer(
     }
 
     /**
-     * After a successful watch-state REST write: forces a refresh of the stored item row and marks
-     * the watching and history lists stale, so every open screen shows the server state. Failures
-     * are only logged.
+     * After a successful progress write, no network: the stored item row and the watching and
+     * history lists are marked stale; the next screen resume refetches them within its TTL rules.
+     * Failures are only logged.
      */
-    private suspend fun writeThrough(itemId: Int) {
+    private suspend fun markStored(itemId: Int) {
         try {
             val local = (context.applicationContext as TushflixApp).localCatalog
             DblayerStore.ready.await()
-            syncStoredItem(local, apiClient, itemId, 0L).exceptionOrNull()
-                ?.let { android.util.Log.w(TAG, "item refresh failed item=$itemId", it) }
+            local.markItemStale(itemId.toLong()).exceptionOrNull()
+                ?.let { android.util.Log.w(TAG, "mark item stale failed item=$itemId", it) }
             WATCH_STATE_KEYS.forEach { key ->
                 local.markStale(key).exceptionOrNull()
                     ?.let { android.util.Log.w(TAG, "mark stale failed key=$key", it) }
@@ -267,8 +267,23 @@ class TushflixPlayer(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            android.util.Log.w(TAG, "mark stale failed item=$itemId", e)
+        }
+    }
+
+    /** After a successful watched toggle: forces a refresh of the stored item row, then [markStored]. */
+    private suspend fun writeThrough(itemId: Int) {
+        try {
+            val local = (context.applicationContext as TushflixApp).localCatalog
+            DblayerStore.ready.await()
+            syncStoredItem(local, apiClient, itemId, 0L).exceptionOrNull()
+                ?.let { android.util.Log.w(TAG, "item refresh failed item=$itemId", it) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
             android.util.Log.w(TAG, "write-through failed item=$itemId", e)
         }
+        markStored(itemId)
     }
 
     fun toggleWatchlist(itemId: Int) {

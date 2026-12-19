@@ -22,6 +22,7 @@ import coil.load
 import kotlinx.coroutines.launch
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
+import pub.tushflix.data.Ttl
 import pub.tushflix.model.Episode
 import pub.tushflix.model.Item
 import pub.tushflix.model.Season
@@ -56,6 +57,19 @@ class SeasonActivity : FragmentActivity() {
         attachTouchFocusSync(list)
         (list.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         load()
+    }
+
+    private var resumedOnce = false
+
+    /** Back from the player: a stale stored row refetches, a fresh one stays; the stream rebinds. */
+    override fun onResume() {
+        super.onResume()
+        if (!resumedOnce) {
+            resumedOnce = true
+            return
+        }
+        val app = application as TushflixApp
+        if (itemId > 0) lifecycleScope.launch { syncStoredItem(app.localCatalog, app.apiClient, itemId, Ttl.ITEM) }
     }
 
     private fun load() {

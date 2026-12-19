@@ -41,7 +41,21 @@ class ISeeActivity : FragmentActivity() {
         lifecycleScope.launch {
             DblayerStore.ready.await()
             sections.forEach { it.start() }
+            started = true
         }
+    }
+
+    private var started = false
+    private var resumedOnce = false
+
+    /** Back from the player: a stale or marked list refetches, a fresh one stays. */
+    override fun onResume() {
+        super.onResume()
+        if (!resumedOnce) {
+            resumedOnce = true
+            return
+        }
+        if (started) sections.forEach { it.sync() }
     }
 
     private fun updateEmpty() {
@@ -126,8 +140,14 @@ class ISeeActivity : FragmentActivity() {
                     render()
                 }
             }
+            sync()
+        }
+
+        /** Fetches the list when it is stale (TTL or marked stale); the stream edits the cards. */
+        fun sync() {
+            val catalog = app.localCatalog
             lifecycleScope.launch {
-                val result = catalog.syncList(key, Ttl.WATCHING) {
+                val result = catalog.syncList("watching:$type", Ttl.WATCHING) {
                     app.apiClient.catalog.getWatching(type, 1).items.orEmpty()
                         .filter { (it.id ?: 0) > 0 }
                         .map { catalog.encode(it, Item.serializer()) }

@@ -90,6 +90,25 @@ class HistoryActivity : FragmentActivity() {
         }
     }
 
+    private var resumedOnce = false
+
+    /** Back from the player: a stale or marked history reloads from page 1, a fresh one stays. */
+    override fun onResume() {
+        super.onResume()
+        if (!resumedOnce) {
+            resumedOnce = true
+            return
+        }
+        if (loading || !firstLoadDone) return
+        lifecycleScope.launch {
+            val meta = ListMeta.where(ListMeta.listKey eq META_KEY).read().firstOrNull()
+            if (isStale(meta?.fetchedAt, System.currentTimeMillis(), Ttl.HISTORY)) {
+                page = 1
+                loadPage()
+            }
+        }
+    }
+
     private fun openStream() {
         val stream = Projected(AccountScope.current().stream(DbHistoryEntry.recent), DbHistoryEntry, lifecycleScope)
         lifecycleScope.launch {

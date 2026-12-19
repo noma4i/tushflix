@@ -67,6 +67,19 @@ class InfoActivity : FragmentActivity() {
     private var watchlistBusy = false
     private var watchlistOn = false
 
+    private var resumedOnce = false
+
+    /** Back from the player or another screen: a stale stored row refetches, a fresh one stays. */
+    override fun onResume() {
+        super.onResume()
+        if (!resumedOnce) {
+            resumedOnce = true
+            return
+        }
+        val itemId = intent.getIntExtra("item_id", 0)
+        if (itemId > 0) lifecycleScope.launch { syncStored(itemId, Ttl.ITEM) }
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
         handleSearchKey(event) || super.dispatchKeyEvent(event)
 

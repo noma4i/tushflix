@@ -140,6 +140,11 @@ class LocalCatalog(
         ListMeta.where(ListMeta.listKey eq key).read().firstOrNull()?.update(fetchedAt = 0L)
     }
 
+    /** Item counterpart of [markStale]: [CachedItem.fetchedAt] = 0 for [id], no-op when the item is not stored. */
+    suspend fun markItemStale(id: Long): Result<Unit> = attempt {
+        CachedItem.where(CachedItem.apiId eq id).read().firstOrNull()?.update(fetchedAt = 0L)
+    }
+
     private fun joinOrStart(key: String, block: suspend () -> Result<Unit>): Deferred<Result<Unit>> {
         val created = synchronized(inFlight) {
             inFlight[key]?.let { return@synchronized it to false }
