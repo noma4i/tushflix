@@ -27,4 +27,24 @@ class BookmarksPaneTest {
     fun sameFolderStays() {
         assertFalse(shouldSwapPane(3, 3))
     }
+
+    @Test
+    fun storedCountWinsOverServerCount() {
+        assertEquals(1, folderCountText(1, 2))
+    }
+
+    @Test
+    fun emptyStoredListShowsZero() {
+        assertEquals(0, folderCountText(0, 5))
+    }
+
+    @Test
+    fun serverCountIsUsedWhenNeverFetched() {
+        assertEquals(2, folderCountText(null, 2))
+    }
+
+    @Test
+    fun noCountAtAll() {
+        assertEquals(null, folderCountText(null, null))
+    }
 }

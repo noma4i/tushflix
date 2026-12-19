@@ -15,7 +15,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.noma4i.dblayer.eq
 import com.noma4i.dblayer.models.ListEntry
+import com.noma4i.dblayer.models.ListMeta
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -50,6 +52,7 @@ class BookmarksActivity : FragmentActivity() {
     private var paneAdapter: BookmarkCardAdapter? = null
     private var foldersSynced = false
     private var foldersFailed = false
+    private val storedCounts = HashMap<Int, Int>()
     private var paneFolder: Int? = null
     private var paneSynced = false
     private var paneFailed = false
@@ -102,12 +105,38 @@ class BookmarksActivity : FragmentActivity() {
         val empty = folderAdapter.entries.isEmpty()
         folderAdapter.setPlaceholders(if (empty && !foldersSynced) PLACEHOLDERS else 0)
         val ids = folderAdapter.entries.map { it.apiId.toInt() }
+        if (ids.isNotEmpty()) refreshCounts(ids)
         val current = paneFolder
         when {
             ids.isEmpty() -> if (foldersSynced) clearPane()
             current == null || current !in ids -> showFolder(ids.first())
         }
         renderPane()
+    }
+
+    /**
+     * Reads the stored size of the list [paneKey] of each folder that has a [ListMeta]. The server field
+     * `count` of the folder list is wrong, so the row shows this size; no meta = never fetched = no entry.
+     */
+    private fun refreshCounts(ids: List<Int>) {
+        lifecycleScope.launch {
+            DblayerStore.ready.await()
+            var changed = false
+            for (id in ids) {
+                val key = paneKey(id)
+                val stored = try {
+                    if (ListMeta.where(ListMeta.listKey eq key).read().isEmpty()) null
+                    else ListEntry.where(ListEntry.listKey eq key).read().size
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    android.util.Log.e("TushflixBookmarks", "count read failed folder=$id", e)
+                    null
+                }
+                if (stored != null && storedCounts.put(id, stored) != stored) changed = true
+            }
+            if (changed) folderAdapter.notifyItemRangeChanged(0, folderAdapter.itemCount)
+        }
     }
 
     private fun renderPane() {
@@ -159,6 +188,7 @@ class BookmarksActivity : FragmentActivity() {
                         next.apply(it)
                         showPane(next)
                         renderPane()
+                        if (paneSynced) refreshCounts(listOf(folderId))
                     }
                 }
             } catch (e: CancellationException) {
@@ -171,6 +201,7 @@ class BookmarksActivity : FragmentActivity() {
             paneSynced = true
             showPane(next)
             renderPane()
+            refreshCounts(listOf(folderId))
         }
     }
 
@@ -383,7 +414,10 @@ class BookmarksActivity : FragmentActivity() {
                     val folderId = entry.apiId.toInt()
                     view.isSelected = folderId == paneFolder
                     holder.title.text = folder.title.orEmpty()
-                    holder.meta.text = getString(R.string.bookmarks_count, folder.count ?: 0)
+                    holder.meta.text = getString(
+                        R.string.bookmarks_count,
+                        folderCountText(storedCounts[folderId], folder.count) ?: 0,
+                    )
                     view.setOnClickListener { enterPane(folderId) }
                     view.setOnLongClickListener {
                         confirmDelete(entry)
