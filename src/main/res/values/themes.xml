@@ -7,6 +7,8 @@
         <item name="android:colorBackground">@color/tushflix_background</item>
         <item name="android:windowBackground">@color/tushflix_background</item>
         <item name="android:windowAnimationStyle">@style/TushflixActivityAnim</item>
+        <item name="alertDialogTheme">@style/Theme.Tushflix.Dialog</item>
+        <item name="materialAlertDialogTheme">@style/Theme.Tushflix.Dialog</item>
     </style>
 
     <!-- Smooth screen transitions: slide + fade, no jumps. -->

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dialog item text: black on the focused white pill, white otherwise (W4.1). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="@color/tushflix_background" android:state_focused="true" />
+    <item android:color="@color/tushflix_background" android:state_selected="true" />
+    <item android:color="@color/tushflix_text" />
+</selector>

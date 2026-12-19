@@ -8,6 +8,8 @@
         <item name="browsePaddingStart">@dimen/home_content_start</item>
         <item name="browsePaddingEnd">@dimen/screen_margin_h</item>
         <item name="rowHeaderStyle">@style/Widget.Tushflix.RowHeader</item>
+        <item name="alertDialogTheme">@style/Theme.Tushflix.Dialog</item>
+        <item name="materialAlertDialogTheme">@style/Theme.Tushflix.Dialog</item>
     </style>
 
     <!-- Row header: 18sp white medium. -->

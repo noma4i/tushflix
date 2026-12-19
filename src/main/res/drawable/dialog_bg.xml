@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dialog window: card_bg panel, 16 dp corners (W4.1). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/tushflix_card_bg" />
+    <corners android:radius="16dp" />
+</shape>

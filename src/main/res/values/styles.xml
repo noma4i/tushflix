@@ -25,4 +25,32 @@
     <style name="Widget.Tushflix.Button.Secondary">
         <item name="backgroundTint">@color/button_bg_secondary</item>
     </style>
+
+    <!-- AlertDialog (W4.1): card_bg panel, 16 dp corners, custom item layouts, themed buttons. -->
+    <style name="Theme.Tushflix.Dialog" parent="Theme.MaterialComponents.Dialog.Alert">
+        <item name="colorPrimary">@color/tushflix_accent</item>
+        <item name="colorAccent">@color/tushflix_accent</item>
+        <item name="colorOnPrimary">@color/tushflix_text</item>
+        <item name="android:windowBackground">@drawable/dialog_bg</item>
+        <item name="android:windowAnimationStyle">@style/TushflixDialogAnim</item>
+        <item name="android:textColorPrimary">@color/tushflix_text</item>
+        <item name="android:textColorSecondary">@color/tushflix_text_muted</item>
+        <item name="android:windowTitleStyle">@style/Widget.Tushflix.DialogTitle</item>
+        <item name="alertDialogStyle">@style/Widget.Tushflix.AlertDialog</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.Tushflix.Button.Primary</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.Tushflix.Button.Secondary</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Widget.Tushflix.Button.Secondary</item>
+    </style>
+
+    <style name="Widget.Tushflix.DialogTitle" parent="RtlOverlay.DialogWindowTitle.AppCompat">
+        <item name="android:textSize">20sp</item>
+        <item name="android:textColor">@color/tushflix_focused</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+
+    <style name="Widget.Tushflix.AlertDialog" parent="AlertDialog.AppCompat">
+        <item name="listItemLayout">@layout/dialog_item</item>
+        <item name="singleChoiceItemLayout">@layout/dialog_item_single_choice</item>
+        <item name="multiChoiceItemLayout">@layout/dialog_item_multi_choice</item>
+    </style>
 </resources>
