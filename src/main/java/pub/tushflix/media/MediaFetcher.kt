@@ -40,9 +40,8 @@ private val pumps = CoroutineScope(SupervisorJob() + Dispatchers.IO)
  */
 class HttpFetcher(client: OkHttpClient = Network.client) : Fetcher {
 
-    // Own dispatcher: the Coil client shares Network.client and parks its calls in
-    // MediaLayerInterceptor while the core fetches. Queued behind them on one
-    // dispatcher, a core fetch never starts and the core runs out of slots.
+    // Own dispatcher: core fetches never queue behind app API calls on the shared
+    // Network.client dispatcher, so the core does not run out of download slots.
     private val client = client.newBuilder()
         .dispatcher(Dispatcher().apply {
             maxRequests = MAX_REQUESTS
