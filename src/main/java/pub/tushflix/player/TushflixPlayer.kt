@@ -7,7 +7,10 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.CoroutineScope
@@ -19,6 +22,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import pub.tushflix.api.ApiClient
 import pub.tushflix.model.StreamUrls
+import pub.tushflix.net.Network
 import java.util.Locale
 import kotlin.math.abs
 
@@ -86,7 +90,13 @@ class TushflixPlayer(
             .setBufferDurationsMs(MIN_BUFFER_MS, MAX_BUFFER_MS, 5_000, 10_000)
             .build()
 
+        val dataSourceFactory = DefaultDataSource.Factory(
+            context,
+            OkHttpDataSource.Factory(Network.client),
+        )
+
         player = ExoPlayer.Builder(context, renderers)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
             .setAudioAttributes(audioAttributes, true)
             .setLoadControl(loadControl)
             .build()

@@ -4,12 +4,13 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import io.ktor.client.*
-import io.ktor.client.engine.android.*
+import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.*
 import io.ktor.http.*
 import kotlinx.serialization.json.Json
+import pub.tushflix.net.Network
 import io.ktor.serialization.kotlinx.json.json
 
 /**
@@ -27,7 +28,8 @@ class ApiClient private constructor(private val context: Context) {
     @Volatile
     private var authToken: String? = null
 
-    private fun newClient(withAuth: Boolean): HttpClient = HttpClient(Android) {
+    private fun newClient(withAuth: Boolean): HttpClient = HttpClient(OkHttp) {
+        engine { preconfigured = Network.client }
         install(ContentNegotiation) { json(json) }
         if (withAuth) {
             defaultRequest {

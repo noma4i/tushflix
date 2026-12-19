@@ -21,7 +21,7 @@ import com.noma4i.medialayer.SettingsStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
+import pub.tushflix.net.Network
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
@@ -106,7 +106,7 @@ object MediaLayerSetup {
 /** Network transport for the core: okhttp, cache owned by MediaLayer. */
 class HttpFetcher : Fetcher {
 
-    private val client = OkHttpClient()
+    private val client = Network.client.newBuilder().build()
 
     override suspend fun fetch(request: FetchRequest): FetchResponse = withContext(Dispatchers.IO) {
         val builder = Request.Builder().url(request.url)
@@ -170,7 +170,7 @@ object Images {
     fun init(app: Application) {
         loader = ImageLoader(app).newBuilder()
             .okHttpClient(
-                OkHttpClient.Builder()
+                Network.client.newBuilder()
                     .addInterceptor(MediaLayerInterceptor())
                     .build(),
             )

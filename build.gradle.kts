@@ -111,11 +111,13 @@ dependencies {
 
     // Image loading (posters)
     implementation("io.coil-kt:coil:2.7.0")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.squareup.okhttp3:okhttp:5.5.0")
+    implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:5.5.0")
 
     // Media3 ExoPlayer + UI (HLS module: .m3u8 playback)
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
+    implementation("androidx.media3:media3-datasource-okhttp:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
 
     // MediaLayer: owner media library for images and video streaming.
@@ -130,7 +132,7 @@ dependencies {
     implementation("androidx.compose.runtime:runtime:1.7.6")
 
     // Ktor client + kotlinx.serialization
-    implementation("io.ktor:ktor-client-android:3.0.3")
+    implementation("io.ktor:ktor-client-okhttp:3.0.3")
     implementation("io.ktor:ktor-client-content-negotiation:3.0.3")
     implementation("io.ktor:ktor-serialization-kotlinx-json:3.0.3")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.0")

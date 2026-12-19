@@ -8,11 +8,11 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.api.ApiClient
+import pub.tushflix.net.Network
 import java.util.concurrent.TimeUnit
 
 /**
@@ -23,7 +23,7 @@ class SpeedtestActivity : FragmentActivity() {
     private lateinit var apiRow: TextView
     private lateinit var cdnRow: TextView
     private lateinit var runButton: Button
-    private val client = OkHttpClient.Builder()
+    private val client = Network.client.newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
