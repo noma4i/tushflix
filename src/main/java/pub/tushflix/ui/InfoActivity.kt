@@ -120,6 +120,12 @@ class InfoActivity : FragmentActivity() {
             })
         }
 
+        bindActionLabel(binding.btnBookmark) { getString(R.string.add_bookmark) }
+        bindActionLabel(binding.btnWatchlist) {
+            getString(if (watchlistOn) R.string.watchlist_remove else R.string.watchlist_add)
+        }
+        bindActionLabel(binding.btnComments) { getString(R.string.comments_title) }
+
         similarAdapter = SimilarCardsAdapter(similarApplier.items) { id -> openItem(id) }
         binding.similarList.layoutManager =
             LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
@@ -254,7 +260,33 @@ class InfoActivity : FragmentActivity() {
 
     private fun showWatchlist(on: Boolean) {
         watchlistOn = on
-        binding.btnWatchlist.setText(if (on) R.string.watchlist_remove else R.string.watchlist_add)
+        val button = binding.btnWatchlist
+        val label = getString(if (on) R.string.watchlist_remove else R.string.watchlist_add)
+        button.contentDescription = label
+        // In the watchlist: accent fill when idle; focus stays white with a black icon.
+        val idle = if (on) R.color.tushflix_accent else R.color.tushflix_chip_bg
+        button.backgroundTintList = android.content.res.ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()),
+            intArrayOf(getColor(R.color.tushflix_focused), getColor(idle)),
+        )
+        if (button.isFocused) showActionLabel(button, label)
+    }
+
+    /** Shows the shared label pill above [button] while it holds focus. */
+    private fun bindActionLabel(button: View, label: () -> String) {
+        button.setOnFocusChangeListener { _, focused ->
+            if (focused) showActionLabel(button, label()) else binding.actionLabel.visibility = View.GONE
+        }
+    }
+
+    private fun showActionLabel(button: View, text: String) {
+        val pill = binding.actionLabel
+        pill.text = text
+        pill.visibility = View.INVISIBLE
+        pill.post {
+            pill.translationX = button.x + button.width / 2f - pill.width / 2f
+            pill.visibility = View.VISIBLE
+        }
     }
 
     private fun showFolderPicker() {

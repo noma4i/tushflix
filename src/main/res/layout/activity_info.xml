@@ -50,7 +50,7 @@
             android:id="@+id/info_column"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="0.55"
+            android:layout_weight="0.44"
             android:orientation="vertical">
 
             <TextView
@@ -254,12 +254,37 @@
         </LinearLayout>
         </LinearLayout>
 
-        <LinearLayout
-            android:layout_width="wrap_content"
+        <FrameLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:clipChildren="false"
+            android:clipToPadding="false">
+
+            <!-- One label pill above the focused icon button; positioned in InfoActivity. -->
+            <TextView
+                android:id="@+id/action_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|start"
+                android:background="@drawable/action_label_bg"
+                android:paddingStart="12dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="4dp"
+                android:singleLine="true"
+                android:textColor="@color/tushflix_text"
+                android:textSize="14sp"
+                android:translationY="-34dp"
+                android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/action_row"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:clipChildren="false"
             android:clipToPadding="false"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
@@ -303,31 +328,47 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_bookmark"
                 style="@style/Widget.Tushflix.Button.Secondary"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:layout_marginStart="12dp"
-                android:text="@string/add_bookmark"
-                app:icon="@drawable/ic_bookmark_add" />
+                android:contentDescription="@string/add_bookmark"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                app:cornerRadius="24dp"
+                app:icon="@drawable/ic_bookmark_add"
+                app:iconPadding="0dp"
+                app:iconSize="24dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_watchlist"
                 style="@style/Widget.Tushflix.Button.Secondary"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:layout_marginStart="12dp"
-                android:text="@string/watchlist_add"
+                android:contentDescription="@string/watchlist_add"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
                 android:visibility="gone"
-                app:icon="@drawable/ic_nav_watching" />
+                app:cornerRadius="24dp"
+                app:icon="@drawable/ic_nav_watching"
+                app:iconPadding="0dp"
+                app:iconSize="24dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_comments"
                 style="@style/Widget.Tushflix.Button.Secondary"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:layout_marginStart="12dp"
-                android:text="@string/comments_title"
-                app:icon="@drawable/ic_comments" />
+                android:contentDescription="@string/comments_title"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                app:cornerRadius="24dp"
+                app:icon="@drawable/ic_comments"
+                app:iconPadding="0dp"
+                app:iconSize="24dp" />
         </LinearLayout>
+        </FrameLayout>
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/similar_list"
