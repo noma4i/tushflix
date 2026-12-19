@@ -20,6 +20,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
+import pub.tushflix.data.Prefetch
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.api.DeviceCode
@@ -149,6 +150,7 @@ class ActivateActivity : FragmentActivity() {
             // Device notify/info is best effort; tokens are saved either way.
         }
         app.authRepository.saveTokens(token, deviceId)
+        Prefetch.start(app)
         startActivity(Intent(this, RootActivity::class.java))
         finish()
     }
