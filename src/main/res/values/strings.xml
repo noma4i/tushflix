@@ -55,6 +55,12 @@
     <string name="settings_sub_none">Без подписки</string>
     <string name="settings_version">Версия %1$s</string>
     <string name="settings_logout">Выйти из аккаунта</string>
+    <string name="settings_on">Вкл</string>
+    <string name="settings_off">Выкл</string>
+    <string name="settings_unlink">Отвязать устройство</string>
+    <string name="settings_unlink_confirm">Отвязать это устройство от аккаунта?</string>
+    <string name="settings_unlink_yes">Отвязать</string>
+    <string name="settings_cancel">Отмена</string>
 
     <!-- Seasons, episodes, comments, watching, filter, speedtest -->
     <string name="seasons_title">Сезоны</string>

@@ -80,7 +80,7 @@ data class ServerOption(
     @SerialName("id") val id: Int? = 0,
     @SerialName("label") val label: String? = "",
     @SerialName("description") val description: String? = "",
-    @SerialName("selected") val selected: Boolean? = false
+    @SerialName("selected") val selected: Int? = 0
 )
 
 @Serializable
