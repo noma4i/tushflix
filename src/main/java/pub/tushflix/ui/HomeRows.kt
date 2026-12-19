@@ -6,14 +6,38 @@ import pub.tushflix.model.Item
 /** Fixed top-to-bottom order of the main screen rows. */
 val ROW_TYPES = listOf("movie", "serial", "3D", "concert", "documovie", "docuserial", "tvshow")
 
-/**
- * Index where a row of [type] goes, given the row types already shown ([loaded], in screen order).
- * Rows load in parallel and finish in any order; the result keeps [ROW_TYPES] order.
- */
-fun rowInsertIndex(loaded: List<String>, type: String): Int {
-    val rank = ROW_TYPES.indexOf(type)
-    return loaded.count { ROW_TYPES.indexOf(it) < rank }
+/** A shortcut row: `items/<shortcut>?type=<type>`, stored under the list key `shortcut:<shortcut>:<type>`. */
+data class ShortcutRow(val shortcut: String, val type: String) {
+    val key: String = "shortcut:$shortcut:$type"
 }
+
+/** Shortcut rows above the type rows, spec 09 P9.1. */
+val SHORTCUT_ROWS = listOf(
+    ShortcutRow("fresh", "movie"),
+    ShortcutRow("popular", "movie"),
+    ShortcutRow("hot", "serial"),
+)
+
+/** List key of the type row of [type]. */
+fun homeKey(type: String): String = "home:$type"
+
+/** List keys of all rows in screen order: shortcut rows, then one row per type. */
+val ROW_KEYS: List<String> = SHORTCUT_ROWS.map { it.key } + ROW_TYPES.map(::homeKey)
+
+/**
+ * Index where the row of [key] goes, given the keys already shown ([loaded], in screen order).
+ * Rows deliver in any order; the result keeps [ROW_KEYS] order.
+ */
+fun rowInsertIndex(loaded: List<String>, key: String): Int {
+    val rank = ROW_KEYS.indexOf(key)
+    return loaded.count { ROW_KEYS.indexOf(it) < rank }
+}
+
+/** Marks a placeholder card: [PosterCardPresenter] draws the card background and nothing else. */
+object PlaceholderCard
+
+/** Placeholder cards in the row shown while no list is stored, spec 08 L3.1. */
+const val PLACEHOLDER_CARDS = 7
 
 private const val META_SEPARATOR = "  \u00b7  "
 private const val META_GENRES = 3

@@ -6,12 +6,24 @@ import org.junit.Test
 class HomeRowsTest {
 
     @Test
-    fun rowsFinishingInReverseOrderEndInRowTypesOrder() {
+    fun rowsFinishingInReverseOrderEndInRowKeysOrder() {
         val screen = mutableListOf<String>()
-        ROW_TYPES.reversed().forEach { type ->
-            screen.add(rowInsertIndex(screen, type), type)
+        ROW_KEYS.reversed().forEach { key ->
+            screen.add(rowInsertIndex(screen, key), key)
         }
-        assertEquals(ROW_TYPES, screen)
+        assertEquals(ROW_KEYS, screen)
+    }
+
+    @Test
+    fun shortcutRowsComeBeforeTypeRows() {
+        assertEquals(
+            listOf(
+                "shortcut:fresh:movie", "shortcut:popular:movie", "shortcut:hot:serial",
+                "home:movie", "home:serial", "home:3D", "home:concert",
+                "home:documovie", "home:docuserial", "home:tvshow",
+            ),
+            ROW_KEYS,
+        )
     }
 
     @Test

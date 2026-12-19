@@ -32,7 +32,8 @@ class PosterCardPresenter : Presenter() {
         val url = data?.posters?.medium?.takeIf { it.isNotBlank() }
             ?: data?.posters?.small.orEmpty()
         fallback.text = data?.title.orEmpty()
-        fallback.isVisible = url.isBlank()
+        // A placeholder card (not an Item) is the bare card background: no title text.
+        fallback.isVisible = data != null && url.isBlank()
         if (url.isBlank()) {
             poster.setImageDrawable(null)
         } else {
