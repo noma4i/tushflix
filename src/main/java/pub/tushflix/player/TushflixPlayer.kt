@@ -61,6 +61,7 @@ class TushflixPlayer(
         private const val SEEK_INCREMENT_MS = 10_000L
         private const val MIN_BUFFER_MS = 10_000
         private const val MAX_BUFFER_MS = 30_000
+        private const val TARGET_BUFFER_BYTES = 64 * 1024 * 1024
     }
 
     enum class State { IDLE, LOADING, BUFFERING, PLAYING, PAUSED, ERROR, COMPLETED }
@@ -95,6 +96,9 @@ class TushflixPlayer(
 
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(MIN_BUFFER_MS, MAX_BUFFER_MS, 5_000, 10_000)
+            .setTargetBufferBytes(TARGET_BUFFER_BYTES)
+            .setPrioritizeTimeOverSizeThresholds(false)
+            .setBackBuffer(0, false)
             .build()
 
         val dataSourceFactory = DefaultDataSource.Factory(
@@ -103,7 +107,9 @@ class TushflixPlayer(
         )
 
         player = ExoPlayer.Builder(context, renderers)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(dataSourceFactory).setLoadErrorHandlingPolicy(NetworkRetryPolicy()),
+            )
             .setAudioAttributes(audioAttributes, true)
             .setSeekBackIncrementMs(SEEK_INCREMENT_MS)
             .setSeekForwardIncrementMs(SEEK_INCREMENT_MS)
