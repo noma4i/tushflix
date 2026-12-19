@@ -49,6 +49,14 @@
     <string name="upload_channel_title">Tushflix</string>
     <string name="upload_channel_text">Фоновая загрузка файлов</string>
     <string name="bookmarks_count">%1$d шт.</string>
+    <string name="folder_new">Новая папка</string>
+    <string name="folder_new_hint">Название папки</string>
+    <string name="folder_create">Создать</string>
+    <string name="folder_delete">Удалить папку</string>
+    <string name="folder_delete_confirm">Удалить папку «%1$s»?</string>
+    <string name="folder_remove_item">Убрать из папки</string>
+    <string name="dialog_cancel">Отмена</string>
+    <string name="dialog_delete">Удалить</string>
     <string name="collections_empty">Подборок нет</string>
     <string name="collections_watchers">%1$d смотрят</string>
     <string name="tv_empty">Каналы недоступны</string>

@@ -9,6 +9,9 @@ import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
+import com.noma4i.dblayer.ListEdit
+import com.noma4i.dblayer.ListProjection
+import com.noma4i.dblayer.models.ListEntry
 import pub.tushflix.R
 import pub.tushflix.model.Item
 
@@ -97,4 +100,128 @@ class ItemCardsAdapter(
         }
         holder.itemView.setOnClickListener { onClick(item.id ?: 0) }
     }
+}
+
+/**
+ * Adapter over the [ListEntry] rows of one DBlayer stream. A delivery is applied in place with
+ * notifyItemInserted/Removed/Moved/Changed; [headerCount] fixed rows stay before the entries.
+ * While no entry is stored, [setPlaceholders] shows empty card blocks.
+ */
+abstract class EntryAdapter<VH : RecyclerView.ViewHolder>(
+    private val headerCount: Int = 0,
+) : RecyclerView.Adapter<VH>() {
+
+    val entries = mutableListOf<ListEntry>()
+    private var placeholders = 0
+    private var revision: Long? = null
+
+    protected fun isHeader(position: Int) = position < headerCount
+
+    protected fun isPlaceholder(position: Int) = position >= headerCount && entries.isEmpty()
+
+    protected fun entryAt(position: Int): ListEntry = entries[position - headerCount]
+
+    override fun getItemCount(): Int = headerCount + if (entries.isEmpty()) placeholders else entries.size
+
+    override fun getItemViewType(position: Int): Int = when {
+        isHeader(position) -> VIEW_HEADER
+        isPlaceholder(position) -> VIEW_PLACEHOLDER
+        else -> VIEW_ENTRY
+    }
+
+    /** Shows [count] placeholder rows while [entries] is empty; 0 hides them. */
+    fun setPlaceholders(count: Int) {
+        val shown = if (entries.isEmpty()) placeholders else 0
+        placeholders = count
+        val now = if (entries.isEmpty()) count else 0
+        when {
+            now > shown -> notifyItemRangeInserted(headerCount + shown, now - shown)
+            now < shown -> notifyItemRangeRemoved(headerCount + now, shown - now)
+        }
+    }
+
+    /** Applies the last delivery of [projection]: its edits when they continue from the rows held, else a row diff. */
+    fun apply(projection: ListProjection<ListEntry>) {
+        val newRevision = projection.revision ?: return
+        if (newRevision == revision) return
+        val continues = projection.base == null || projection.base == revision
+        revision = newRevision
+        if (entries.isEmpty() && projection.rows.isNotEmpty()) setPlaceholders(0)
+        if (continues && replay(projection.lastEdits) && sameRows(projection.rows)) return
+        reconcile(projection.rows)
+    }
+
+    private fun replay(edits: List<ListEdit<ListEntry>>): Boolean {
+        for (edit in edits) {
+            when (edit) {
+                is ListEdit.Insert -> {
+                    if (edit.index !in 0..entries.size) return false
+                    entries.add(edit.index, edit.row)
+                    notifyItemInserted(headerCount + edit.index)
+                }
+                is ListEdit.Rewrite -> {
+                    if (edit.index !in entries.indices) return false
+                    entries[edit.index] = edit.row
+                    notifyItemChanged(headerCount + edit.index)
+                }
+                is ListEdit.Remove -> {
+                    if (edit.index !in entries.indices) return false
+                    entries.removeAt(edit.index)
+                    notifyItemRemoved(headerCount + edit.index)
+                }
+                is ListEdit.Move -> {
+                    if (edit.from !in entries.indices || edit.to !in entries.indices) return false
+                    entries.add(edit.to, entries.removeAt(edit.from))
+                    notifyItemMoved(headerCount + edit.from, headerCount + edit.to)
+                }
+            }
+        }
+        return true
+    }
+
+    private fun sameRows(rows: List<ListEntry>): Boolean =
+        entries.size == rows.size && entries.indices.all { entries[it].id == rows[it].id }
+
+    /** Row diff for a delivery whose edits do not continue from the rows held (a skipped delivery). */
+    private fun reconcile(rows: List<ListEntry>) {
+        val keep = rows.mapTo(HashSet()) { it.id }
+        for (i in entries.indices.reversed()) {
+            if (entries[i].id !in keep) {
+                entries.removeAt(i)
+                notifyItemRemoved(headerCount + i)
+            }
+        }
+        rows.forEachIndexed { i, row ->
+            if (i < entries.size && entries[i].id == row.id) {
+                if (entries[i] != row) {
+                    entries[i] = row
+                    notifyItemChanged(headerCount + i)
+                }
+                return@forEachIndexed
+            }
+            val from = entries.indexOfFirst { it.id == row.id }
+            if (from < 0) {
+                entries.add(i, row)
+                notifyItemInserted(headerCount + i)
+            } else {
+                entries.removeAt(from)
+                entries.add(i, row)
+                notifyItemMoved(headerCount + from, headerCount + i)
+                notifyItemChanged(headerCount + i)
+            }
+        }
+    }
+
+    companion object {
+        const val VIEW_ENTRY = 0
+        const val VIEW_PLACEHOLDER = 1
+        const val VIEW_HEADER = 2
+    }
+}
+
+/** The adapter position of the row that holds focus, or null. */
+fun RecyclerView.focusedPosition(): Int? {
+    val focus = findFocus() ?: return null
+    val position = findContainingViewHolder(focus)?.bindingAdapterPosition ?: return null
+    return position.takeIf { it != RecyclerView.NO_POSITION }
 }
