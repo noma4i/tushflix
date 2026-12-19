@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.util.AttributeSet
-import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -26,6 +25,15 @@ import pub.tushflix.data.Ttl
 import pub.tushflix.model.Episode
 import pub.tushflix.model.Item
 import pub.tushflix.model.Season
+import pub.tushflix.ui.components.CardWidth
+import pub.tushflix.ui.components.Component
+import pub.tushflix.ui.components.ComponentAdapter
+import pub.tushflix.ui.components.ComponentHolder
+import pub.tushflix.ui.components.Pill
+import pub.tushflix.ui.components.PillModel
+import pub.tushflix.ui.components.PillStyle
+import pub.tushflix.ui.components.WideTile
+import pub.tushflix.ui.components.WideTileModel
 
 /**
  * Seasons and episodes on one screen: season chips on top, episode cards of
@@ -39,7 +47,7 @@ class SeasonActivity : FragmentActivity() {
     private var seasons: List<Season> = emptyList()
     private var itemId = 0
     private var selected = -1
-    private lateinit var chipsAdapter: SeasonChipsAdapter
+    private lateinit var chipsAdapter: ComponentAdapter<PillModel>
     private lateinit var infoColumn: InfoColumn
     private var episodeAdapter: EpisodeCardsAdapter? = null
     private var focusedEpisodeId: Int? = null
@@ -56,6 +64,7 @@ class SeasonActivity : FragmentActivity() {
         list.layoutManager = GridLayoutManager(this, GRID_COLUMNS, RecyclerView.VERTICAL, false)
         attachTouchFocusSync(list)
         (list.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
+        (chips.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         load()
     }
 
@@ -105,7 +114,8 @@ class SeasonActivity : FragmentActivity() {
         val start = pickStartPosition(
             seasons.map { season -> season.episodes.orEmpty().map { it.isWatched() } },
         )
-        chipsAdapter = SeasonChipsAdapter(seasons, start.first) { select(it) }
+        val chipComponent = FocusAware(Pill()) { select(it.key as Int) }
+        chipsAdapter = ComponentAdapter(chipComponent, key = { it.key }, onClick = { select(it.key as Int) })
         chips.adapter = chipsAdapter
         emptyView.visibility = View.GONE
         select(start.first, focusEpisode = start.second)
@@ -117,7 +127,7 @@ class SeasonActivity : FragmentActivity() {
         val next = item.seasons ?: emptyList()
         if (next.isEmpty()) return
         seasons = next
-        chipsAdapter.submit(next)
+        chipsAdapter.submit(seasonChips(chipLabels(next), selected))
         if (selected !in next.indices) {
             val keep = next.lastIndex
             selected = -1
@@ -133,7 +143,7 @@ class SeasonActivity : FragmentActivity() {
     private fun select(index: Int, focusEpisode: Int = -1) {
         if (index == selected) return
         selected = index
-        chipsAdapter.setSelected(index)
+        chipsAdapter.submit(seasonChips(chipLabels(seasons), index))
         val episodes = seasons[index].episodes.orEmpty()
         val seasonNumber = seasons[index].number ?: (index + 1)
         focusedEpisodeId = null
@@ -153,6 +163,8 @@ class SeasonActivity : FragmentActivity() {
             list.post { list.findViewHolderForAdapterPosition(focusEpisode)?.itemView?.requestFocus() }
         }
     }
+
+    private fun chipLabels(of: List<Season>): List<String> = of.map { getString(R.string.season_row, it.number ?: 0) }
 
     private fun showMessage(res: Int) {
         emptyView.setText(res)
@@ -307,56 +319,63 @@ internal fun <T> RecyclerView.Adapter<*>.notifyRowChanges(old: List<T>, new: Lis
     if (new.size < old.size) notifyItemRangeRemoved(common, old.size - new.size)
 }
 
-private class SeasonChipsAdapter(
-    private var seasons: List<Season>,
-    private var selected: Int,
-    private val onSelect: (Int) -> Unit,
-) : RecyclerView.Adapter<SeasonChipsAdapter.ChipVH>() {
-
-    class ChipVH(view: View) : RecyclerView.ViewHolder(view) {
-        val label: TextView = view.findViewById(R.id.chip_label)
-        val underline: View = view.findViewById(R.id.chip_underline)
+/** Season chips: one SECONDARY pill per label, keyed by its index; the chip at [selected] shows the accent underline. */
+internal fun seasonChips(labels: List<String>, selected: Int): List<PillModel> =
+    labels.mapIndexed { index, label ->
+        PillModel(key = index, label = label, style = PillStyle.SECONDARY, selected = index == selected)
     }
 
-    fun submit(next: List<Season>) {
-        val old = seasons
-        seasons = next
-        notifyRowChanges(old.map { it.number }, next.map { it.number })
+/**
+ * Calls [onFocus] with the model of a view that takes focus. The inner component keeps its own focus
+ * listener (scale), the model comes from the view tag set in [bind].
+ */
+private class FocusAware<M : Any>(
+    private val inner: Component<M>,
+    private val onFocus: (M) -> Unit,
+) : Component<M> by inner {
+
+    @Suppress("UNCHECKED_CAST")
+    override fun create(parent: ViewGroup): View = inner.create(parent).also { view ->
+        val scale = view.onFocusChangeListener
+        view.setOnFocusChangeListener { v, focused ->
+            scale?.onFocusChange(v, focused)
+            if (focused) (v.tag as? M)?.let(onFocus)
+        }
     }
 
-    fun setSelected(index: Int) {
-        val old = selected
-        selected = index
-        if (old in seasons.indices) notifyItemChanged(old)
-        notifyItemChanged(index)
-    }
-
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ChipVH =
-        ChipVH(LayoutInflater.from(parent.context).inflate(R.layout.item_season_chip, parent, false))
-
-    override fun getItemCount(): Int = seasons.size
-
-    override fun onBindViewHolder(holder: ChipVH, position: Int) {
-        holder.label.text = holder.itemView.context.getString(R.string.season_row, seasons[position].number ?: 0)
-        holder.underline.isVisible = position == selected
-        holder.label.setOnClickListener { onSelect(position) }
-        holder.label.setOnFocusChangeListener { _, focused -> if (focused) onSelect(position) }
+    override fun bind(view: View, model: M) {
+        view.tag = model
+        inner.bind(view, model)
     }
 }
 
-private const val EPISODE_FOCUS_SCALE = 1.05f
-private const val EPISODE_FOCUS_MS = 150L
+/** The 16:9 tile of one episode: number as kicker, title, watched check or progress. */
+internal fun episodeTile(episode: Episode, kicker: String): WideTileModel {
+    val total = episode.duration ?: 0L
+    val time = (episode.watching?.time ?: 0).toLong()
+    val percent = if (total <= 0 || time <= 0) null else (time * 100L / total).toInt().coerceIn(0, 100)
+    return WideTileModel(
+        key = episode.id ?: 0,
+        imageUrl = episode.thumbnail,
+        kicker = kicker,
+        title = episode.title.orEmpty(),
+        progress = percent,
+        watched = episode.isWatched(),
+    )
+}
 
 /**
- * Episode cards: 16:9 thumbnail with overlay (episode number, title, watched check, progress).
- * [cardWidthDp] > 0 fixes the card width (horizontal row); 0 fills the grid cell.
+ * Episode tiles: [WideTile] with the episode number, title, watched check and progress.
+ * [cardWidthDp] > 0 fixes the tile width (horizontal row); 0 fills the grid cell.
  */
 internal class EpisodeCardsAdapter(
     private var episodes: List<Episode>,
     private val cardWidthDp: Int = 0,
     private val onFocus: (Episode) -> Unit = {},
     private val onClick: (Episode) -> Unit,
-) : RecyclerView.Adapter<EpisodeCardsAdapter.CardVH>() {
+) : RecyclerView.Adapter<ComponentHolder>() {
+
+    private val tile = WideTile(CardWidth.FILL)
 
     /** Swaps in [next]; only the episodes whose data changed rebind. */
     fun submit(next: List<Episode>) {
@@ -365,46 +384,31 @@ internal class EpisodeCardsAdapter(
         notifyRowChanges(old, next)
     }
 
-    class CardVH(view: View) : RecyclerView.ViewHolder(view) {
-        val thumb: ImageView = view.findViewById(R.id.episode_thumb)
-        val check: ImageView = view.findViewById(R.id.episode_check)
-        val progress: ProgressBar = view.findViewById(R.id.episode_progress)
-        val number: TextView = view.findViewById(R.id.episode_number)
-        val title: TextView = view.findViewById(R.id.episode_title)
-    }
-
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CardVH =
-        CardVH(LayoutInflater.from(parent.context).inflate(R.layout.card_episode, parent, false)).also { holder ->
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ComponentHolder =
+        ComponentHolder(tile.create(parent)).also { holder ->
+            val view = holder.itemView
             if (cardWidthDp > 0) {
-                val params = holder.itemView.layoutParams
+                val params = view.layoutParams
                 params.width = (cardWidthDp * parent.resources.displayMetrics.density).toInt()
-                holder.itemView.layoutParams = params
+                view.layoutParams = params
             }
-            holder.itemView.setOnFocusChangeListener { v, focused ->
-                val scale = if (focused) EPISODE_FOCUS_SCALE else 1f
-                v.animate().scaleX(scale).scaleY(scale).setDuration(EPISODE_FOCUS_MS).start()
-                if (focused) {
-                    val position = holder.bindingAdapterPosition
-                    if (position != RecyclerView.NO_POSITION) onFocus(episodes[position])
-                }
+            val scale = view.onFocusChangeListener
+            view.setOnFocusChangeListener { v, focused ->
+                scale?.onFocusChange(v, focused)
+                if (focused) holder.episodeOrNull()?.let(onFocus)
             }
+            view.setOnClickListener { holder.episodeOrNull()?.let(onClick) }
         }
 
     override fun getItemCount(): Int = episodes.size
 
-    override fun onBindViewHolder(holder: CardVH, position: Int) {
-        val episode = episodes[position]
-        val url = episode.thumbnail.orEmpty()
-        if (url.isBlank()) holder.thumb.setImageDrawable(null) else holder.thumb.load(url)
-        holder.number.text = holder.itemView.context.getString(R.string.episode_card_number, episode.number ?: 0)
-        holder.title.text = episode.title.orEmpty()
-        val watchedNow = episode.isWatched()
-        holder.check.isVisible = watchedNow
-        val total = episode.duration ?: 0L
-        val time = episode.watching?.time ?: 0
-        val percent = if (watchedNow || total <= 0 || time <= 0) 0 else (time * 100L / total).toInt().coerceIn(0, 100)
-        holder.progress.progress = percent
-        holder.progress.isVisible = percent > 0
-        holder.itemView.setOnClickListener { onClick(episode) }
+    override fun onBindViewHolder(holder: ComponentHolder, position: Int) {
+        val kicker = holder.itemView.context.getString(R.string.episode_card_number, episodes[position].number ?: 0)
+        tile.bind(holder.itemView, episodeTile(episodes[position], kicker))
     }
+
+    override fun onViewRecycled(holder: ComponentHolder) = tile.unbind(holder.itemView)
+
+    private fun ComponentHolder.episodeOrNull(): Episode? =
+        bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION }?.let(episodes::get)
 }
