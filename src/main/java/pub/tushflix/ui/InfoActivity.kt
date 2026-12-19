@@ -28,7 +28,7 @@ import pub.tushflix.TushflixApp
 import pub.tushflix.data.DblayerStore
 import pub.tushflix.data.Ttl
 import pub.tushflix.databinding.ActivityInfoBinding
-import pub.tushflix.model.IdTitle
+import pub.tushflix.model.Folder
 import pub.tushflix.model.Item
 
 /**
@@ -298,7 +298,7 @@ class InfoActivity : FragmentActivity() {
     }
 
     /** Adds or removes the item in [folder]; the stored row refreshes after, a failure unchecks the box again. */
-    private fun setBookmark(itemId: Int, folder: IdTitle, add: Boolean, dialog: AlertDialog, position: Int) {
+    private fun setBookmark(itemId: Int, folder: Folder, add: Boolean, dialog: AlertDialog, position: Int) {
         val app = application as TushflixApp
         val folderId = folder.id ?: return
         lifecycleScope.launch {
@@ -333,8 +333,14 @@ class InfoActivity : FragmentActivity() {
         bindChip(binding.chipQuality, binding.infoQuality, item.quality)
         binding.infoGenres.text = item.genres?.joinToString(", ") { it.title ?: "" } ?: ""
         binding.infoPlot.text = item.plot ?: ""
-        bindLabeled(binding.infoCast, R.string.info_cast_label, item.cast)
-        bindLabeled(binding.infoDirector, R.string.info_director_label, item.director)
+        bindPeople(
+            binding.infoCastRow, binding.infoCast, binding.infoCastChips, R.string.info_cast_label,
+            splitNames(item.cast).take(MAX_CAST_CHIPS), PersonResultsActivity.KIND_ACTOR,
+        )
+        bindPeople(
+            binding.infoDirectorRow, binding.infoDirector, binding.infoDirectorChips,
+            R.string.info_director_label, splitNames(item.director), PersonResultsActivity.KIND_DIRECTOR,
+        )
         val posterUrl = item.posters?.big?.takeIf { it.isNotBlank() }
             ?: item.posters?.medium.orEmpty()
         binding.btnSeasons.visibility =
@@ -366,12 +372,59 @@ class InfoActivity : FragmentActivity() {
         }
     }
 
-    private fun bindLabeled(view: TextView, labelRes: Int, value: String?) {
-        if (value.isNullOrBlank()) {
-            view.visibility = View.GONE
-        } else {
-            view.text = "${getString(labelRes)}: $value"
-            view.visibility = View.VISIBLE
+    private fun splitNames(value: String?): List<String> =
+        value.orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }
+
+    /** One labelled row of person chips; chips are rebuilt only when the names change, so focus stays. */
+    private fun bindPeople(
+        row: View,
+        label: TextView,
+        chips: ViewGroup,
+        labelRes: Int,
+        names: List<String>,
+        kind: String,
+    ) {
+        row.isVisible = names.isNotEmpty()
+        label.text = getString(labelRes)
+        val shown = (0 until chips.childCount).map { (chips.getChildAt(it) as TextView).text.toString() }
+        if (shown == names) return
+        chips.removeAllViews()
+        names.forEach { name ->
+            val chip = layoutInflater.inflate(R.layout.chip_person, chips, false) as MaterialButton
+            chip.text = name
+            chip.setOnClickListener {
+                startActivity(Intent(this, PersonResultsActivity::class.java).apply {
+                    putExtra(PersonResultsActivity.EXTRA_PERSON, name)
+                    putExtra(PersonResultsActivity.EXTRA_KIND, kind)
+                })
+            }
+            chips.addView(chip)
         }
+    }
+}
+
+/** Poster cards of the similar row: the home poster card layout, click by item id. */
+private class SimilarCardsAdapter(
+    private val items: List<Item>,
+    private val onClick: (Int) -> Unit,
+) : RecyclerView.Adapter<SimilarCardsAdapter.CardVH>() {
+
+    class CardVH(view: View) : RecyclerView.ViewHolder(view) {
+        val poster: ImageView = view.findViewById(R.id.card_poster)
+        val fallback: TextView = view.findViewById(R.id.card_fallback_title)
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CardVH =
+        CardVH(LayoutInflater.from(parent.context).inflate(R.layout.card_poster, parent, false))
+
+    override fun getItemCount(): Int = items.size
+
+    override fun onBindViewHolder(holder: CardVH, position: Int) {
+        val item = items[position]
+        val url = item.posters?.medium?.takeIf { it.isNotBlank() } ?: item.posters?.small.orEmpty()
+        holder.fallback.text = item.title.orEmpty()
+        holder.fallback.isVisible = url.isBlank()
+        if (url.isBlank()) holder.poster.setImageDrawable(null) else holder.poster.load(url)
+        holder.itemView.setOnClickListener { onClick(item.id ?: 0) }
     }
 }
