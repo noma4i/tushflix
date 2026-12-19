@@ -85,7 +85,7 @@ data class ServerOption(
 
 @Serializable
 data class StreamingType(
-    @SerialName("type") val type: Int? = 0,
+    @SerialName("type") val type: String? = "",
     @SerialName("label") val label: String? = "",
     @SerialName("value") val value: List<JsonElement>? = emptyList()
 )

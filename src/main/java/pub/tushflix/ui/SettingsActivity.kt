@@ -2,6 +2,7 @@ package pub.tushflix.ui
 
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.Button
@@ -30,6 +31,8 @@ import java.util.Locale
  * Settings: account name, subscription status, device settings from the server,
  * app version, unlink and logout.
  */
+private const val TAG = "TushflixSettings"
+
 class SettingsActivity : FragmentActivity() {
 
     /** The 7 values the server takes in one POST. */
@@ -104,15 +107,24 @@ class SettingsActivity : FragmentActivity() {
     private suspend fun loadDevice() {
         val app = application as TushflixApp
         try {
-            val device = app.apiClient.catalog.getDeviceInfo().device ?: return
-            val loaded = device.settings ?: return
+            val device = app.apiClient.catalog.getDeviceInfo().device
+            if (device == null) {
+                Log.e(TAG, "device/info: device is null")
+                return
+            }
+            val loaded = device.settings
+            if (loaded == null) {
+                Log.e(TAG, "device/info: settings is null")
+                return
+            }
             deviceId = device.id ?: 0
             buildRows()
             settings = loaded
             bind()
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.e(TAG, "loadDevice failed", e)
             Toast.makeText(this, R.string.error_server, Toast.LENGTH_SHORT).show()
         }
     }
