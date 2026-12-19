@@ -1,6 +1,9 @@
 package pub.tushflix
 
 import android.app.Application
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import coil.Coil
 import coil.ImageLoader
 import kotlinx.coroutines.CoroutineScope
@@ -12,7 +15,9 @@ import pub.tushflix.api.ApiClient
 import pub.tushflix.auth.AuthRepository
 import pub.tushflix.data.DblayerStore
 import pub.tushflix.data.LocalCatalog
+import pub.tushflix.data.Prefetch
 import pub.tushflix.data.TokenStore
+import pub.tushflix.data.shouldPrefetchOnStart
 import pub.tushflix.media.Images
 import pub.tushflix.media.MediaLayerInterceptor
 import pub.tushflix.media.MediaLayerSetup
@@ -52,6 +57,26 @@ class TushflixApp : Application() {
                 HomeChannels(this@TushflixApp, apiClient.catalog, TokenStore(this@TushflixApp))
                     .sync(requestBrowsable = true)
             }
+            Prefetch.start(this)
+            watchBackgroundReturn()
         }
+    }
+
+    /** A return to the foreground after 15 minutes or more in the background fetches the user lists again. */
+    private fun watchBackgroundReturn() {
+        var lastBackgroundAt: Long? = null
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStop(owner: LifecycleOwner) {
+                lastBackgroundAt = System.currentTimeMillis()
+            }
+
+            override fun onStart(owner: LifecycleOwner) {
+                if (shouldPrefetchOnStart(lastBackgroundAt, System.currentTimeMillis()) &&
+                    authRepository.isTokenValid()
+                ) {
+                    Prefetch.start(this@TushflixApp)
+                }
+            }
+        })
     }
 }

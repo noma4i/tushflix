@@ -26,9 +26,9 @@ import kotlinx.coroutines.launch
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.data.DblayerStore
+import pub.tushflix.data.Prefetch
 import pub.tushflix.data.Ttl
 import pub.tushflix.data.isStale
-import pub.tushflix.model.HistoryEntry
 
 /**
  * Watch history, local-first. Rows stream from the DBlayer store and the stream edits the list in
@@ -152,10 +152,12 @@ class HistoryActivity : FragmentActivity() {
         val requestPage = page
         lifecycleScope.launch {
             try {
-                val response = app.apiClient.catalog.getHistory(requestPage)
-                val items = response.history ?: emptyList()
-                items.forEach { upsert(it) }
-                if (requestPage == 1) touchMeta()
+                if (requestPage == 1) {
+                    Prefetch.syncHistoryFirstPage(app, Ttl.HISTORY).getOrThrow()
+                } else {
+                    app.apiClient.catalog.getHistory(requestPage).history.orEmpty()
+                        .forEach { Prefetch.upsertHistory(it) }
+                }
                 page = requestPage + 1
                 failed = false
             } catch (e: CancellationException) {
@@ -168,32 +170,6 @@ class HistoryActivity : FragmentActivity() {
                 firstLoadDone = true
                 updateEmpty()
             }
-        }
-    }
-
-    private suspend fun touchMeta() {
-        val now = System.currentTimeMillis()
-        val meta = ListMeta.where(ListMeta.listKey eq META_KEY).read().firstOrNull()
-        if (meta == null) ListMeta.create(META_KEY, now) else meta.update(fetchedAt = now)
-    }
-
-    private suspend fun upsert(entry: HistoryEntry) {
-        val item = entry.item ?: return
-        val apiId = (item.id ?: 0).toLong()
-        if (apiId <= 0L) return
-        val existing = DbHistoryEntry.where(DbHistoryEntry.apiId eq apiId).read()
-        val poster = item.posters?.small?.takeIf { it.isNotBlank() }
-            ?: entry.media?.thumbnail.orEmpty()
-        val year = item.year?.toLong()
-        val time = (entry.time ?: 0).toLong()
-        val duration = entry.media?.duration ?: 0L
-        val finished = item.finished == true
-        if (existing.isEmpty()) {
-            DbHistoryEntry.create(apiId, item.title, poster, year, time, duration, finished)
-        } else {
-            val row = existing[0]
-            if (row.time == time && row.duration == duration && row.finished == finished) return
-            row.update(apiId = apiId, time = time, duration = duration, finished = finished)
         }
     }
 
@@ -290,7 +266,7 @@ class HistoryActivity : FragmentActivity() {
     }
 
     private companion object {
-        const val META_KEY = "history"
+        const val META_KEY = Prefetch.HISTORY_KEY
         const val PLACEHOLDER_ROWS = 6
         const val GRID_COLUMNS = 6
     }

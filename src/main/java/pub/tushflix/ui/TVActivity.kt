@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.data.DblayerStore
+import pub.tushflix.data.Prefetch
 import pub.tushflix.data.Ttl
 import pub.tushflix.model.TVChannel
 
@@ -84,10 +85,7 @@ class TVActivity : FragmentActivity() {
             } catch (e: Exception) {
                 Log.e(TAG, "open stream failed", e)
             }
-            val result = local.syncList(KEY, Ttl.TV) {
-                app.apiClient.catalog.getTV().channels.orEmpty()
-                    .map { local.encode(it, TVChannel.serializer()) }
-            }
+            val result = Prefetch.syncTv(app, Ttl.TV)
             result.exceptionOrNull()?.let { Log.w(TAG, "sync failed", it) }
             syncFailed = result.isFailure
             showState()
@@ -107,7 +105,7 @@ class TVActivity : FragmentActivity() {
 
     private companion object {
         const val TAG = "TushflixTV"
-        const val KEY = "tv"
+        const val KEY = Prefetch.TV_KEY
         const val COLUMNS = 4
     }
 }

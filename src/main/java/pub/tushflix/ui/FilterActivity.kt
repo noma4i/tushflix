@@ -16,10 +16,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.serialization.KSerializer
-import kotlinx.serialization.Serializable
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.data.DblayerStore
+import pub.tushflix.data.Prefetch
+import pub.tushflix.data.SubtitleOption
 import pub.tushflix.data.Ttl
 import pub.tushflix.model.Genre
 import pub.tushflix.model.IdTitle
@@ -35,10 +36,6 @@ internal fun filterResultsKey(
     countryId: Int?,
     subtitlesId: String?,
 ): String = "filter:$type:${genreId ?: "-"}:${quality ?: "-"}:${countryId ?: "-"}:${subtitlesId ?: "-"}"
-
-/** A subtitle language as stored: the list needs a numeric id, the API id is the language code. */
-@Serializable
-private data class SubtitleOption(val id: Long, val code: String, val title: String)
 
 /** Dictionary lists change no screen rows: the picker reads the applier items. */
 internal object NoNotifier : ListNotifier {
@@ -73,21 +70,17 @@ class FilterActivity : FragmentActivity() {
 
     private val local get() = (application as TushflixApp).localCatalog
 
-    private val genres = Dictionary("filter:genres", Genre.serializer(), { genre ->
+    private val genres = Dictionary(Prefetch.GENRES_KEY, Genre.serializer(), { genre ->
         genre.id?.let { Option(it, genre.title.orEmpty()) }
-    }) { (application as TushflixApp).apiClient.catalog.getGenres().items.orEmpty() }
+    }) { Prefetch.syncGenres(application as TushflixApp, it) }
 
-    private val countries = Dictionary("filter:countries", IdTitle.serializer(), { country ->
+    private val countries = Dictionary(Prefetch.COUNTRIES_KEY, IdTitle.serializer(), { country ->
         country.id?.let { Option(it, country.title.orEmpty()) }
-    }) { (application as TushflixApp).apiClient.catalog.getCountries().items.orEmpty() }
+    }) { Prefetch.syncCountries(application as TushflixApp, it) }
 
-    private val subtitles = Dictionary("filter:subtitles", SubtitleOption.serializer(), { subs ->
+    private val subtitles = Dictionary(Prefetch.SUBTITLES_KEY, SubtitleOption.serializer(), { subs ->
         Option(subs.code, subs.title)
-    }) {
-        (application as TushflixApp).apiClient.catalog.getSubtitles().items.orEmpty()
-            .filter { !it.id.isNullOrEmpty() }
-            .mapIndexed { index, subs -> SubtitleOption(index + 1L, subs.id.orEmpty(), subs.title.orEmpty()) }
-    }
+    }) { Prefetch.syncSubtitles(application as TushflixApp, it) }
 
     private enum class Phase { PICK, RESULTS }
 
@@ -101,7 +94,7 @@ class FilterActivity : FragmentActivity() {
         private val key: String,
         private val serializer: KSerializer<M>,
         toOption: (M) -> Option<ID>?,
-        private val fetch: suspend () -> List<M>,
+        private val syncStored: suspend (Long) -> Result<Unit>,
     ) {
         private val applier = ProjectionApplier<ListEntry, Option<ID>?>(
             NoNotifier,
@@ -155,9 +148,7 @@ class FilterActivity : FragmentActivity() {
         }
 
         private suspend fun sync() {
-            val result = local.syncList(key, Ttl.DICTIONARY) {
-                fetch().map { local.encode(it, serializer) }
-            }
+            val result = syncStored(Ttl.DICTIONARY)
             result.exceptionOrNull()?.let { Log.w(TAG, "sync failed: $key", it) }
             failed = result.isFailure
             if (failed && waiting != null && options().isEmpty()) {

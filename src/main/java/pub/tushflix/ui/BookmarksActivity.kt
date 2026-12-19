@@ -22,17 +22,14 @@ import kotlinx.coroutines.withContext
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.data.DblayerStore
+import pub.tushflix.data.Prefetch
 import pub.tushflix.data.Ttl
 import pub.tushflix.model.Folder
 
-internal const val FOLDERS_KEY = "bookmarks"
+internal const val FOLDERS_KEY = Prefetch.BOOKMARKS_KEY
 
-/** Syncs the folder list into the local store; stored rows are kept when the fetch fails. */
-internal suspend fun syncFolders(app: TushflixApp, ttlMs: Long): Result<Unit> =
-    app.localCatalog.syncList(FOLDERS_KEY, ttlMs) {
-        (app.apiClient.catalog.getBookmarks().items ?: emptyList())
-            .map { app.localCatalog.encode(it, Folder.serializer()) }
-    }
+/** Folder sync of the screens: the fetch lives in [Prefetch.syncBookmarks]. */
+internal suspend fun syncFolders(app: TushflixApp, ttlMs: Long): Result<Unit> = Prefetch.syncBookmarks(app, ttlMs)
 
 /**
  * Bookmark folders, local-first: rows come from the DBlayer stream "bookmarks" and update in

@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.data.DblayerStore
+import pub.tushflix.data.Prefetch
 import pub.tushflix.data.Ttl
 import pub.tushflix.model.Item
 
@@ -129,8 +130,7 @@ class ISeeActivity : FragmentActivity() {
 
         fun start() {
             val catalog = app.localCatalog
-            val key = "watching:$type"
-            val stream = catalog.listStream(key, lifecycleScope)
+            val stream = catalog.listStream(Prefetch.watchingKey(type), lifecycleScope)
             lifecycleScope.launch {
                 stream.projection.collect { projection ->
                     val applied = applier.deliver(
@@ -145,13 +145,8 @@ class ISeeActivity : FragmentActivity() {
 
         /** Fetches the list when it is stale (TTL or marked stale); the stream edits the cards. */
         fun sync() {
-            val catalog = app.localCatalog
             lifecycleScope.launch {
-                val result = catalog.syncList("watching:$type", Ttl.WATCHING) {
-                    app.apiClient.catalog.getWatching(type, 1).items.orEmpty()
-                        .filter { (it.id ?: 0) > 0 }
-                        .map { catalog.encode(it, Item.serializer()) }
-                }
+                val result = Prefetch.syncWatching(app, type, Ttl.WATCHING)
                 failed = result.isFailure
                 synced = true
                 render()

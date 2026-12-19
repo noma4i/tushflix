@@ -1,0 +1,191 @@
+package pub.tushflix.data
+
+import android.util.Log
+import com.noma4i.dblayer.eq
+import com.noma4i.dblayer.models.HistoryEntry as DbHistoryEntry
+import com.noma4i.dblayer.models.ListMeta
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import pub.tushflix.TushflixApp
+import pub.tushflix.model.Collection
+import pub.tushflix.model.Device
+import pub.tushflix.model.Folder
+import pub.tushflix.model.Genre
+import pub.tushflix.model.HistoryEntry
+import pub.tushflix.model.IdTitle
+import pub.tushflix.model.Item
+import pub.tushflix.model.TVChannel
+import pub.tushflix.model.User
+
+private const val BACKGROUND_REFRESH_MS = 15 * 60_000L
+
+/** A subtitle language as stored: the list needs a numeric id, the API id is the language code. */
+@Serializable
+data class SubtitleOption(val id: Long, val code: String, val title: String)
+
+/** True when the app was in the background for at least 15 minutes; null means it never went there. */
+internal fun shouldPrefetchOnStart(lastBackgroundAt: Long?, now: Long): Boolean =
+    lastBackgroundAt != null && now - lastBackgroundAt >= BACKGROUND_REFRESH_MS
+
+/**
+ * Owner of the fetch of every user list, spec 08-local-first L6. [runAll] fills the store at app
+ * start; screens call the same sync functions on open with their own TTL.
+ */
+object Prefetch {
+    const val TAG = "TushflixPrefetch"
+
+    const val BOOKMARKS_KEY = "bookmarks"
+    const val HISTORY_KEY = "history"
+    const val COLLECTIONS_KEY = "collections"
+    const val TV_KEY = "tv"
+    const val USER_KEY = "account:user"
+    const val DEVICE_KEY = "account:device"
+    const val GENRES_KEY = "filter:genres"
+    const val COUNTRIES_KEY = "filter:countries"
+    const val SUBTITLES_KEY = "filter:subtitles"
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val historyLock = Mutex()
+
+    fun watchingKey(type: String): String = "watching:$type"
+
+    /** Starts [runAll] on the app scope; a failure of one list never stops the next one. */
+    fun start(app: TushflixApp) {
+        scope.launch { runAll(app) }
+    }
+
+    /** Fetches every user list with ttl 0, in the order of the spec. Failures are logged, never thrown. */
+    suspend fun runAll(app: TushflixApp) {
+        DblayerStore.ready.await()
+        step("history") { syncHistoryFirstPage(app, 0) }
+        step("bookmarks") { syncBookmarks(app, 0) }
+        step("watching:serials") { syncWatching(app, "serials", 0) }
+        step("watching:movies") { syncWatching(app, "movies", 0) }
+        step("account:user") { syncUser(app, 0) }
+        step("account:device") { syncDevice(app, 0) }
+        step("collections") { syncCollections(app, 0) }
+        step("tv") { syncTv(app, 0) }
+        step("filter:genres") { syncGenres(app, 0) }
+        step("filter:countries") { syncCountries(app, 0) }
+        step("filter:subtitles") { syncSubtitles(app, 0) }
+    }
+
+    private suspend fun step(name: String, block: suspend () -> Result<Unit>) {
+        try {
+            block().exceptionOrNull()?.let { Log.w(TAG, "prefetch failed: $name", it) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "prefetch failed: $name", e)
+        }
+    }
+
+    /** Bookmark folders; stored rows are kept when the fetch fails. */
+    suspend fun syncBookmarks(app: TushflixApp, ttlMs: Long): Result<Unit> =
+        app.localCatalog.syncList(BOOKMARKS_KEY, ttlMs) {
+            (app.apiClient.catalog.getBookmarks().items ?: emptyList())
+                .map { app.localCatalog.encode(it, Folder.serializer()) }
+        }
+
+    suspend fun syncWatching(app: TushflixApp, type: String, ttlMs: Long): Result<Unit> =
+        app.localCatalog.syncList(watchingKey(type), ttlMs) {
+            app.apiClient.catalog.getWatching(type, 1).items.orEmpty()
+                .filter { (it.id ?: 0) > 0 }
+                .map { app.localCatalog.encode(it, Item.serializer()) }
+        }
+
+    /** The user payload carries a synthetic id: a list row needs one. */
+    suspend fun syncUser(app: TushflixApp, ttlMs: Long): Result<Unit> =
+        app.localCatalog.syncList(USER_KEY, ttlMs) {
+            val user = requireNotNull(app.apiClient.catalog.getUser().user) { "user is null" }
+            val payload = app.localCatalog.encode(user, User.serializer())
+            listOf(JsonObject(payload + ("id" to JsonPrimitive(1L))))
+        }
+
+    suspend fun syncDevice(app: TushflixApp, ttlMs: Long): Result<Unit> =
+        app.localCatalog.syncList(DEVICE_KEY, ttlMs) {
+            val device = requireNotNull(app.apiClient.catalog.getDeviceInfo().device) { "device is null" }
+            listOf(app.localCatalog.encode(device, Device.serializer()))
+        }
+
+    suspend fun syncCollections(app: TushflixApp, ttlMs: Long): Result<Unit> =
+        app.localCatalog.syncList(COLLECTIONS_KEY, ttlMs) {
+            app.apiClient.catalog.getCollections(sort = "date", page = 1).items.orEmpty()
+                .map { app.localCatalog.encode(it, Collection.serializer()) }
+        }
+
+    suspend fun syncTv(app: TushflixApp, ttlMs: Long): Result<Unit> =
+        app.localCatalog.syncList(TV_KEY, ttlMs) {
+            app.apiClient.catalog.getTV().channels.orEmpty()
+                .map { app.localCatalog.encode(it, TVChannel.serializer()) }
+        }
+
+    suspend fun syncGenres(app: TushflixApp, ttlMs: Long): Result<Unit> =
+        app.localCatalog.syncList(GENRES_KEY, ttlMs) {
+            app.apiClient.catalog.getGenres().items.orEmpty()
+                .map { app.localCatalog.encode(it, Genre.serializer()) }
+        }
+
+    suspend fun syncCountries(app: TushflixApp, ttlMs: Long): Result<Unit> =
+        app.localCatalog.syncList(COUNTRIES_KEY, ttlMs) {
+            app.apiClient.catalog.getCountries().items.orEmpty()
+                .map { app.localCatalog.encode(it, IdTitle.serializer()) }
+        }
+
+    suspend fun syncSubtitles(app: TushflixApp, ttlMs: Long): Result<Unit> =
+        app.localCatalog.syncList(SUBTITLES_KEY, ttlMs) {
+            app.apiClient.catalog.getSubtitles().items.orEmpty()
+                .filter { !it.id.isNullOrEmpty() }
+                .mapIndexed { index, subs -> SubtitleOption(index + 1L, subs.id.orEmpty(), subs.title.orEmpty()) }
+                .map { app.localCatalog.encode(it, SubtitleOption.serializer()) }
+        }
+
+    /**
+     * History page 1: upserts the rows into the store and stamps the meta. Skipped while the stored
+     * page is younger than [ttlMs]. One run at a time, so two callers never create a row twice.
+     */
+    suspend fun syncHistoryFirstPage(app: TushflixApp, ttlMs: Long): Result<Unit> = historyLock.withLock {
+        try {
+            val meta = ListMeta.where(ListMeta.listKey eq HISTORY_KEY).read().firstOrNull()
+            if (isStale(meta?.fetchedAt, System.currentTimeMillis(), ttlMs)) {
+                app.apiClient.catalog.getHistory(1).history.orEmpty().forEach { upsertHistory(it) }
+                val now = System.currentTimeMillis()
+                if (meta == null) ListMeta.create(HISTORY_KEY, now) else meta.update(fetchedAt = now)
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /** Stores one history row by api id; a row with the same progress stays as it is. */
+    suspend fun upsertHistory(entry: HistoryEntry) {
+        val item = entry.item ?: return
+        val apiId = (item.id ?: 0).toLong()
+        if (apiId <= 0L) return
+        val existing = DbHistoryEntry.where(DbHistoryEntry.apiId eq apiId).read()
+        val poster = item.posters?.small?.takeIf { it.isNotBlank() }
+            ?: entry.media?.thumbnail.orEmpty()
+        val year = item.year?.toLong()
+        val time = (entry.time ?: 0).toLong()
+        val duration = entry.media?.duration ?: 0L
+        val finished = item.finished == true
+        if (existing.isEmpty()) {
+            DbHistoryEntry.create(apiId, item.title, poster, year, time, duration, finished)
+        } else {
+            val row = existing[0]
+            if (row.time == time && row.duration == duration && row.finished == finished) return
+            row.update(apiId = apiId, time = time, duration = duration, finished = finished)
+        }
+    }
+}

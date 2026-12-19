@@ -16,7 +16,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -24,6 +23,7 @@ import pub.tushflix.BuildConfig
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.data.DblayerStore
+import pub.tushflix.data.Prefetch
 import pub.tushflix.data.Ttl
 import pub.tushflix.model.Device
 import pub.tushflix.model.DeviceSettings
@@ -38,8 +38,8 @@ import java.util.Locale
  * app version, unlink and logout.
  */
 private const val TAG = "TushflixSettings"
-private const val USER_KEY = "account:user"
-private const val DEVICE_KEY = "account:device"
+private const val USER_KEY = Prefetch.USER_KEY
+private const val DEVICE_KEY = Prefetch.DEVICE_KEY
 
 class SettingsActivity : FragmentActivity() {
 
@@ -133,10 +133,7 @@ class SettingsActivity : FragmentActivity() {
                 Log.e(TAG, "open streams failed", e)
             }
             launch {
-                val result = local.syncList(USER_KEY, Ttl.ACCOUNT) {
-                    val user = requireNotNull(app.apiClient.catalog.getUser().user) { "user is null" }
-                    listOf(withId(local.encode(user, User.serializer())))
-                }
+                val result = Prefetch.syncUser(app, Ttl.ACCOUNT)
                 result.exceptionOrNull()?.let { Log.w(TAG, "sync failed: $USER_KEY", it) }
                 if (result.isFailure && users.items.isEmpty()) {
                     userRow.setText(R.string.error_server)
@@ -144,10 +141,7 @@ class SettingsActivity : FragmentActivity() {
                 }
             }
             launch {
-                val result = local.syncList(DEVICE_KEY, Ttl.ACCOUNT) {
-                    val device = requireNotNull(app.apiClient.catalog.getDeviceInfo().device) { "device is null" }
-                    listOf(local.encode(device, Device.serializer()))
-                }
+                val result = Prefetch.syncDevice(app, Ttl.ACCOUNT)
                 result.exceptionOrNull()?.let { Log.w(TAG, "sync failed: $DEVICE_KEY", it) }
                 if (result.isFailure && devices.items.isEmpty()) {
                     Toast.makeText(this@SettingsActivity, R.string.error_server, Toast.LENGTH_SHORT).show()
@@ -155,8 +149,6 @@ class SettingsActivity : FragmentActivity() {
             }
         }
     }
-
-    private fun withId(payload: JsonObject): JsonObject = JsonObject(payload + ("id" to JsonPrimitive(1L)))
 
     private fun bindUser(userRow: TextView, subRow: TextView, user: User) {
         val name = user.profile?.name?.takeIf { it.isNotBlank() } ?: user.username.orEmpty()

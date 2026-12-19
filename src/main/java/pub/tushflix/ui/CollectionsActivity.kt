@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.data.DblayerStore
+import pub.tushflix.data.Prefetch
 import pub.tushflix.data.Ttl
 import pub.tushflix.model.Collection
 
@@ -73,10 +74,7 @@ class CollectionsActivity : FragmentActivity() {
             } catch (e: Exception) {
                 Log.e(TAG, "open stream failed", e)
             }
-            val result = local.syncList(KEY, Ttl.COLLECTIONS) {
-                app.apiClient.catalog.getCollections(sort = "date", page = 1).items.orEmpty()
-                    .map { local.encode(it, Collection.serializer()) }
-            }
+            val result = Prefetch.syncCollections(app, Ttl.COLLECTIONS)
             result.exceptionOrNull()?.let { Log.w(TAG, "sync failed", it) }
             syncFailed = result.isFailure
             showState()
@@ -96,6 +94,6 @@ class CollectionsActivity : FragmentActivity() {
 
     private companion object {
         const val TAG = "TushflixCollections"
-        const val KEY = "collections"
+        const val KEY = Prefetch.COLLECTIONS_KEY
     }
 }
