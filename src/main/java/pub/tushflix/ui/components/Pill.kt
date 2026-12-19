@@ -76,7 +76,7 @@ class Pill : Component<PillModel> {
             setPadding(gap, paddingTop, 0, paddingBottom)
         }
         view.findViewById<View>(R.id.pl_underline).visibility =
-            if (state.underlineVisible) View.VISIBLE else View.INVISIBLE
+            if (state.underlineVisible) View.VISIBLE else View.GONE
     }
 
     @DrawableRes

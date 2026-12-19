@@ -1,19 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Pill component: one focusable root, icon + text, accent underline for the selected state.
      The background by style is set in Pill.bind. Focus = 2dp white outline + scale 1.05 (no white fill). -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Root = vertical LinearLayout: a match_parent underline adds only its margins to the root width,
+     then takes the content width. The underline overlaps the content bottom by a negative top margin. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:layout_marginEnd="@dimen/space_sm"
     android:focusable="true"
     android:focusableInTouchMode="true"
-    android:minHeight="@dimen/button_height">
+    android:minHeight="@dimen/button_height"
+    android:orientation="vertical">
 
     <LinearLayout
         android:id="@+id/pl_content"
         android:layout_width="wrap_content"
-        android:layout_height="match_parent"
-        android:layout_gravity="center"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
         android:gravity="center_vertical"
         android:minHeight="@dimen/button_height"
         android:orientation="horizontal"
@@ -42,10 +45,9 @@
         android:id="@+id/pl_underline"
         android:layout_width="match_parent"
         android:layout_height="3dp"
-        android:layout_gravity="bottom"
         android:layout_marginStart="@dimen/space_lg"
+        android:layout_marginTop="-7dp"
         android:layout_marginEnd="@dimen/space_lg"
-        android:layout_marginBottom="@dimen/space_xs"
         android:background="@color/tushflix_accent"
-        android:visibility="invisible" />
-</FrameLayout>
+        android:visibility="gone" />
+</LinearLayout>

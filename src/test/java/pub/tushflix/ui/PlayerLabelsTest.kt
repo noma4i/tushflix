@@ -1,6 +1,7 @@
 package pub.tushflix.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PlayerLabelsTest {
@@ -94,5 +95,37 @@ class PlayerLabelsTest {
     @Test
     fun backFinishesWhenNothingIsVisible() {
         assertEquals(BackAction.FINISH, backAction(panelVisible = false, controllerVisible = false, noticeVisible = false))
+    }
+
+    @Test
+    fun remainingTimeIsNegativeHoursMinutesSeconds() {
+        assertEquals("-1:45:54", remainingTime(positionMs = 973_000, durationMs = 7_327_000))
+    }
+
+    @Test
+    fun remainingTimeUnderAnHourHasNoHours() {
+        assertEquals("-2:05", remainingTime(positionMs = 55_000, durationMs = 180_000))
+    }
+
+    @Test
+    fun remainingTimeIsBlankWithoutDuration() {
+        assertEquals("", remainingTime(positionMs = 1_000, durationMs = -9_223_372_036_854_775_807L))
+    }
+
+    private val label = { season: Int, number: Int -> "S$season E$number" }
+
+    @Test
+    fun episodeLineJoinsLabelAndName() {
+        assertEquals("S2 E5 \u00b7 Name", episodeLine(season = 2, number = 5, name = "Name", label = label))
+    }
+
+    @Test
+    fun episodeLineWithoutNameIsLabelOnly() {
+        assertEquals("S2 E5", episodeLine(season = 2, number = 5, name = " ", label = label))
+    }
+
+    @Test
+    fun episodeLineIsNullForFilm() {
+        assertNull(episodeLine(season = null, number = null, name = "Film", label = label))
     }
 }

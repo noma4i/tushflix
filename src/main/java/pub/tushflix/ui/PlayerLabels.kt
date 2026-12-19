@@ -47,6 +47,39 @@ internal fun shortSubtitleLabel(label: String, offWord: String, forcedWord: Stri
 /** Quality button label (W4.7.3): the automatic word or the video class as is. */
 internal fun shortQualityLabel(label: String): String = capLabel(label)
 
+private const val SECONDS_PER_HOUR = 3600
+private const val SECONDS_PER_MINUTE = 60
+private const val MS_PER_SECOND = 1000L
+private const val EPISODE_SEPARATOR = " \u00b7 "
+
+/**
+ * Remaining time (W4.7.2): "-h:mm:ss" under an hour "-m:ss", position cut to whole seconds.
+ * Blank while the duration is unknown or shorter than the position.
+ */
+internal fun remainingTime(positionMs: Long, durationMs: Long): String {
+    if (durationMs <= 0 || positionMs < 0) return ""
+    val seconds = ((durationMs - positionMs).coerceAtLeast(0) / MS_PER_SECOND).toInt()
+    val hours = seconds / SECONDS_PER_HOUR
+    val minutes = seconds % SECONDS_PER_HOUR / SECONDS_PER_MINUTE
+    val rest = seconds % SECONDS_PER_MINUTE
+    return if (hours > 0) {
+        String.format(Locale.US, "-%d:%02d:%02d", hours, minutes, rest)
+    } else {
+        String.format(Locale.US, "-%d:%02d", minutes, rest)
+    }
+}
+
+/**
+ * Episode line under the title (W4.7.1): "[label] · [name]", [label] built from season and episode number.
+ * Null for a film (no season) or when the numbers are missing.
+ */
+internal fun episodeLine(season: Int?, number: Int?, name: String?, label: (Int, Int) -> String): String? {
+    if (season == null || number == null) return null
+    val head = label(season, number)
+    val tail = name?.takeIf { it.isNotBlank() } ?: return head
+    return head + EPISODE_SEPARATOR + tail
+}
+
 /** What BACK does (W4.7.7). */
 internal enum class BackAction { HIDE_ALL, FINISH }
 

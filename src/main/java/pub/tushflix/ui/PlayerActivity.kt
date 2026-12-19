@@ -16,6 +16,7 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.OptIn
 import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
@@ -24,6 +25,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.PlayerControlView
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -88,6 +90,7 @@ class PlayerActivity : FragmentActivity() {
     private val noticeView: TextView get() = binding.pickNotice
     private var player: TushflixPlayer? = null
     private lateinit var titleView: TextView
+    private lateinit var episodeView: TextView
     private lateinit var offlineView: TextView
     private var loadJob: Job? = null
     private var releaseJob: Job? = null
@@ -196,7 +199,7 @@ class PlayerActivity : FragmentActivity() {
                     started = true
                     startPlayback(item)
                 } else if (started) {
-                    titleView.text = titleFor(item)
+                    showTitle(item)
                 }
             }
             if (synced.isFailure && !started) {
@@ -221,12 +224,24 @@ class PlayerActivity : FragmentActivity() {
         return playerTitle(item.title, if (video == null) media?.title else null)
     }
 
+    /** Title plus the muted episode line; the line is hidden for a film. */
+    private fun showTitle(item: Item) {
+        titleView.text = titleFor(item)
+        val episode = if (pickVideo(item) == null) item.seasons?.firstOrNull() else null
+        val media = episode?.episodes?.firstOrNull()
+        val line = episodeLine(episode?.number, media?.number, media?.title) { season, number ->
+            getString(R.string.episode_info_label, season, number)
+        }
+        episodeView.text = line.orEmpty()
+        episodeView.isVisible = line != null
+    }
+
     private fun startPlayback(item: Item) {
         val season = item.seasons?.firstOrNull()
         val video = pickVideo(item)
         val media = video ?: season?.episodes?.firstOrNull()
-        titleView.text = titleFor(item)
-        val file = media?.files?.maxByOrNull { it.height ?: 0 }
+        showTitle(item)
+        val file =media?.files?.maxByOrNull { it.height ?: 0 }
         val urls = file?.urls
 
         if (media == null || urls == null) {
@@ -257,6 +272,13 @@ class PlayerActivity : FragmentActivity() {
     /** The title (local name, episode) sits in the controller top scrim; the listener tracks the overlay for BACK. */
     private fun setUpController() {
         titleView = binding.playerView.findViewById(R.id.player_title)
+        episodeView = binding.playerView.findViewById(R.id.player_episode)
+        val durationView = binding.playerView.findViewById<TextView>(R.id.exo_duration)
+        // Runs after each position update of the controller: the right label shows the remaining time.
+        binding.playerView.findViewById<PlayerControlView>(androidx.media3.ui.R.id.exo_controller).setProgressUpdateListener { position, _ ->
+            val duration = player?.getPlayer()?.duration ?: C.TIME_UNSET
+            durationView.text = remainingTime(position, duration)
+        }
         binding.playerView.setControllerVisibilityListener(
             PlayerView.ControllerVisibilityListener { visibility -> controllerShown = visibility == View.VISIBLE },
         )
