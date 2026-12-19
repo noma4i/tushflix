@@ -20,12 +20,6 @@ import com.noma4i.medialayer.MediaLayer
 import com.noma4i.medialayer.OpenConfig
 import com.noma4i.medialayer.PoolSettings
 import com.noma4i.medialayer.SettingsStore
-import kotlinx.coroutines.runBlocking
-import pub.tushflix.net.Network
-import okhttp3.Protocol
-import okhttp3.Response
-import okhttp3.MediaType.Companion.toMediaTypeOrNull
-import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.File
 
 /**
@@ -88,7 +82,7 @@ object MediaLayerSetup {
             media = MediaLayer.open(config)
             Log.i(TAG, "opened: dir=${dir.absolutePath} budget=$budgetMb MiB")
         } catch (e: Exception) {
-            // MediaLayer down: images fall back to direct network.
+            // MediaLayer down: image requests fail, placeholders stay.
             Log.e(TAG, "open failed", e)
         }
     }
@@ -110,17 +104,6 @@ object MediaLayerSetup {
             if (e is CancellationException) throw e
             Log.w(TAG, "readRoute failed, direct url", e)
             url
-        }
-    }
-
-    /** Bytes from the MediaLayer cache core; null when the core is down. */
-    fun fetchImageBytes(url: String): ByteArray? {
-        val layer = media ?: return null
-        return try {
-            runBlocking { layer.fetchImage(url, emptyMap()).bytes }
-        } catch (e: Exception) {
-            Log.w(TAG, "fetchImage failed: $url", e)
-            null
         }
     }
 }
@@ -148,8 +131,8 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
 }
 
 /**
- * Coil singleton with the MediaLayer network hook: images decode through
- * coil2, network and disk belong to the MediaLayer core.
+ * Coil singleton: images decode through coil2, bytes come from the MediaLayer
+ * core through [MediaLayerImageFetcher]; network and disk belong to the core.
  */
 object Images {
 
@@ -161,32 +144,8 @@ object Images {
             .memoryCache { MemoryCache.Builder(app).maxSizePercent(0.15).build() }
             .diskCache(null)
             .allowRgb565(true)
-            .okHttpClient(
-                Network.client.newBuilder()
-                    .addInterceptor(MediaLayerInterceptor())
-                    .build(),
-            )
+            .components { add(MediaLayerImageFetcher.Factory()) }
             .build()
         Coil.setImageLoader(loader)
-    }
-}
-
-/**
- * Coil network hook: every image request answers from MediaLayer
- * (cache + budget); on core failure the request passes through.
- */
-class MediaLayerInterceptor : okhttp3.Interceptor {
-
-    override fun intercept(chain: okhttp3.Interceptor.Chain): Response {
-        val request = chain.request()
-        val bytes = MediaLayerSetup.fetchImageBytes(request.url.toString())
-            ?: return chain.proceed(request)
-        return Response.Builder()
-            .request(request)
-            .protocol(Protocol.HTTP_1_1)
-            .code(200)
-            .message("OK")
-            .body(bytes.toResponseBody("image/jpeg".toMediaTypeOrNull()))
-            .build()
     }
 }

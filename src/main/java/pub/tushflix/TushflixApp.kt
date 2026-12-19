@@ -19,7 +19,6 @@ import pub.tushflix.data.Prefetch
 import pub.tushflix.data.TokenStore
 import pub.tushflix.data.shouldPrefetchOnStart
 import pub.tushflix.media.Images
-import pub.tushflix.media.MediaLayerInterceptor
 import pub.tushflix.media.MediaLayerSetup
 import pub.tushflix.tvhome.HomeChannelsSync
 import pub.tushflix.tvhome.HomeChannelsWorker
