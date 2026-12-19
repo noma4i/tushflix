@@ -179,8 +179,7 @@ abstract class EntryAdapter<VH : RecyclerView.ViewHolder>(
         return true
     }
 
-    private fun sameRows(rows: List<ListEntry>): Boolean =
-        entries.size == rows.size && entries.indices.all { entries[it].id == rows[it].id }
+    private fun sameRows(rows: List<ListEntry>): Boolean = entries == rows
 
     /** Row diff for a delivery whose edits do not continue from the rows held (a skipped delivery). */
     private fun reconcile(rows: List<ListEntry>) {
