@@ -14,6 +14,7 @@ import android.speech.SpeechRecognizer
 import android.util.Log
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewTreeObserver
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -82,6 +83,9 @@ class SearchActivity : FragmentActivity() {
     private var listening = false
     private var settingText = false
     private var focusFirstResult = false
+    private val focusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, newFocus ->
+        if (newFocus != null && newFocus !== input && list.findContainingViewHolder(newFocus) != null) hideKeyboard()
+    }
 
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startListening() else mic.visibility = View.GONE
@@ -107,9 +111,7 @@ class SearchActivity : FragmentActivity() {
                 false
             }
         }
-        window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { _, newFocus ->
-            if (newFocus != null && newFocus !== input && list.findContainingViewHolder(newFocus) != null) hideKeyboard()
-        }
+        window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener(focusListener)
         if (SpeechRecognizer.isRecognitionAvailable(this)) {
             mic.setOnClickListener { if (listening) stopListening() else startVoice() }
         } else {
@@ -146,6 +148,7 @@ class SearchActivity : FragmentActivity() {
     }
 
     override fun onDestroy() {
+        window.decorView.viewTreeObserver.removeOnGlobalFocusChangeListener(focusListener)
         recognizer?.destroy()
         recognizer = null
         super.onDestroy()

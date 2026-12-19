@@ -45,6 +45,7 @@ class TushflixApp : Application() {
         // MediaLayer core first: images and cache budget depend on it.
         MediaLayerSetup.open(this)
         Images.init(this)
+        appScope.launch(Dispatchers.IO) { MediaLayerSetup.deleteStaleImageCache(this@TushflixApp) }
         // Local SQLite store opens in background; screens wait on its ready.
         appScope.launch { DblayerStore.open(this@TushflixApp) }
         apiClient = ApiClient.create(this)
@@ -60,6 +61,18 @@ class TushflixApp : Application() {
             Prefetch.start(this)
             watchBackgroundReturn()
         }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_UI_HIDDEN) {
+            Images.loader.memoryCache?.clear()
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        Images.loader.memoryCache?.clear()
     }
 
     /** A return to the foreground after 15 minutes or more in the background fetches the user lists again. */

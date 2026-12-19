@@ -98,6 +98,8 @@ kotlin {
 }
 
 dependencies {
+    debugImplementation("com.squareup.leakcanary:leakcanary-android:2.14")
+
     // Android TV (Leanback)
     implementation("androidx.leanback:leanback:1.0.0")
 

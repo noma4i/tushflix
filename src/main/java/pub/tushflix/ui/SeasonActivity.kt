@@ -97,7 +97,7 @@ class SeasonActivity : FragmentActivity() {
         seasons = item.seasons ?: emptyList()
         findViewById<TextView>(R.id.screen_title).text = splitTitle(item.title).first
         val backdrop = item.posters?.wide?.takeIf { it.isNotBlank() } ?: item.posters?.big.orEmpty()
-        if (backdrop.isNotBlank()) findViewById<ImageView>(R.id.season_backdrop).load(backdrop)
+        if (backdrop.isNotBlank()) findViewById<ImageView>(R.id.season_backdrop).load(backdrop) { size(1920, 1080) }
         if (seasons.isEmpty()) {
             showMessage(R.string.seasons_empty)
             return false

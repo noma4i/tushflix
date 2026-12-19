@@ -72,7 +72,10 @@ class RootActivity : FragmentActivity() {
         if (url.isBlank()) {
             backdrop.setImageDrawable(null)
         } else {
-            backdrop.load(url) { crossfade(BACKDROP_FADE_MS) }
+            backdrop.load(url) {
+                crossfade(BACKDROP_FADE_MS)
+                size(1920, 1080)
+            }
         }
         heroBlock.animate().alpha(0f).setDuration(TEXT_FADE_MS).withEndAction {
             val (local, original) = splitTitle(item.title)

@@ -390,7 +390,10 @@ class InfoActivity : FragmentActivity() {
         val backdropUrl = item.posters?.wide?.takeIf { it.isNotBlank() } ?: posterUrl
         if (backdropUrl.isNotBlank() && backdropUrl != shownBackdropUrl) {
             shownBackdropUrl = backdropUrl
-            binding.infoBackdrop.load(backdropUrl) { crossfade(400) }
+            binding.infoBackdrop.load(backdropUrl) {
+                crossfade(400)
+                size(1920, 1080)
+            }
         }
         binding.btnTrailer.visibility =
             if (!item.trailer?.url.isNullOrBlank()) View.VISIBLE else View.GONE

@@ -3,9 +3,11 @@ package pub.tushflix.media
 import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
+import android.os.StatFs
 import android.util.Log
 import coil.Coil
 import coil.ImageLoader
+import coil.memory.MemoryCache
 import com.noma4i.medialayer.BodyReader
 import com.noma4i.medialayer.DeviceMemory
 import com.noma4i.medialayer.Evict
@@ -38,6 +40,8 @@ object MediaLayerSetup {
 
     const val BUDGET_MB = 100L
 
+    internal const val LOW_BUDGET_MB = 30L
+
     private const val TAG = "MediaLayerSetup"
 
     @Volatile
@@ -56,9 +60,10 @@ object MediaLayerSetup {
                 heapClassMb = (Runtime.getRuntime().maxMemory() / (1024 * 1024)).toUInt(),
                 lowRam = mem.lowMemory,
             )
+            val budgetMb = imageBudgetMb(context.filesDir.let { StatFs(it.absolutePath).availableBytes })
             val limits = Limits(
-                budget = BUDGET_MB.toULong() * 1024UL * 1024UL,
-                minBudget = 64UL * 1024UL * 1024UL,
+                budget = budgetMb.toULong() * 1024UL * 1024UL,
+                minBudget = minOf(budgetMb, 64).toULong() * 1024UL * 1024UL,
                 shrinkTo = 0.9,
                 memoryBudget = 256UL * 1024UL * 1024UL,
                 slots = 3u,
@@ -84,11 +89,16 @@ object MediaLayerSetup {
                 audioFocus = AudioFocus.MIX,
             )
             media = MediaLayer.open(config)
-            Log.i(TAG, "opened: dir=${dir.absolutePath} budget=${BUDGET_MB} MiB")
+            Log.i(TAG, "opened: dir=${dir.absolutePath} budget=$budgetMb MiB")
         } catch (e: Exception) {
             // MediaLayer down: images fall back to direct network.
             Log.e(TAG, "open failed", e)
         }
+    }
+
+    /** Removes the cache dir of the old Coil disk cache; MediaLayer owns image disk caching. */
+    fun deleteStaleImageCache(context: Context) {
+        File(context.cacheDir, "image_cache").deleteRecursively()
     }
 
     /** Bytes from the MediaLayer cache core; null when the core is down. */
@@ -102,6 +112,12 @@ object MediaLayerSetup {
         }
     }
 }
+
+private const val LOW_FREE_BYTES = 300L * 1024 * 1024
+
+/** Disk budget in MiB: the full budget with 300 MB or more free, the low budget below. */
+internal fun imageBudgetMb(freeBytes: Long): Int =
+    if (freeBytes >= LOW_FREE_BYTES) MediaLayerSetup.BUDGET_MB.toInt() else MediaLayerSetup.LOW_BUDGET_MB.toInt()
 
 /** Network transport for the core: okhttp, cache owned by MediaLayer. */
 class HttpFetcher : Fetcher {
@@ -169,6 +185,9 @@ object Images {
 
     fun init(app: Application) {
         loader = ImageLoader(app).newBuilder()
+            .memoryCache { MemoryCache.Builder(app).maxSizePercent(0.15).build() }
+            .diskCache(null)
+            .allowRgb565(true)
             .okHttpClient(
                 Network.client.newBuilder()
                     .addInterceptor(MediaLayerInterceptor())
