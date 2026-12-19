@@ -28,6 +28,7 @@ import java.util.Locale
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.databinding.ActivityPlayerBinding
+import pub.tushflix.model.Episode
 import pub.tushflix.model.Item
 import pub.tushflix.model.StreamUrls
 import pub.tushflix.player.TushflixPlayer
@@ -121,34 +122,49 @@ class PlayerActivity : FragmentActivity() {
         if (itemId > 0) loadAndPlay(itemId)
     }
 
+    /**
+     * Local-first: the stored item starts playback at once, else the first stored row after the sync.
+     * Playback starts once per screen; later stored rows only refresh the title.
+     */
     private fun loadAndPlay(itemId: Int) {
         val app = application as TushflixApp
         lifecycleScope.launch {
-            try {
-                val item = app.apiClient.catalog.getItemDetails(itemId).item
-                if (item == null) {
-                    android.util.Log.w(TAG, "loadAndPlay: empty item for id=$itemId")
-                    Toast.makeText(this@PlayerActivity, R.string.error_server, Toast.LENGTH_LONG).show()
-                    return@launch
+            var started = false
+            val synced = collectStoredItem(this, app.localCatalog, app.apiClient, itemId) { item ->
+                if (shouldStartPlayback(started, item)) {
+                    started = true
+                    startPlayback(item)
+                } else {
+                    titleView.text = titleFor(item)
                 }
-                startPlayback(item)
-            } catch (e: Exception) {
-                android.util.Log.e(TAG, "loadAndPlay failed for id=$itemId", e)
+            }
+            if (synced.isFailure && !started) {
+                android.util.Log.e(TAG, "loadAndPlay failed for id=$itemId", synced.exceptionOrNull())
                 Toast.makeText(this@PlayerActivity, R.string.error_server, Toast.LENGTH_LONG).show()
             }
         }
     }
 
-    private fun startPlayback(item: Item) {
-        val season = item.seasons?.firstOrNull()
+    private fun pickVideo(item: Item): Episode? {
         val videoId = intent.getIntExtra("video_id", 0)
-        val video = if (videoId > 0) {
+        return if (videoId > 0) {
             item.videos?.firstOrNull { it.id == videoId } ?: item.videos?.firstOrNull()
         } else {
             item.videos?.firstOrNull()
         }
+    }
+
+    private fun titleFor(item: Item): String {
+        val video = pickVideo(item)
+        val media = video ?: item.seasons?.firstOrNull()?.episodes?.firstOrNull()
+        return playerTitle(item.title, if (video == null) media?.title else null)
+    }
+
+    private fun startPlayback(item: Item) {
+        val season = item.seasons?.firstOrNull()
+        val video = pickVideo(item)
         val media = video ?: season?.episodes?.firstOrNull()
-        titleView.text = playerTitle(item.title, if (video == null) media?.title else null)
+        titleView.text = titleFor(item)
         val file = media?.files?.maxByOrNull { it.height ?: 0 }
         val urls = file?.urls
 
@@ -619,6 +635,9 @@ private fun languageName(language: String?): String {
     val locale = Locale.getDefault()
     return Locale(language).getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }
 }
+
+/** Playback starts once per screen: only the first stored item starts it, later rows never re-prepare. */
+internal fun shouldStartPlayback(started: Boolean, item: Item?): Boolean = !started && item != null
 
 /** Overlay title: local name, plus the episode title when the item is a series. */
 internal fun playerTitle(itemTitle: String?, episodeTitle: String?): String {
