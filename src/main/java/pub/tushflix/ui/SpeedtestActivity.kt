@@ -13,6 +13,7 @@ import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.api.ApiClient
 import pub.tushflix.net.Network
+import pub.tushflix.ui.components.ImageSizes
 import java.util.concurrent.TimeUnit
 
 /**
@@ -72,7 +73,7 @@ class SpeedtestActivity : FragmentActivity() {
 
     private suspend fun measureCdn(app: TushflixApp): String = withContext(Dispatchers.IO) {
         val items = app.apiClient.catalog.getItems(type = "movie", page = 1).items ?: emptyList()
-        val url = items.firstOrNull()?.posters?.medium?.takeIf { it.isNotBlank() }
+        val url = ImageSizes.detailPoster(items.firstOrNull()?.posters)
         if (url == null) return@withContext getString(R.string.error_server)
         val started = System.nanoTime()
         val bytes = client.newCall(Request.Builder().url(url).build()).execute().use { response ->

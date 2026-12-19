@@ -30,6 +30,7 @@ import pub.tushflix.ui.components.Component
 import pub.tushflix.ui.components.ComponentAdapter
 import pub.tushflix.ui.components.NavigationDim
 import pub.tushflix.ui.components.ComponentHolder
+import pub.tushflix.ui.components.ImageSizes
 import pub.tushflix.ui.components.Pill
 import pub.tushflix.ui.components.PillModel
 import pub.tushflix.ui.components.PillStyle
@@ -107,8 +108,8 @@ class SeasonActivity : FragmentActivity() {
     private fun bindFirst(item: Item): Boolean {
         seasons = item.seasons ?: emptyList()
         findViewById<TextView>(R.id.screen_title).text = splitTitle(item.title).first
-        val backdrop = item.posters?.wide?.takeIf { it.isNotBlank() } ?: item.posters?.big.orEmpty()
-        if (backdrop.isNotBlank()) findViewById<ImageView>(R.id.season_backdrop).load(backdrop) { size(1920, 1080) }
+        val backdrop = ImageSizes.backdrop(item.posters)
+        if (backdrop != null) findViewById<ImageView>(R.id.season_backdrop).load(backdrop) { size(1920, 1080) }
         if (seasons.isEmpty()) {
             showMessage(R.string.seasons_empty)
             return false

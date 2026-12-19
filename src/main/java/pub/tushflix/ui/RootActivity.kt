@@ -9,11 +9,11 @@ import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import coil.load
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import coil.request.Disposable
 import pub.tushflix.R
 import pub.tushflix.model.Item
+import pub.tushflix.ui.components.FocusDelay
+import pub.tushflix.ui.components.ImageSizes
 
 /**
  * Main screen host (singleTask): hero block, backdrop, rows fragment and nav rail.
@@ -30,8 +30,11 @@ class RootActivity : FragmentActivity() {
     private lateinit var heroPlot: TextView
     private lateinit var rail: NavRail
 
-    private var heroJob: Job? = null
+    private var heroRequest: Disposable? = null
     private var shownItemId: Int? = null
+    private val heroDelay by lazy {
+        FocusDelay<Item>(lifecycleScope, HERO_DEBOUNCE_MS, ::cancelHeroRequest, ::showHero)
+    }
 
     /** True after the first D-pad key press on this screen; rows stop moving the selection then. */
     var userMoved = false
@@ -55,24 +58,27 @@ class RootActivity : FragmentActivity() {
         }
     }
 
-    /** Selection changed: show [item] in the hero 250 ms after the last change. */
-    fun onCardSelected(item: Item) {
-        heroJob?.cancel()
-        heroJob = lifecycleScope.launch {
-            delay(HERO_DEBOUNCE_MS)
-            showHero(item)
+    /** Selection changed: load the hero of [item] after the focus rests on it for 500 ms. */
+    fun onCardSelected(item: Item) = heroDelay.focus(item)
+
+    /** Stops a hero image request still running for the old focus so the next focus starts clean. */
+    private fun cancelHeroRequest() {
+        val request = heroRequest ?: return
+        if (!request.isDisposed) {
+            request.dispose()
+            shownItemId = null
         }
+        heroRequest = null
     }
 
     private fun showHero(item: Item) {
         if (item.id == shownItemId) return
         shownItemId = item.id
-        val url = item.posters?.wide?.takeIf { it.isNotBlank() }
-            ?: item.posters?.big.orEmpty()
-        if (url.isBlank()) {
+        val url = ImageSizes.backdrop(item.posters)
+        if (url == null) {
             backdrop.setImageDrawable(null)
         } else {
-            backdrop.load(url) {
+            heroRequest = backdrop.load(url) {
                 crossfade(BACKDROP_FADE_MS)
                 size(1920, 1080)
             }
@@ -108,7 +114,7 @@ class RootActivity : FragmentActivity() {
     }
 
     private companion object {
-        const val HERO_DEBOUNCE_MS = 250L
+        const val HERO_DEBOUNCE_MS = 500L
         const val BACKDROP_FADE_MS = 300
         const val TEXT_FADE_MS = 150L
         val DPAD_KEYS = setOf(

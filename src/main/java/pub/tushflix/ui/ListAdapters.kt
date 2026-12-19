@@ -8,10 +8,10 @@ import androidx.recyclerview.widget.RecyclerView
 import pub.tushflix.R
 import pub.tushflix.model.Collection
 import pub.tushflix.model.Item
-import pub.tushflix.model.Posters
 import pub.tushflix.ui.components.CardWidth
 import pub.tushflix.ui.components.Component
 import pub.tushflix.ui.components.ComponentHolder
+import pub.tushflix.ui.components.ImageSizes
 import pub.tushflix.ui.components.ListRow
 import pub.tushflix.ui.components.ListRowModel
 import pub.tushflix.ui.components.PosterCard
@@ -92,10 +92,6 @@ fun SimpleRowAdapter(
     onClick: (Int) -> Unit,
 ): SimpleRowAdapter<Pair<String, String>> = SimpleRowAdapter(rows, { it }, onClick, maxWidthPx)
 
-/** The image of a collection tile: medium poster, else big, else small; null when all are blank. */
-internal fun collectionImage(posters: Posters?): String? =
-    listOf(posters?.medium, posters?.big, posters?.small).firstOrNull { !it.isNullOrBlank() }
-
 /** Grid of 16:9 collection tiles: image with scrim, title and watchers; click by position. Reads [items] as given. */
 class CollectionTilesAdapter(
     private val items: List<Collection>,
@@ -114,7 +110,7 @@ class CollectionTilesAdapter(
             holder.itemView,
             WideTileModel(
                 key = collection.id ?: position,
-                imageUrl = collectionImage(collection.posters),
+                imageUrl = ImageSizes.collectionTile(collection.posters),
                 title = collection.title.orEmpty(),
                 meta = holder.itemView.context.getString(R.string.collections_watchers, collection.watchers ?: 0),
             ),

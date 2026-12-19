@@ -66,11 +66,11 @@ class ScreenTilesTest {
     }
 
     @Test
-    fun bookmarkCardTakesMediumPosterThenSmallAndTheYear() {
-        val medium = bookmarkCard(Item(id = 9, title = "A", year = 1999, posters = Posters(small = "s", medium = "m")))
-        assertEquals("m", medium.posterUrl)
-        assertEquals("1999", medium.meta)
-        assertEquals("s", bookmarkCard(Item(id = 9, posters = Posters(small = "s", medium = ""))).posterUrl)
+    fun bookmarkCardTakesSmallPosterThenMediumAndTheYear() {
+        val small = bookmarkCard(Item(id = 9, title = "A", year = 1999, posters = Posters(small = "s", medium = "m")))
+        assertEquals("s", small.posterUrl)
+        assertEquals("1999", small.meta)
+        assertEquals("m", bookmarkCard(Item(id = 9, posters = Posters(small = "", medium = "m"))).posterUrl)
     }
 
     @Test

@@ -29,6 +29,7 @@ import pub.tushflix.model.Folder
 import pub.tushflix.model.Item
 import pub.tushflix.ui.components.CardWidth
 import pub.tushflix.ui.components.ComponentAdapter
+import pub.tushflix.ui.components.ImageSizes
 import pub.tushflix.ui.components.NavigationDim
 import pub.tushflix.ui.components.Pill
 import pub.tushflix.ui.components.PillModel
@@ -382,13 +383,12 @@ class InfoActivity : FragmentActivity() {
             binding.infoDirectorRow, binding.infoDirector, binding.infoDirectorChips,
             R.string.info_director_label, splitNames(item.director), PersonResultsActivity.KIND_DIRECTOR,
         )
-        val posterUrl = item.posters?.big?.takeIf { it.isNotBlank() }
-            ?: item.posters?.medium.orEmpty()
+        val posterUrl = ImageSizes.detailPoster(item.posters).orEmpty()
         binding.btnSeasons.visibility =
             if (!item.seasons.isNullOrEmpty()) android.view.View.VISIBLE else android.view.View.GONE
         binding.btnEpisodes.visibility =
             if ((item.videos?.size ?: 0) > 1) android.view.View.VISIBLE else android.view.View.GONE
-        val backdropUrl = item.posters?.wide?.takeIf { it.isNotBlank() } ?: posterUrl
+        val backdropUrl = ImageSizes.backdrop(item.posters) ?: posterUrl
         if (backdropUrl.isNotBlank() && backdropUrl != shownBackdropUrl) {
             shownBackdropUrl = backdropUrl
             binding.infoBackdrop.load(backdropUrl) {

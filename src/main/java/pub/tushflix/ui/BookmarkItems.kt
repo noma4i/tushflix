@@ -13,6 +13,7 @@ import pub.tushflix.model.Item
 import pub.tushflix.ui.components.CardWidth
 import pub.tushflix.ui.components.Component
 import pub.tushflix.ui.components.EntryComponentAdapter
+import pub.tushflix.ui.components.ImageSizes
 import pub.tushflix.ui.components.PosterCard
 import pub.tushflix.ui.components.PosterCardModel
 
@@ -36,10 +37,10 @@ class PosterFrameLayout @JvmOverloads constructor(
     }
 }
 
-/** The poster card of one bookmarked item: medium poster, else small; the year as meta. */
+/** The poster card of one bookmarked item: card poster, the year as meta. */
 internal fun bookmarkCard(item: Item): PosterCardModel = PosterCardModel(
     key = item.id ?: 0,
-    posterUrl = item.posters?.medium?.takeIf { it.isNotBlank() } ?: item.posters?.small,
+    posterUrl = ImageSizes.cardPoster(item.posters),
     title = item.title.orEmpty(),
     meta = item.year?.takeIf { it > 0 }?.toString(),
 )

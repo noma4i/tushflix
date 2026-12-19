@@ -3,12 +3,12 @@ package pub.tushflix.ui
 import pub.tushflix.model.Item
 import pub.tushflix.ui.components.CardWidth
 import pub.tushflix.ui.components.ComponentPresenter
+import pub.tushflix.ui.components.ImageSizes
 import pub.tushflix.ui.components.PosterCard
 import pub.tushflix.ui.components.PosterCardModel
 
-/** The poster of a card: medium, else small; null when both are blank. */
-internal fun posterUrlOf(item: Item): String? =
-    item.posters?.medium?.takeIf { it.isNotBlank() } ?: item.posters?.small?.takeIf { it.isNotBlank() }
+/** The poster of a card; null when all sizes are blank. */
+internal fun posterUrlOf(item: Item): String? = ImageSizes.cardPoster(item.posters)
 
 /** The card model of a home row item. */
 internal fun Item.toPosterCardModel(): PosterCardModel =
