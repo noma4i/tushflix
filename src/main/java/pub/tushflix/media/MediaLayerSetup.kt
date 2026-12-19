@@ -8,33 +8,25 @@ import android.util.Log
 import coil.Coil
 import coil.ImageLoader
 import coil.memory.MemoryCache
-import com.noma4i.medialayer.BodyReader
 import com.noma4i.medialayer.CacheStrategy
 import com.noma4i.medialayer.Kind
 import com.noma4i.medialayer.MediaItem as CoreMediaItem
 import kotlinx.coroutines.CancellationException
 import com.noma4i.medialayer.DeviceMemory
 import com.noma4i.medialayer.Evict
-import com.noma4i.medialayer.Fetcher
-import com.noma4i.medialayer.FetchRequest
-import com.noma4i.medialayer.FetchResponse
 import com.noma4i.medialayer.Limits
 import com.noma4i.medialayer.AudioFocus
 import com.noma4i.medialayer.MediaLayer
 import com.noma4i.medialayer.OpenConfig
 import com.noma4i.medialayer.PoolSettings
 import com.noma4i.medialayer.SettingsStore
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 import pub.tushflix.net.Network
 import okhttp3.Protocol
-import okhttp3.Request
 import okhttp3.Response
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.File
-import java.io.InputStream
 
 /**
  * MediaLayer owner settings: one shared disk cache budget of 200 MB for
@@ -138,45 +130,6 @@ private const val LOW_FREE_BYTES = 300L * 1024 * 1024
 /** Disk budget in MiB: the full budget with 300 MB or more free, the low budget below. */
 internal fun cacheBudgetMb(freeBytes: Long): Int =
     if (freeBytes >= LOW_FREE_BYTES) MediaLayerSetup.BUDGET_MB.toInt() else MediaLayerSetup.LOW_BUDGET_MB.toInt()
-
-/** Network transport for the core: okhttp, cache owned by MediaLayer. */
-class HttpFetcher : Fetcher {
-
-    private val client = Network.client.newBuilder().build()
-
-    override suspend fun fetch(request: FetchRequest): FetchResponse = withContext(Dispatchers.IO) {
-        val builder = Request.Builder().url(request.url)
-        request.headers.forEach { (key, value) -> builder.addHeader(key, value) }
-        val response = client.newCall(builder.build()).execute()
-        val body = response.body
-        val headers = HashMap<String, String>()
-        response.headers.names().forEach { name -> headers[name] = response.headers[name] ?: "" }
-        FetchResponse(
-            status = response.code.toUShort(),
-            headers = headers,
-            body = if (body != null) StreamBodyReader(body.byteStream()) else EmptyBodyReader,
-        )
-    }
-}
-
-private object EmptyBodyReader : BodyReader {
-    override suspend fun nextChunk(): ByteArray? = null
-    override fun release() {}
-}
-
-class StreamBodyReader(private val stream: InputStream) : BodyReader {
-
-    private val buffer = ByteArray(64 * 1024)
-
-    override suspend fun nextChunk(): ByteArray? = withContext(Dispatchers.IO) {
-        val read = stream.read(buffer)
-        if (read <= 0) null else buffer.copyOf(read)
-    }
-
-    override fun release() {
-        runCatching { stream.close() }
-    }
-}
 
 /** Core settings live in SharedPreferences on disk. */
 class PrefsSettingsStore(context: Context) : SettingsStore {
