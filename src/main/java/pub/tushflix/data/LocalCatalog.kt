@@ -137,12 +137,14 @@ class LocalCatalog(
      * it again; no-op when the list has no meta. A forced item refresh is [syncItem] with ttl 0.
      */
     suspend fun markStale(key: String): Result<Unit> = attempt {
-        ListMeta.where(ListMeta.listKey eq key).read().firstOrNull()?.update(fetchedAt = 0L)
+        ListMeta.where(ListMeta.listKey eq key).read().firstOrNull()?.takeIf { it.fetchedAt != 0L }
+            ?.update(fetchedAt = 0L)
     }
 
     /** Item counterpart of [markStale]: [CachedItem.fetchedAt] = 0 for [id], no-op when the item is not stored. */
     suspend fun markItemStale(id: Long): Result<Unit> = attempt {
-        CachedItem.where(CachedItem.apiId eq id).read().firstOrNull()?.update(fetchedAt = 0L)
+        CachedItem.where(CachedItem.apiId eq id).read().firstOrNull()?.takeIf { it.fetchedAt != 0L }
+            ?.update(fetchedAt = 0L)
     }
 
     private fun joinOrStart(key: String, block: suspend () -> Result<Unit>): Deferred<Result<Unit>> {
