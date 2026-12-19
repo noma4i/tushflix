@@ -40,14 +40,33 @@ class LaunchActivity : androidx.appcompat.app.AppCompatActivity() {
 
     private fun route() {
         val authRepo = (application as TushflixApp).authRepository
-        val intent = if (authRepo.isTokenValid()) {
-            Intent(this, RootActivity::class.java)
+        if (!authRepo.isTokenValid()) {
+            startActivity(Intent(this, ActivateActivity::class.java))
         } else {
-            Intent(this, ActivateActivity::class.java)
+            val itemId = linkedItemId()
+            val root = Intent(this, RootActivity::class.java)
+            if (itemId == null) {
+                startActivity(root)
+            } else {
+                // Task stack: RootActivity at the bottom, InfoActivity on top.
+                startActivities(
+                    arrayOf(root, Intent(this, InfoActivity::class.java).putExtra("item_id", itemId)),
+                )
+            }
         }
-
-        startActivity(intent)
         finish()
+    }
+
+    /** Item id from a `tushflix://item/<id>` link, or null for a normal launch. */
+    private fun linkedItemId(): Int? {
+        val data = intent?.data ?: return null
+        if (data.scheme != "tushflix" || data.host != "item") return null
+        return data.lastPathSegment?.toIntOrNull()?.takeIf { it > 0 }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
     }
 
     private companion object {

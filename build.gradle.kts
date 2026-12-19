@@ -138,6 +138,10 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
+    // Android TV home screen: Watch Next and preview channel, periodic sync
+    implementation("androidx.tvprovider:tvprovider:1.0.0")
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+
     // Testing
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

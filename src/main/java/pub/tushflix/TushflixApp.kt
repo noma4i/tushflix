@@ -16,6 +16,8 @@ import pub.tushflix.data.TokenStore
 import pub.tushflix.media.Images
 import pub.tushflix.media.MediaLayerInterceptor
 import pub.tushflix.media.MediaLayerSetup
+import pub.tushflix.tvhome.HomeChannels
+import pub.tushflix.tvhome.HomeChannelsWorker
 
 /**
  * Application singleton. Initializes the API client and the auth repository,
@@ -45,6 +47,11 @@ class TushflixApp : Application() {
         val token = authRepository.getAccessToken()
         if (token != null && authRepository.isTokenValid()) {
             apiClient.setAuthToken(token)
+            HomeChannelsWorker.schedule(this)
+            appScope.launch {
+                HomeChannels(this@TushflixApp, apiClient.catalog, TokenStore(this@TushflixApp))
+                    .sync(requestBrowsable = true)
+            }
         }
     }
 }

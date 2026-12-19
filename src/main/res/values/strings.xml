@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Tushflix</string>
+    <string name="tvhome_channel_name">Tushflix: Новинки</string>
+    <string name="tvhome_new_episodes">Новые серии: %1$d</string>
     <string name="app_slogan">место, где тушат сериалы</string>
     <string name="browse_title">Каталог</string>
     <string name="search_title">Поиск</string>
