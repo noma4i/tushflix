@@ -1,34 +1,40 @@
 package pub.tushflix.ui.components
 
+import android.animation.TimeInterpolator
 import android.animation.ValueAnimator
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.animation.DecelerateInterpolator
 import androidx.recyclerview.widget.RecyclerView
 
 /**
- * Timing state of the navigation dim (spec 11 C7). A focus move inside the container dims every
- * card but the focused one. The dim ends [HOLD_MS] after the last move; leaving the container ends it
- * at once. Pure: the caller passes the clock reading.
+ * Timing state of the navigation dim (spec 11 C7). A move is part of a run when it comes less than
+ * [RUN_GAP_MS] after the previous move. The dim starts on the 2nd move of a run and ends [HOLD_MS]
+ * after the last move; leaving the container ends it at once. Pure: the caller passes the clock reading.
  */
 class DimClock {
     private var lastMoveMs = NEVER
+    private var inRun = false
 
     fun onMove(nowMs: Long) {
+        inRun = lastMoveMs != NEVER && nowMs - lastMoveMs < RUN_GAP_MS
         lastMoveMs = nowMs
     }
 
     fun onLeave() {
         lastMoveMs = NEVER
+        inRun = false
     }
 
-    fun isDimmed(nowMs: Long): Boolean = lastMoveMs != NEVER && nowMs - lastMoveMs < HOLD_MS
+    fun isDimmed(nowMs: Long): Boolean = inRun && nowMs - lastMoveMs < HOLD_MS
 
     /** Milliseconds until the dim ends, 0 when it is not active. */
     fun remainingMs(nowMs: Long): Long = if (isDimmed(nowMs)) HOLD_MS - (nowMs - lastMoveMs) else 0L
 
     companion object {
-        const val HOLD_MS = 250L
+        const val RUN_GAP_MS = 600L
+        const val HOLD_MS = 500L
         private const val NEVER = Long.MIN_VALUE
     }
 }
@@ -95,10 +101,12 @@ class NavigationDim private constructor(private val root: View) {
     }
 
     private fun moved() {
-        clock.onMove(now())
+        val now = now()
+        clock.onMove(now)
+        if (!clock.isDimmed(now)) return
         root.removeCallbacks(restoreCheck)
         root.postDelayed(restoreCheck, DimClock.HOLD_MS)
-        animateTo(DIM_ALPHA, DIM_MS)
+        animateTo(DIM_ALPHA, DIM_MS, null)
     }
 
     private fun checkRestore() {
@@ -106,7 +114,7 @@ class NavigationDim private constructor(private val root: View) {
         if (remaining > 0) {
             root.postDelayed(restoreCheck, remaining)
         } else {
-            animateTo(1f, RESTORE_MS)
+            animateTo(1f, RESTORE_MS, DecelerateInterpolator())
         }
     }
 
@@ -120,12 +128,13 @@ class NavigationDim private constructor(private val root: View) {
         apply()
     }
 
-    private fun animateTo(target: Float, durationMs: Long) {
+    private fun animateTo(target: Float, durationMs: Long, easing: TimeInterpolator?) {
         if (targetLevel == target) return
         targetLevel = target
         animator?.cancel()
         animator = ValueAnimator.ofFloat(level, target).apply {
             duration = durationMs
+            if (easing != null) interpolator = easing
             addUpdateListener {
                 level = it.animatedValue as Float
                 apply()
@@ -168,9 +177,9 @@ class NavigationDim private constructor(private val root: View) {
     }
 
     companion object {
-        const val DIM_ALPHA = 0.6f
-        const val DIM_MS = 300L
-        const val RESTORE_MS = 450L
+        const val DIM_ALPHA = 0.55f
+        const val DIM_MS = 400L
+        const val RESTORE_MS = 600L
 
         /** Dims the cards of a tile grid or row on a focus move; returns the handle to [detach]. */
         fun attach(recyclerView: RecyclerView): NavigationDim = NavigationDim(recyclerView)
