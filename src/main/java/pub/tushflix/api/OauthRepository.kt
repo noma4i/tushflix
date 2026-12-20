@@ -5,6 +5,7 @@ import io.ktor.client.call.*
 import io.ktor.client.request.*
 import kotlinx.serialization.Serializable
 import pub.tushflix.BuildConfig
+import java.io.IOException
 
 /**
  * OAuth 2 device flow. Source: OathInterface.java (decompiled).
@@ -13,7 +14,8 @@ import pub.tushflix.BuildConfig
  * code via BuildConfig.OAUTH_CLIENT_SECRET. Never hardcode it here.
  */
 class OauthRepository(
-    private val client: HttpClient
+    private val client: HttpClient,
+    private val baseUrl: String = ApiClient.BASE_URL,
 ) {
 
     companion object {
@@ -53,17 +55,31 @@ class OauthRepository(
 
     /**
      * POST api/oauth2/device?grant_type=refresh_token&...
-     * Triggered on 401. Max 1 refresh per 4 s. Parallel requests wait.
-     * Failure clears both tokens.
+     * One request, no state: single flight and token storage belong to AuthRepository.
+     * HTTP 400/401 or an `error` body = [RefreshResult.Rejected]. Any other failure
+     * (transport error, 5xx, other status, body without tokens) throws.
      */
-    suspend fun refreshToken(refreshToken: String): Token {
-        return client.post("${ApiClient.BASE_URL}/api/oauth2/device") {
+    suspend fun refreshToken(refreshToken: String): RefreshResult {
+        val response = client.post("$baseUrl/api/oauth2/device") {
             parameter("grant_type", "refresh_token")
             parameter("client_id", CLIENT_ID)
             parameter("client_secret", BuildConfig.OAUTH_CLIENT_SECRET)
             parameter("refresh_token", refreshToken)
-        }.body()
+        }
+        val status = response.status.value
+        if (status == 400 || status == 401) return RefreshResult.Rejected
+        if (status !in 200..299) throw IOException("refresh failed: HTTP $status")
+        val token = response.body<Token>()
+        if (token.error != null) return RefreshResult.Rejected
+        if (token.access_token.isNullOrEmpty()) throw IOException("refresh answer has no access token")
+        return RefreshResult.Refreshed(token)
     }
+}
+
+/** Server answer to a refresh request. */
+sealed interface RefreshResult {
+    data class Refreshed(val token: Token) : RefreshResult
+    data object Rejected : RefreshResult
 }
 
 @Serializable
@@ -79,5 +95,6 @@ data class DeviceCode(
 data class Token(
     val access_token: String? = null,
     val refresh_token: String? = null,
-    val expires_in: Int? = null
+    val expires_in: Int? = null,
+    val error: String? = null,
 )

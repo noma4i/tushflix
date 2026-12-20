@@ -15,7 +15,7 @@ import io.ktor.serialization.kotlinx.json.json
 
 /**
  * Central HTTP client factory. Three Ktor clients share one base URL:
- *  - main:  Bearer token, api/v1
+ *  - main:  Bearer token, api/v1; 401 -> session renewal -> one repeat
  *  - oauth: no token, api/oauth2
  *  - api2:  no token, api2/v1.1
  *
@@ -41,7 +41,12 @@ class ApiClient private constructor(private val context: Context) {
         }
     }
 
-    private val mainClient = newClient(withAuth = true)
+    @Volatile
+    private var sessionHandler: SessionHandler? = null
+
+    private val mainClient = newClient(withAuth = true).also { client ->
+        client.installSessionRenewal(handler = { sessionHandler }, onToken = { authToken = it })
+    }
     private val oauthClient = newClient(withAuth = false)
     private val api2Client = newClient(withAuth = false)
 
@@ -56,6 +61,11 @@ class ApiClient private constructor(private val context: Context) {
     /** Add or remove the Bearer token used by main API requests. */
     fun setAuthToken(token: String?) {
         authToken = token
+    }
+
+    /** Owner of 401 answers of main API requests: one refresh, then the request repeats once. */
+    fun setSessionHandler(handler: SessionHandler?) {
+        sessionHandler = handler
     }
 
     /** Check network connectivity. */

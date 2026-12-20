@@ -1,7 +1,11 @@
 package pub.tushflix
 
 import android.app.Application
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import coil.Coil
@@ -38,6 +42,7 @@ class TushflixApp : Application() {
     val localCatalog: LocalCatalog by lazy { LocalCatalog(ApiClient.json) }
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val sessionStarted = AtomicBoolean(false)
 
     override fun onCreate() {
         super.onCreate()
@@ -49,15 +54,37 @@ class TushflixApp : Application() {
         appScope.launch { DblayerStore.open(this@TushflixApp) }
         apiClient = ApiClient.create(this)
         authRepository = AuthRepository(TokenStore(this), apiClient.auth)
-        val token = authRepository.getAccessToken()
-        if (token != null && authRepository.isTokenValid()) {
-            apiClient.setAuthToken(token)
-            HomeChannelsWorker.schedule(this)
-            appScope.launch {
-                HomeChannelsSync.publish(this@TushflixApp, requestBrowsable = true)
-            }
-            Prefetch.start(this)
-            watchBackgroundReturn()
+        apiClient.setSessionHandler(SessionGuard(authRepository, ::openActivation))
+        if (authRepository.isTokenValid()) startSession()
+    }
+
+    /**
+     * Session start work, once per process: Bearer token, home channels, prefetch, background-return
+     * watch. Called from [onCreate] when the access token is valid and from LaunchActivity after
+     * a refresh at launch. Main thread only.
+     */
+    fun startSession() {
+        if (!sessionStarted.compareAndSet(false, true)) return
+        apiClient.setAuthToken(authRepository.getAccessToken())
+        HomeChannelsWorker.schedule(this)
+        appScope.launch {
+            HomeChannelsSync.publish(this@TushflixApp, requestBrowsable = true)
+        }
+        Prefetch.start(this)
+        watchBackgroundReturn()
+    }
+
+    /**
+     * The session is dead (refresh rejected or a renewed token rejected). Opens the activation
+     * screen as a new task, only while the app is visible: background work only fails.
+     */
+    private fun openActivation() {
+        Handler(Looper.getMainLooper()).post {
+            if (!ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@post
+            startActivity(
+                Intent(this, ActivateActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+            )
         }
     }
 
