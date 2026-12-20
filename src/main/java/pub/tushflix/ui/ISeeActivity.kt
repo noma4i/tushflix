@@ -18,9 +18,11 @@ import pub.tushflix.data.Ttl
 import pub.tushflix.model.Item
 import pub.tushflix.ui.components.CardWidth
 import pub.tushflix.ui.components.ComponentAdapter
+import pub.tushflix.ui.components.FadeAxis
 import pub.tushflix.ui.components.NavigationDim
 import pub.tushflix.ui.components.PosterCard
 import pub.tushflix.ui.components.PosterCardModel
+import pub.tushflix.ui.components.applyEdgeFade
 
 /**
  * Watching screen, local-first: two sections (serials, movies) read from the stored
@@ -36,6 +38,8 @@ class ISeeActivity : TushflixActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_isee)
         holdFirstFrame()
+        // One vertical scroll: a focused row scrolls in above the fade, a row past the bottom fades out.
+        findViewById<View>(R.id.isee_scroll).applyEdgeFade(FadeAxis.Vertical)
         findViewById<TextView>(R.id.screen_title).setText(R.string.isee_title)
         emptyView = findViewById(R.id.screen_empty)
         sections += Section("serials", findViewById(R.id.isee_serials_header), findViewById(R.id.isee_serials))
