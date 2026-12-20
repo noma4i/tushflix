@@ -96,8 +96,13 @@ object MediaLayerSetup {
     fun currentLimits(context: Context): CacheLimits {
         val stat = StatFs(context.filesDir.absolutePath)
         val saved = CacheSettings(context)
-        return effectiveLimits(saved.mode, saved.videoMb, saved.imagesMb, stat.availableBytes, stat.totalBytes)
+        val free = policyFreeBytes(stat.availableBytes, ownCacheBytes(context))
+        return effectiveLimits(saved.mode, saved.videoMb, saved.imagesMb, free, stat.totalBytes)
     }
+
+    /** Bytes of the own MediaLayer cache dir; a missing dir is 0. */
+    fun ownCacheBytes(context: Context): Long =
+        File(context.cacheDir, "medialayer").walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
     /** Gives the core the budget of the current limits; other limit fields stay as they are. */
     suspend fun applyLimits(context: Context) {

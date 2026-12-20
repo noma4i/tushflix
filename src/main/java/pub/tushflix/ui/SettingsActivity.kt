@@ -43,6 +43,7 @@ import pub.tushflix.media.ceilings
 import pub.tushflix.media.effectiveLimits
 import pub.tushflix.media.fillFraction
 import pub.tushflix.media.formatSize
+import pub.tushflix.media.policyFreeBytes
 import pub.tushflix.media.stepMb
 import pub.tushflix.model.User
 import pub.tushflix.ui.components.ChoiceDialog
@@ -374,7 +375,7 @@ class SettingsActivity : FragmentActivity() {
 }
 
 /** Free space, device storage of `filesDir`. */
-private data class Storage(val freeBytes: Long, val totalBytes: Long)
+private data class Storage(val freeBytes: Long, val policyFreeBytes: Long, val totalBytes: Long)
 
 /**
  * Settings section "Cache" (spec 10 M3): free space, used and limit per kind, mode, manual sliders
@@ -393,7 +394,7 @@ private class CacheSection(private val activity: FragmentActivity, private val c
     private lateinit var videoSlider: View
     private lateinit var imagesSlider: View
 
-    private var storage = Storage(0L, 0L)
+    private var storage = Storage(0L, 0L, 0L)
 
     fun build() {
         freeRow = addRow(null)
@@ -435,11 +436,15 @@ private class CacheSection(private val activity: FragmentActivity, private val c
         formatSize(bytes, activity.getString(R.string.size_mb), activity.getString(R.string.size_gb))
 
     private fun limits(): CacheLimits =
-        effectiveLimits(saved.mode, saved.videoMb, saved.imagesMb, storage.freeBytes, storage.totalBytes)
+        effectiveLimits(saved.mode, saved.videoMb, saved.imagesMb, storage.policyFreeBytes, storage.totalBytes)
 
     private suspend fun readStorage(): Storage = withContext(Dispatchers.IO) {
         val stat = StatFs(activity.filesDir.absolutePath)
-        Storage(stat.availableBytes, stat.totalBytes)
+        Storage(
+            freeBytes = stat.availableBytes,
+            policyFreeBytes = policyFreeBytes(stat.availableBytes, MediaLayerSetup.ownCacheBytes(activity)),
+            totalBytes = stat.totalBytes,
+        )
     }
 
     /** Runs [block]; a core failure is logged, a cancel goes on. */
@@ -458,7 +463,7 @@ private class CacheSection(private val activity: FragmentActivity, private val c
         var usage = emptyMap<Kind, Long>()
         guarded { usage = MediaLayerSetup.usage() }
         val now = limits()
-        val top = ceilings(storage.freeBytes, storage.totalBytes)
+        val top = ceilings(storage.policyFreeBytes, storage.totalBytes)
         val manual = saved.mode == CacheMode.MANUAL
 
         rows.bind(
@@ -497,7 +502,7 @@ private class CacheSection(private val activity: FragmentActivity, private val c
     private fun toggleMode() {
         if (saved.mode == CacheMode.AUTO) {
             // Manual starts from what auto gave, lowered to the ceilings when stored.
-            val auto = autoLimits(storage.freeBytes, storage.totalBytes)
+            val auto = autoLimits(storage.policyFreeBytes, storage.totalBytes)
             saved.videoMb = auto.videoBytes / MB
             saved.imagesMb = auto.imagesBytes / MB
             saved.mode = CacheMode.MANUAL
@@ -508,7 +513,7 @@ private class CacheSection(private val activity: FragmentActivity, private val c
     }
 
     private fun step(kind: Kind, direction: Int) {
-        val top = ceilings(storage.freeBytes, storage.totalBytes)
+        val top = ceilings(storage.policyFreeBytes, storage.totalBytes)
         val now = limits()
         if (kind == Kind.VIDEO) {
             saved.videoMb = stepMb(now.videoBytes / MB, direction, top.videoBytes)

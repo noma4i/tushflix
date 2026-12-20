@@ -29,6 +29,16 @@ class CachePolicyTest {
     }
 
     @Test
+    fun ownCacheCountsAsFreeSpace() {
+        val total = 8 * GB
+        val available = 2764 * MB
+        val free = policyFreeBytes(available, 308 * MB)
+        assertEquals(3 * GB, free)
+        assertEquals(256 * MB, autoLimits(free, total).videoBytes)
+        assertTrue(autoLimits(available, total).videoBytes < 256 * MB)
+    }
+
+    @Test
     fun usableBelow80MbDropsVideoCache() {
         val limits = autoLimits(freeBytes = 2 * GB + 50 * MB, totalBytes = 8 * GB)
         assertEquals(0L, limits.videoBytes)

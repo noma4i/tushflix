@@ -29,6 +29,9 @@ data class CacheLimits(val videoBytes: Long, val imagesBytes: Long) {
 
 enum class CacheMode { AUTO, MANUAL }
 
+/** Free space F for the policy: what the device reports plus the cache we hold ourselves, so a filling cache does not lower its own limit. */
+fun policyFreeBytes(availableBytes: Long, ownCacheBytes: Long): Long = availableBytes + ownCacheBytes
+
 /** Reserve the cache never takes. */
 internal fun reserveBytes(totalBytes: Long): Long = maxOf(RESERVE_MIN, totalBytes * RESERVE_PERCENT / 100)
 
