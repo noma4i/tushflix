@@ -46,6 +46,43 @@ class PlayerResumeTest {
         assertEquals(1, picked.season?.number)
     }
 
+    private fun serialWith(vararg watched: Int) = Item(
+        id = 129874,
+        videos = emptyList(),
+        seasons = listOf(
+            Season(
+                number = 1,
+                episodes = watched.mapIndexed { i, w -> Episode(id = 100 + i, number = i + 1, watched = w) },
+            ),
+        ),
+    )
+
+    @Test
+    fun noIdOnSerialPicksFirstUnwatchedEpisode() {
+        val picked = pickMedia(serialWith(1, 0), 0)
+        assertEquals(101, picked.media?.id)
+        assertEquals(1, picked.season?.number)
+    }
+
+    @Test
+    fun noIdOnUnwatchedSerialPicksFirstEpisode() {
+        val picked = pickMedia(serialWith(0, 0), 0)
+        assertEquals(100, picked.media?.id)
+        assertEquals(1, picked.season?.number)
+    }
+
+    @Test
+    fun noIdOnFilmPicksFirstVideo() {
+        val picked = pickMedia(film, 0)
+        assertEquals(7501, picked.media?.id)
+        assertNull(picked.season)
+    }
+
+    @Test
+    fun matchingEpisodeIdBeatsStartRule() {
+        assertEquals(100, pickMedia(serialWith(1, 0), 100).media?.id)
+    }
+
     @Test
     fun rememberedPositionWins() {
         assertEquals(42_000L, resumePositionMs(42_000L, 6730, 6981L))

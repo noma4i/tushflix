@@ -923,7 +923,7 @@ internal data class PickedMedia(val media: Episode?, val season: Season?)
 
 /**
  * Picks by [videoId]: film videos first, then the episodes of every season. No match: the first video,
- * else the first episode of the first season.
+ * else the serial start episode ([pickStartPosition]).
  */
 internal fun pickMedia(item: Item, videoId: Int): PickedMedia {
     if (videoId > 0) {
@@ -933,8 +933,10 @@ internal fun pickMedia(item: Item, videoId: Int): PickedMedia {
         }
     }
     item.videos?.firstOrNull()?.let { return PickedMedia(it, null) }
-    val season = item.seasons?.firstOrNull()
-    return PickedMedia(season?.episodes?.firstOrNull(), season)
+    val seasons = item.seasons.orEmpty()
+    val (seasonIndex, episodeIndex) = pickStartPosition(seasons.map { s -> s.episodes.orEmpty().map { it.isWatched() } })
+    val season = seasons.getOrNull(seasonIndex)
+    return PickedMedia(season?.episodes?.getOrNull(episodeIndex), season)
 }
 
 /** Start position: a remembered one wins; else the server mark when 10 s <= mark < duration - 120 s. */
