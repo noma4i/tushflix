@@ -17,6 +17,16 @@
         android:textSize="@dimen/text_title"
         android:textStyle="bold" />
 
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/screen_tabs"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_md"
+        android:clipToPadding="false"
+        android:orientation="horizontal"
+        android:scrollbars="none"
+        android:visibility="gone" />
+
     <TextView
         android:id="@+id/screen_empty"
         android:layout_width="match_parent"

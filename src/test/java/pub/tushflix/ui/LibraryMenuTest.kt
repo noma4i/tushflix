@@ -66,7 +66,17 @@ class LibraryMenuTest {
         assertEquals(CatalogSource(type = "documovie", sort = created), NavTarget.DOCUMOVIES.source)
         assertEquals(CatalogSource(type = "docuserial", sort = created), NavTarget.DOCUSERIALS.source)
         assertEquals(CatalogSource(type = "tvshow", sort = created), NavTarget.TVSHOWS.source)
-        assertTrue(NavTarget.NEW_EPISODES.source!!.watching)
+    }
+
+    @Test
+    fun newEpisodeTabsAreSerialDocuserialTvshowByUpdate() {
+        assertEquals(
+            listOf(R.string.nav_serials, R.string.nav_docuserials, R.string.nav_tvshows),
+            NEW_EPISODE_TABS.map { it.first },
+        )
+        assertEquals(listOf("serial", "docuserial", "tvshow"), NEW_EPISODE_TABS.map { it.second.type })
+        assertTrue(NEW_EPISODE_TABS.all { it.second.sort == "updated-" })
+        assertEquals(NEW_EPISODE_TABS.first().second, NavTarget.NEW_EPISODES.source)
     }
 
     @Test

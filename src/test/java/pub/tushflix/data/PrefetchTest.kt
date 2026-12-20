@@ -45,6 +45,9 @@ class PrefetchTest {
             "catalog:documovie::created-",
             "catalog:docuserial::created-",
             "catalog:tvshow::created-",
+            "catalog:serial::updated-",
+            "catalog:docuserial::updated-",
+            "catalog:tvshow::updated-",
         )
         assertEquals(ROW_KEYS, names.take(ROW_KEYS.size))
         assertEquals(catalog, names.drop(ROW_KEYS.size).take(catalog.size))
@@ -63,9 +66,10 @@ class PrefetchTest {
     }
 
     @Test
-    fun catalogSourcesSkipTheWatchingMode() {
-        assertEquals(8, catalogSources().size)
-        assertTrue(catalogSources().none { it.watching })
+    fun catalogSourcesHaveNoDuplicateKeys() {
+        val keys = catalogSources().map { Prefetch.catalogKey(it) }
+        assertEquals(11, keys.size)
+        assertEquals(keys.size, keys.toSet().size)
     }
 
     @Test

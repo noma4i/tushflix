@@ -27,6 +27,7 @@ import pub.tushflix.model.TVChannel
 import pub.tushflix.model.User
 import pub.tushflix.tvhome.HomeChannelsSync
 import pub.tushflix.ui.CatalogSource
+import pub.tushflix.ui.NEW_EPISODE_TABS
 import pub.tushflix.ui.NavTarget
 import pub.tushflix.ui.ROW_KEYS
 
@@ -39,9 +40,10 @@ data class SubtitleOption(val id: Long, val code: String, val title: String)
 /** The stored list of one bookmark folder: the right pane of the bookmarks screen reads it. */
 internal fun paneKey(folderId: Int): String = "bookmark:$folderId"
 
-/** The library sections of the rail whose page 1 is stored: every `NavTarget` source except new-episodes mode. */
+/** The library sections of the rail plus the new-episode tabs whose page 1 is stored; one entry per list key. */
 internal fun catalogSources(): List<CatalogSource> =
-    NavTarget.entries.mapNotNull { it.source }.filter { !it.watching }
+    (NavTarget.entries.mapNotNull { it.source } + NEW_EPISODE_TABS.map { it.second })
+        .distinctBy { Prefetch.catalogKey(it) }
 
 /** True when the app was in the background for at least 15 minutes; null means it never went there. */
 internal fun shouldPrefetchOnStart(lastBackgroundAt: Long?, now: Long): Boolean =

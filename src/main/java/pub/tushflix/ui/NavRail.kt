@@ -49,7 +49,7 @@ enum class NavTarget(
     WATCHING(R.drawable.ic_nav_watching, R.string.nav_watching, ISeeActivity::class.java, NavSection.MORE),
     BOOKMARKS(R.drawable.ic_nav_bookmarks, R.string.bookmarks_title, BookmarksActivity::class.java, NavSection.MORE),
     HISTORY(R.drawable.ic_nav_history, R.string.history_title, HistoryActivity::class.java, NavSection.MORE),
-    NEW_EPISODES(R.drawable.ic_nav_episodes, R.string.nav_new_episodes, CatalogActivity::class.java, NavSection.MORE, CatalogSource.WATCHING_NEW),
+    NEW_EPISODES(R.drawable.ic_nav_episodes, R.string.nav_new_episodes, CatalogActivity::class.java, NavSection.MORE, NEW_EPISODE_TABS.first().second),
     COLLECTIONS(R.drawable.ic_nav_collections, R.string.collections_title, CollectionsActivity::class.java, NavSection.MORE),
     FILTER(R.drawable.ic_nav_filter, R.string.filter_title, FilterActivity::class.java),
     SETTINGS(R.drawable.ic_nav_settings, R.string.settings_title, SettingsActivity::class.java),
@@ -169,7 +169,7 @@ class NavRail @JvmOverloads constructor(
             val intent = if (source == null) {
                 Intent(context, activity)
             } else {
-                CatalogActivity.intent(context, context.getString(target.label), source)
+                CatalogActivity.intent(context, context.getString(target.label), source, tabs = target == NavTarget.NEW_EPISODES)
             }
             context.startActivity(intent)
         }

@@ -8,12 +8,13 @@ import android.view.View
 import android.view.ViewTreeObserver
 import android.widget.TextView
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.noma4i.dblayer.models.ListEntry
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.data.DblayerStore
@@ -21,14 +22,18 @@ import pub.tushflix.data.Prefetch
 import pub.tushflix.data.Ttl
 import pub.tushflix.model.Item
 import pub.tushflix.ui.components.CardWidth
+import pub.tushflix.ui.components.ComponentAdapter
 import pub.tushflix.ui.components.NavigationDim
+import pub.tushflix.ui.components.Pill
+import pub.tushflix.ui.components.PillModel
+import pub.tushflix.ui.components.PillStyle
 
 /**
  * One catalog grid for the library menu. Extras: `title`, `type` ("" = all), `genre`, `sort`,
- * `watching` (new-episode mode: stored watching serials with `new` > 0, card badge "+N").
+ * `tabs` (new-episodes mode: a row of [NEW_EPISODE_TABS] pills above the grid, spec 08-local-first
+ * L6.12, each tab is one source).
  * Page 1 comes from the stored list (spec 08-local-first L6.10) and is edited in place; pages 2+ of
- * 50 load from REST as the focus nears the end, are appended and never stored. The watching mode
- * has no paging. Card -> InfoActivity.
+ * 50 load from REST as the focus nears the end, are appended and never stored. Card -> InfoActivity.
  */
 class CatalogActivity : TushflixActivity() {
 
@@ -36,6 +41,12 @@ class CatalogActivity : TushflixActivity() {
     private lateinit var emptyView: TextView
     private lateinit var adapter: ItemCardsAdapter
     private lateinit var source: CatalogSource
+    private var tabsAdapter: ComponentAdapter<PillModel>? = null
+    private var selectedTab = 0
+
+    /** Parent of every job of the shown source; cancelled when the tab changes. */
+    private var sourceJob = Job()
+    private var generation = 0
 
     /** Stored page-1 cards; the applier edits this list. */
     private val page1 = mutableListOf<Item>()
@@ -67,23 +78,68 @@ class CatalogActivity : TushflixActivity() {
             type = intent.getStringExtra(EXTRA_TYPE).orEmpty(),
             genre = intent.getStringExtra(EXTRA_GENRE)?.takeIf { it.isNotEmpty() },
             sort = intent.getStringExtra(EXTRA_SORT)?.takeIf { it.isNotEmpty() },
-            watching = intent.getBooleanExtra(EXTRA_WATCHING, false),
         )
         findViewById<TextView>(R.id.screen_title).text = intent.getStringExtra(EXTRA_TITLE).orEmpty()
         list = findViewById(R.id.screen_list)
         emptyView = findViewById(R.id.screen_empty)
         list.layoutManager = GridLayoutManager(this, COLUMNS)
-        adapter = ItemCardsAdapter(shown, { if (source.watching) newEpisodesBadge(it.newItem) else null }) { id ->
+        adapter = ItemCardsAdapter(shown) { id ->
             startActivity(Intent(this, InfoActivity::class.java).apply { putExtra("item_id", id) })
         }
         list.adapter = adapter
         attachTouchFocusSync(list)
         NavigationDim.attach(list)
         list.viewTreeObserver.addOnGlobalFocusChangeListener(focusListener)
+        if (intent.getBooleanExtra(EXTRA_TABS, false)) setUpTabs()
         lifecycleScope.launch {
             DblayerStore.ready.await()
             start()
         }
+    }
+
+    /** Shows the tab row and makes the first tab the source. */
+    private fun setUpTabs() {
+        val row = findViewById<RecyclerView>(R.id.screen_tabs)
+        val tabs = ComponentAdapter(Pill(), { it.key }, { model -> selectTab(model.key as Int) })
+        tabsAdapter = tabs
+        row.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        row.itemAnimator = null
+        row.adapter = tabs
+        row.visibility = View.VISIBLE
+        source = NEW_EPISODE_TABS[selectedTab].second
+        submitTabs()
+    }
+
+    private fun submitTabs() {
+        tabsAdapter?.submit(
+            NEW_EPISODE_TABS.mapIndexed { index, (label, _) ->
+                PillModel(key = index, label = getString(label), style = PillStyle.SECONDARY, selected = index == selectedTab)
+            },
+        )
+    }
+
+    /** Drops the cards, jobs and paging state of the old tab, then starts the new one. */
+    private fun selectTab(index: Int) {
+        if (index == selectedTab) return
+        selectedTab = index
+        sourceJob.cancel()
+        generation++
+        val removed = shown.size
+        page1.clear()
+        tail.clear()
+        tailIds.clear()
+        adapter.notifyItemRangeRemoved(0, removed)
+        page = 1
+        totalPages = null
+        loading = false
+        exhausted = false
+        delivered = false
+        synced = false
+        failed = false
+        source = NEW_EPISODE_TABS[index].second
+        submitTabs()
+        render()
+        start()
     }
 
     override fun onDestroy() {
@@ -94,47 +150,22 @@ class CatalogActivity : TushflixActivity() {
     /** Streams the stored page 1 into the grid, then syncs it when stale; the stream edits the cards. */
     private fun start() {
         val app = application as TushflixApp
-        val key = if (source.watching) Prefetch.watchingKey(WATCHING_TYPE) else Prefetch.catalogKey(source)
-        val applier = if (source.watching) {
-            ProjectionApplier<ListEntry, Item>(NoNotifier, { app.localCatalog.decodeItem(it.payload) }, ::entryKey)
-        } else {
-            ProjectionApplier(adapter.asNotifier(), { app.localCatalog.decodeItem(it.payload) }, ::entryKey, page1)
-        }
-        val stream = app.localCatalog.listStream(key, lifecycleScope)
-        lifecycleScope.launch {
+        val shownSource = source
+        sourceJob = Job(lifecycleScope.coroutineContext[Job])
+        val scope = lifecycleScope + sourceJob
+        val applier = ProjectionApplier(adapter.asNotifier(), { app.localCatalog.decodeItem(it.payload) }, ::entryKey, page1)
+        val stream = app.localCatalog.listStream(Prefetch.catalogKey(shownSource), scope)
+        scope.launch {
             stream.projection.collect { projection ->
-                val applied = applier.deliver(projection.revision, projection.base, projection.lastEdits, projection.rows)
-                if (applied) {
-                    delivered = true
-                    if (source.watching) applyWatching(withNewEpisodes(applier.items))
-                }
+                if (applier.deliver(projection.revision, projection.base, projection.lastEdits, projection.rows)) delivered = true
                 render()
             }
         }
-        lifecycleScope.launch {
-            val result = if (source.watching) {
-                Prefetch.syncWatching(app, WATCHING_TYPE, Ttl.WATCHING)
-            } else {
-                Prefetch.syncCatalog(app, source, Ttl.CATALOG)
-            }
-            failed = result.isFailure
+        scope.launch {
+            failed = Prefetch.syncCatalog(app, shownSource, Ttl.CATALOG).isFailure
             synced = true
             render()
         }
-    }
-
-    /** Edits [page1] to [fresh] through a diff, so the cards change in place. */
-    private fun applyWatching(fresh: List<Item>) {
-        val old = page1.toList()
-        val diff = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
-            override fun getOldListSize() = old.size
-            override fun getNewListSize() = fresh.size
-            override fun areItemsTheSame(oldPos: Int, newPos: Int) = old[oldPos].id == fresh[newPos].id
-            override fun areContentsTheSame(oldPos: Int, newPos: Int) = old[oldPos] == fresh[newPos]
-        })
-        page1.clear()
-        page1.addAll(fresh)
-        diff.dispatchUpdatesTo(adapter)
     }
 
     /** Cards when any are stored; placeholders while nothing is stored and the sync runs; else the message. */
@@ -157,7 +188,7 @@ class CatalogActivity : TushflixActivity() {
     }
 
     private fun loadNextIfNeeded() {
-        if (loading || exhausted || source.watching) return
+        if (loading || exhausted) return
         val focused = list.focusedPosition() ?: return
         if (shouldLoadNextPage(focused, shown.size, page, totalPages)) loadNextPage()
     }
@@ -168,9 +199,11 @@ class CatalogActivity : TushflixActivity() {
         loading = true
         val next = page + 1
         val app = application as TushflixApp
-        lifecycleScope.launch {
+        val shownSource = source
+        val startedIn = generation
+        (lifecycleScope + sourceJob).launch {
             try {
-                val response = app.apiClient.catalog.getItems(source.type, source.genre, source.sort, page = next)
+                val response = app.apiClient.catalog.getItems(shownSource.type, shownSource.genre, shownSource.sort, page = next)
                 page = next
                 totalPages = response.pagination?.total
                 addTail(response.items.orEmpty())
@@ -178,9 +211,9 @@ class CatalogActivity : TushflixActivity() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "load failed source=$source page=$next", e)
+                Log.e(TAG, "load failed source=$shownSource page=$next", e)
             } finally {
-                loading = false
+                if (startedIn == generation) loading = false
             }
         }
     }
@@ -195,32 +228,24 @@ class CatalogActivity : TushflixActivity() {
         adapter.notifyItemRangeInserted(start, added.size)
     }
 
-    private object NoNotifier : ListNotifier {
-        override fun inserted(index: Int) = Unit
-        override fun changed(index: Int) = Unit
-        override fun removed(index: Int, count: Int) = Unit
-        override fun moved(from: Int, to: Int) = Unit
-    }
-
     companion object {
         const val EXTRA_TITLE = "title"
         const val EXTRA_TYPE = "type"
         const val EXTRA_GENRE = "genre"
         const val EXTRA_SORT = "sort"
-        const val EXTRA_WATCHING = "watching"
+        const val EXTRA_TABS = "tabs"
         private const val COLUMNS = 6
         private const val PLACEHOLDERS = 18
-        private const val WATCHING_TYPE = "serials"
         private const val TAG = "TushflixCatalog"
 
-        /** The intent that opens the grid of [source] under [title]. */
-        fun intent(context: Context, title: String, source: CatalogSource): Intent =
+        /** The intent that opens the grid of [source] under [title]; [tabs] shows the new-episode tab row. */
+        fun intent(context: Context, title: String, source: CatalogSource, tabs: Boolean = false): Intent =
             Intent(context, CatalogActivity::class.java).apply {
                 putExtra(EXTRA_TITLE, title)
                 putExtra(EXTRA_TYPE, source.type)
                 putExtra(EXTRA_GENRE, source.genre.orEmpty())
                 putExtra(EXTRA_SORT, source.sort.orEmpty())
-                putExtra(EXTRA_WATCHING, source.watching)
+                putExtra(EXTRA_TABS, tabs)
             }
     }
 }

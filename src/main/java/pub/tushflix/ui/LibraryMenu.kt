@@ -1,20 +1,27 @@
 package pub.tushflix.ui
 
 import androidx.annotation.StringRes
+import pub.tushflix.R
 import pub.tushflix.model.Item
 
-/** Query of one catalog grid: [type] "" = all types, [genre] null = any, [watching] = new-episode mode. */
+/** Query of one catalog grid: [type] "" = all types, [genre] null = any. */
 data class CatalogSource(
     val type: String,
     val genre: String? = null,
     val sort: String? = SORT_CREATED,
-    val watching: Boolean = false,
 ) {
     companion object {
         const val SORT_CREATED = "created-"
-        val WATCHING_NEW = CatalogSource(type = "", genre = null, sort = null, watching = true)
+        const val SORT_UPDATED = "updated-"
     }
 }
+
+/** Tabs of the "new episodes" screen (spec 08-local-first L6.12): label and the serials of one type by update. */
+val NEW_EPISODE_TABS: List<Pair<Int, CatalogSource>> = listOf(
+    R.string.nav_serials to CatalogSource(type = "serial", sort = CatalogSource.SORT_UPDATED),
+    R.string.nav_docuserials to CatalogSource(type = "docuserial", sort = CatalogSource.SORT_UPDATED),
+    R.string.nav_tvshows to CatalogSource(type = "tvshow", sort = CatalogSource.SORT_UPDATED),
+)
 
 /** One row of the rail: a section header or a target. */
 sealed interface RailRow {
