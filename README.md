@@ -37,8 +37,13 @@ Tushflix — приложение для Android TV и Google TV, через к�
 
 ![Сериалы](screenshots/23-catalog.png)
 
-Первые страницы всех разделов приложение загружает при запуске. Поэтому
-раздел открывается сразу, без ожидания.
+При запуске приложение обновляет первые страницы всех разделов, если
+им больше 5 минут. Поэтому раздел открывается сразу, без ожидания.
+
+«Новинки» устроены как на сайте: вкладки «Популярные», «Свежие» и
+«Горячие». Вкладка включается, как только на неё встал фокус.
+
+![Новинки](screenshots/26-newest.png)
 
 В «Новых эпизодах» три вкладки: сериалы, документальные сериалы и ТВ-шоу.
 Сверху те, где недавно вышли новые серии.
@@ -177,7 +182,7 @@ Tushflix хранит всё у себя: ряды, карточки, серии
 | <a href="screenshots/15-history.png"><img src="screenshots/15-history.png" width="260" alt="История"></a><br>История | <a href="screenshots/16-bookmarks.png"><img src="screenshots/16-bookmarks.png" width="260" alt="Закладки"></a><br>Закладки | <a href="screenshots/17-collections.png"><img src="screenshots/17-collections.png" width="260" alt="Подборки"></a><br>Подборки |
 | <a href="screenshots/11-collection.png"><img src="screenshots/11-collection.png" width="260" alt="Подборка"></a><br>Подборка | <a href="screenshots/12-tv.png"><img src="screenshots/12-tv.png" width="260" alt="Спорт"></a><br>Спорт | <a href="screenshots/13-settings.png"><img src="screenshots/13-settings.png" width="260" alt="Настройки"></a><br>Настройки |
 | <a href="screenshots/14-activation.png"><img src="screenshots/14-activation.png" width="260" alt="Вход по коду"></a><br>Вход по коду | <a href="screenshots/23-catalog.png"><img src="screenshots/23-catalog.png" width="260" alt="Раздел библиотеки"></a><br>Раздел библиотеки | <a href="screenshots/24-cache.png"><img src="screenshots/24-cache.png" width="260" alt="Кэш"></a><br>Кэш |
-| <a href="screenshots/25-new-episodes.png"><img src="screenshots/25-new-episodes.png" width="260" alt="Новые эпизоды"></a><br>Новые эпизоды | | |
+| <a href="screenshots/25-new-episodes.png"><img src="screenshots/25-new-episodes.png" width="260" alt="Новые эпизоды"></a><br>Новые эпизоды | <a href="screenshots/26-newest.png"><img src="screenshots/26-newest.png" width="260" alt="Новинки"></a><br>Новинки | |
 
 ## На каком телевизоре работает
 
