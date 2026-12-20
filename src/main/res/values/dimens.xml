@@ -23,8 +23,10 @@
     <dimen name="nav_rail_expanded">232dp</dimen>
     <dimen name="nav_rail_mark">36dp</dimen>
     <dimen name="nav_rail_mark_gap">16dp</dimen>
-    <dimen name="hero_height">270dp</dimen>
-    <dimen name="hero_top">40dp</dimen>
+    <dimen name="hero_height">200dp</dimen>
+    <dimen name="hero_top">24dp</dimen>
+    <!-- Rows top to the poster top, measured on 960x540 dp (row header + leanback row padding + card margin). -->
+    <dimen name="home_row_top_inset">54dp</dimen>
     <dimen name="home_content_start">120dp</dimen>
     <dimen name="nav_item_height">40dp</dimen>
     <dimen name="nav_move_arrow">16dp</dimen>
