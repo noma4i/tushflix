@@ -10,7 +10,6 @@ import android.widget.Toast
 import android.view.ViewGroup
 import pub.tushflix.ui.components.ChoiceDialog
 import androidx.core.view.isVisible
-import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import coil.load
@@ -45,7 +44,7 @@ import pub.tushflix.ui.components.PosterCardModel
  * holding the item; cast and director names open PersonResultsActivity; the similar row opens
  * another item.
  */
-class InfoActivity : FragmentActivity() {
+class InfoActivity : TushflixActivity() {
 
     private companion object {
         val SERIAL_TYPES = setOf("serial", "docuserial", "tvshow")

@@ -25,7 +25,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.doAfterTextChanged
-import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -71,7 +70,7 @@ fun Activity.handleSearchKey(event: KeyEvent): Boolean {
  * Search screen: live query by title (400 ms after typing stops), voice input, results as item cards,
  * card -> InfoActivity.
  */
-class SearchActivity : FragmentActivity() {
+class SearchActivity : TushflixActivity() {
 
     private lateinit var input: EditText
     private lateinit var mic: ImageView

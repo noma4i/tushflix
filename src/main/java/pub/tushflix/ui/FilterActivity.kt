@@ -5,7 +5,6 @@ import android.os.Bundle
 import android.util.Log
 import android.view.View
 import android.widget.TextView
-import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -66,7 +65,7 @@ internal object NoNotifier : ListNotifier {
  * Each filter row opens a single-choice dialog, so the pick screen stays 6 rows long.
  * Pickers and results read stored rows; REST only refreshes them.
  */
-class FilterActivity : FragmentActivity() {
+class FilterActivity : TushflixActivity() {
 
     private lateinit var list: RecyclerView
     private var resultsDim: NavigationDim? = null

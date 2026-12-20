@@ -5,7 +5,6 @@ import android.os.Bundle
 import android.util.Log
 import android.view.View
 import android.widget.TextView
-import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -23,7 +22,7 @@ import pub.tushflix.model.Item
  * Items inside one collection, local-first: stored cards render at once, edits apply in place.
  * Card -> InfoActivity.
  */
-class CollectionActivity : FragmentActivity() {
+class CollectionActivity : TushflixActivity() {
 
     private lateinit var list: RecyclerView
     private lateinit var emptyView: TextView

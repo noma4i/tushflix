@@ -8,7 +8,6 @@ import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
 import pub.tushflix.ui.components.ChoiceDialog
-import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -37,7 +36,7 @@ import pub.tushflix.ui.components.PosterCardModel
  * place; a REST page upserts into the store. Page 1 is skipped while its stored rows are fresh.
  * Row click opens InfoActivity; long press or MENU offers removal from the history.
  */
-class HistoryActivity : FragmentActivity() {
+class HistoryActivity : TushflixActivity() {
 
     private lateinit var list: RecyclerView
     private lateinit var emptyView: TextView

@@ -4,7 +4,6 @@ import android.os.Bundle
 import android.util.Log
 import android.view.View
 import android.widget.TextView
-import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -21,7 +20,7 @@ import pub.tushflix.model.Comment
  * Comments of an item, local-first: stored comments render at once, edits apply in place.
  * Author as title, date and message preview as meta.
  */
-class CommentsActivity : FragmentActivity() {
+class CommentsActivity : TushflixActivity() {
 
     private lateinit var list: RecyclerView
     private lateinit var emptyView: TextView

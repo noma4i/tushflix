@@ -7,7 +7,6 @@ import android.util.Log
 import android.view.View
 import android.view.ViewTreeObserver
 import android.widget.TextView
-import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -23,7 +22,7 @@ import pub.tushflix.ui.components.NavigationDim
  * `watching` (new-episode mode: watching serials with `new` > 0, card badge "+N").
  * Pages of 50 load as the focus nears the end; the watching mode loads once. Card -> InfoActivity.
  */
-class CatalogActivity : FragmentActivity() {
+class CatalogActivity : TushflixActivity() {
 
     private lateinit var list: RecyclerView
     private lateinit var emptyView: TextView

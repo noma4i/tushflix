@@ -3,7 +3,6 @@ package pub.tushflix.ui
 import android.os.Bundle
 import android.widget.Button
 import android.widget.TextView
-import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -19,7 +18,7 @@ import java.util.concurrent.TimeUnit
 /**
  * Speed check: API round trip and poster download speed from the CDN.
  */
-class SpeedtestActivity : FragmentActivity() {
+class SpeedtestActivity : TushflixActivity() {
 
     private lateinit var apiRow: TextView
     private lateinit var cdnRow: TextView

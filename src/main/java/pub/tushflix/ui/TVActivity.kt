@@ -7,7 +7,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
-import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -30,7 +29,7 @@ import pub.tushflix.ui.components.WideTileModel
  * TV channels from the account, local-first: stored rows render at once, edits apply in place.
  * Row plays the channel stream in PlayerActivity.
  */
-class TVActivity : FragmentActivity() {
+class TVActivity : TushflixActivity() {
 
     private lateinit var list: RecyclerView
     private lateinit var emptyView: TextView

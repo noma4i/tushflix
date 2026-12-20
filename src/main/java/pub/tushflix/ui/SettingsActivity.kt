@@ -74,7 +74,7 @@ internal fun toggleModel(key: Int, label: String, on: Boolean) =
 internal fun listModel(key: Int, label: String, picked: String) =
     ListRowModel(key = key, title = label, value = picked, trailing = Trailing.CHEVRON)
 
-class SettingsActivity : FragmentActivity() {
+class SettingsActivity : TushflixActivity() {
 
     /** The 7 values the server takes in one POST. */
     private data class Values(

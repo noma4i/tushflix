@@ -14,7 +14,6 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
-import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -33,7 +32,7 @@ import pub.tushflix.databinding.ActivityActivateBinding
  * The API verification_uri is preferred; the fixed kino.pub/device URL is
  * only a fallback.
  */
-class ActivateActivity : FragmentActivity() {
+class ActivateActivity : TushflixActivity() {
 
     private lateinit var binding: ActivityActivateBinding
     private var countdown: Job? = null

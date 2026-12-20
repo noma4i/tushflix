@@ -41,7 +41,7 @@ import pub.tushflix.ui.components.WideTileModel
  * Seasons and episodes on one screen: season chips on top, episode cards of
  * the selected season below. Episode click plays it in PlayerActivity.
  */
-class SeasonActivity : FragmentActivity() {
+class SeasonActivity : TushflixActivity() {
 
     private lateinit var chips: RecyclerView
     private lateinit var list: RecyclerView

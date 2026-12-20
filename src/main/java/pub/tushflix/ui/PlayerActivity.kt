@@ -21,7 +21,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.annotation.OptIn
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
-import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
@@ -95,7 +94,7 @@ internal fun trackRowModel(label: String, selected: Boolean, value: String?) = L
  * Series: first season, first episode, or the video_id extra.
  */
 @OptIn(UnstableApi::class)
-class PlayerActivity : FragmentActivity() {
+class PlayerActivity : TushflixActivity() {
 
     companion object {
         private const val TAG = "TushflixPlayer"

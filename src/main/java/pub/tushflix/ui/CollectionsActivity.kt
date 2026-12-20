@@ -5,7 +5,6 @@ import android.os.Bundle
 import android.util.Log
 import android.view.View
 import android.widget.TextView
-import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -24,7 +23,7 @@ import pub.tushflix.model.Collection
  * Collections from the account, local-first: stored rows render at once, edits apply in place.
  * Row -> CollectionActivity with items.
  */
-class CollectionsActivity : FragmentActivity() {
+class CollectionsActivity : TushflixActivity() {
 
     private lateinit var list: RecyclerView
     private lateinit var emptyView: TextView

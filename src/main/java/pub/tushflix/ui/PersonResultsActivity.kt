@@ -5,7 +5,6 @@ import android.os.Bundle
 import android.util.Log
 import android.view.View
 import android.widget.TextView
-import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -20,7 +19,7 @@ import pub.tushflix.model.Item
  * Items of one person: extras `person` (name) and `kind` (`actor` or `director`). The result is
  * fetched on every open and not stored. Card -> InfoActivity.
  */
-class PersonResultsActivity : FragmentActivity() {
+class PersonResultsActivity : TushflixActivity() {
 
     private lateinit var list: RecyclerView
     private lateinit var emptyView: TextView

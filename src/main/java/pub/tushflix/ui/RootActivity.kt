@@ -7,7 +7,6 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.view.isVisible
-import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import coil.load
 import coil.request.Disposable
@@ -25,7 +24,7 @@ import pub.tushflix.ui.components.ImageSizes
  * Focus handoff: DPAD_LEFT on the first card enters the rail at Home,
  * DPAD_RIGHT in the rail returns to the last focused card.
  */
-class RootActivity : FragmentActivity() {
+class RootActivity : TushflixActivity() {
 
     private lateinit var backdrop: ImageView
     private lateinit var heroBlock: View

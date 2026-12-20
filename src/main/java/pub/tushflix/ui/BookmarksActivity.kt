@@ -9,7 +9,6 @@ import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
-import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -54,7 +53,7 @@ internal fun folderRow(id: Int, title: String, countText: String, selected: Bool
  * pane after [FOCUS_DEBOUNCE_MS]; the old tiles stay on screen until the stored rows of the new
  * folder arrive. First row creates a folder; long press or MENU on a folder deletes it.
  */
-class BookmarksActivity : FragmentActivity() {
+class BookmarksActivity : TushflixActivity() {
 
     private lateinit var folderList: RecyclerView
     private lateinit var paneList: RecyclerView
