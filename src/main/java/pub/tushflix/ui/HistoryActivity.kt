@@ -2,7 +2,6 @@ package pub.tushflix.ui
 
 import android.content.Intent
 import android.os.Bundle
-import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -19,7 +18,6 @@ import com.noma4i.dblayer.Projected
 import com.noma4i.dblayer.eq
 import com.noma4i.dblayer.models.HistoryEntry as DbHistoryEntry
 import com.noma4i.dblayer.models.ListMeta
-import java.util.Calendar
 import java.util.TimeZone
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -62,7 +60,9 @@ class HistoryActivity : TushflixActivity() {
     )
     private val rows: List<DbHistoryEntry> get() = applier.items
 
-    private var tab = HistoryTab.ALL_MOVIES
+    private var tab = HistoryTab.ALL
+    private var shownTabs: List<HistoryTab> = emptyList()
+    private lateinit var tabsRow: RecyclerView
 
     /** Card order of each tab: set by the first delivery after the tab opens, dropped on a tab switch. */
     private val visibleKeys = HashMap<HistoryTab, List<Long>>()
@@ -92,12 +92,7 @@ class HistoryActivity : TushflixActivity() {
                 true
             },
         )
-        val grid = GridLayoutManager(this, GRID_COLUMNS)
-        grid.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
-            override fun getSpanSize(position: Int): Int =
-                if ((list.adapter as? HistoryGridAdapter)?.isHeader(position) == true) GRID_COLUMNS else 1
-        }
-        list.layoutManager = grid
+        list.layoutManager = GridLayoutManager(this, GRID_COLUMNS)
         list.itemAnimator = null
         attachTouchFocusSync(list)
         NavigationDim.attach(list)
@@ -145,22 +140,55 @@ class HistoryActivity : TushflixActivity() {
         }
     }
 
-    /** The tab row: SECONDARY pills, the selected one underlined. */
+    /** The tab row: SECONDARY pills, the selected one underlined; a tab is selected when it gets focus. */
     private fun setUpTabs() {
-        val row = findViewById<RecyclerView>(R.id.history_tabs)
-        tabsAdapter = ComponentAdapter(Pill(), { it.key }, { model -> selectTab(model.key as HistoryTab) })
-        row.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
-        row.itemAnimator = null
-        row.adapter = tabsAdapter
+        tabsRow = findViewById(R.id.history_tabs)
+        tabsAdapter = ComponentAdapter(
+            Pill(),
+            { it.key },
+            { model -> selectTab(model.key as HistoryTab) },
+            onFocus = { model -> selectTab(model.key as HistoryTab) },
+        )
+        tabsRow.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        tabsRow.itemAnimator = null
+        tabsRow.adapter = tabsAdapter
         submitTabs()
     }
 
+    /** The visible tabs of the stored rows; a selected tab that vanished falls back to the "all" tab. */
     private fun submitTabs() {
+        shownTabs = visibleTabs(rows, FIELDS)
+        if (tab !in shownTabs) {
+            tab = HistoryTab.ALL
+            visibleKeys.remove(tab)
+            fillBudget = MAX_FILL_PAGES
+        }
         tabsAdapter.submit(
-            HistoryTab.entries.map {
+            shownTabs.map {
                 PillModel(key = it, label = getString(it.labelRes), style = PillStyle.SECONDARY, selected = it == tab)
             },
         )
+    }
+
+    /**
+     * DPAD_DOWN from a tab enters the grid at its first card; DPAD_UP from the first grid row
+     * returns to the selected tab.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            val inTabs = tabsRow.findFocus() != null
+            if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && inTabs && adapter.itemCount > 0) {
+                list.scrollToPosition(0)
+                val first = list.findViewHolderForAdapterPosition(0)?.itemView
+                if (first != null && first.requestFocus()) return true
+            }
+            val position = list.focusedPosition()
+            if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP && position != null && position < GRID_COLUMNS) {
+                val selected = tabsRow.findViewHolderForAdapterPosition(shownTabs.indexOf(tab).coerceAtLeast(0))?.itemView
+                if (selected != null && selected.requestFocus()) return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     /** A new tab starts with its own card order and a fresh page budget. */
@@ -184,6 +212,7 @@ class HistoryActivity : TushflixActivity() {
                 )
                 if (applied) {
                     delivered = true
+                    submitTabs()
                     submitRows()
                 }
                 updateEmpty()
@@ -195,25 +224,10 @@ class HistoryActivity : TushflixActivity() {
     /** The first delivery of a tab fixes its card order; later ones keep it (spec L6.8). */
     private fun submitRows() {
         val tabRows = historyRows(rows, tab, FIELDS)
-        val ordered = orderForDisplay(visibleKeys[tab].orEmpty(), tabRows) { historyRowKey(it, tab, FIELDS) }
-        visibleKeys[tab] = ordered.map { historyRowKey(it, tab, FIELDS) }
+        val ordered = orderForDisplay(visibleKeys[tab].orEmpty(), tabRows) { it.apiId }
+        visibleKeys[tab] = ordered.map { it.apiId }
         displayed = ordered
-        val cells = historyCells(ordered, FIELDS, TimeZone.getDefault(), ::dateText)
-        adapter.submit(
-            cells.map { cell ->
-                when (cell) {
-                    is HistoryCell.Header -> cell
-                    is HistoryCell.Card -> HistoryCell.Card(cell.row.toCardModel())
-                }
-            },
-        )
-    }
-
-    /** Day header text "day month-name year" of a lastSeen in epoch seconds. */
-    private fun dateText(epochSeconds: Long): String {
-        val cal = Calendar.getInstance().apply { timeInMillis = epochSeconds * 1000L }
-        val month = resources.getStringArray(R.array.history_months)[cal.get(Calendar.MONTH)]
-        return getString(R.string.history_date, cal.get(Calendar.DAY_OF_MONTH), month, cal.get(Calendar.YEAR))
+        adapter.submit(ordered.map { it.toCardModel() })
     }
 
     private fun updateEmpty() {
@@ -309,7 +323,7 @@ class HistoryActivity : TushflixActivity() {
     }
 
     private fun rowOf(model: PosterCardModel): DbHistoryEntry? =
-        displayed.firstOrNull { historyRowKey(it, tab, FIELDS) == model.key }
+        displayed.firstOrNull { it.apiId == model.key }
 
     private fun openItem(itemId: Int) {
         if (itemId <= 0) return
@@ -317,21 +331,21 @@ class HistoryActivity : TushflixActivity() {
     }
 
     /**
-     * The card model of one stored row: title, "year · watched of total" meta and the progress.
-     * The episodes tab starts the meta with "s01e02 · " for a row with a season.
+     * The card model of one stored row: title, "date and episode or year" meta and the progress.
      */
     private fun DbHistoryEntry.toCardModel(): PosterCardModel {
         val watched = time.toInt()
         val total = duration.toInt()
-        val base = historyMetaText(year?.toInt(), watched, total, getString(R.string.history_time_of))
-        val meta = if (tab == HistoryTab.ALL_EPISODES && season > 0) {
-            val code = getString(R.string.history_episode_prefix, season.toInt(), episode.toInt())
-            if (base.isEmpty()) code else "$code \u00b7 $base"
-        } else {
-            base
-        }
+        val meta = historyCardMeta(
+            lastSeen = lastSeen,
+            zone = TimeZone.getDefault(),
+            shortMonths = resources.getStringArray(R.array.history_months_short).asList(),
+            season = season.toInt(),
+            episode = episode.toInt(),
+            year = year?.toInt(),
+        )
         return PosterCardModel(
-            key = historyRowKey(this, tab, FIELDS),
+            key = apiId,
             posterUrl = poster?.takeIf { it.isNotBlank() },
             title = splitTitle(title).first,
             meta = meta,
@@ -346,7 +360,7 @@ class HistoryActivity : TushflixActivity() {
     /** MENU on a focused card opens its removal menu, as a long press does. */
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_MENU) {
-            val row = list.focusedPosition()?.let(adapter::cardPosition)?.let(displayed::getOrNull)
+            val row = list.focusedPosition()?.let(displayed::getOrNull)
             if (row != null) {
                 showRowMenu(row)
                 return true
@@ -363,7 +377,6 @@ class HistoryActivity : TushflixActivity() {
         const val MAX_FILL_PAGES = 10
         val FIELDS = HistoryFields<DbHistoryEntry>(
             apiId = { it.apiId },
-            mediaId = { it.mediaId },
             itemType = { it.itemType },
             lastSeen = { it.lastSeen },
         )
@@ -371,8 +384,8 @@ class HistoryActivity : TushflixActivity() {
 }
 
 /**
- * Grid adapter of the History screen: a day header row (plain text, spans the grid) or a
- * [PosterCard]. [submit] diffs by cell key, so a delivery edits cards in place and keeps focus.
+ * Grid adapter of the History screen: one [PosterCard] per model. [submit] diffs by model key, so a
+ * delivery edits cards in place and keeps focus.
  */
 internal class HistoryGridAdapter(
     private val onClick: (PosterCardModel) -> Unit,
@@ -380,73 +393,35 @@ internal class HistoryGridAdapter(
 ) : RecyclerView.Adapter<ComponentHolder>() {
 
     private val card = PosterCard(CardWidth.FILL)
-    private var cells: List<HistoryCell<PosterCardModel>> = emptyList()
+    private var cards: List<PosterCardModel> = emptyList()
 
-    fun submit(next: List<HistoryCell<PosterCardModel>>) {
-        val old = cells
+    fun submit(next: List<PosterCardModel>) {
+        val old = cards
         val diff = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
             override fun getOldListSize() = old.size
             override fun getNewListSize() = next.size
-            override fun areItemsTheSame(oldPosition: Int, newPosition: Int) = cellKey(old[oldPosition]) == cellKey(next[newPosition])
+            override fun areItemsTheSame(oldPosition: Int, newPosition: Int) = old[oldPosition].key == next[newPosition].key
             override fun areContentsTheSame(oldPosition: Int, newPosition: Int) = old[oldPosition] == next[newPosition]
         })
-        cells = next
+        cards = next
         diff.dispatchUpdatesTo(this)
     }
 
-    fun isHeader(position: Int): Boolean = cells.getOrNull(position) is HistoryCell.Header
-
-    /** Index among the cards (headers not counted) of the cell at [position], or null for a header. */
-    fun cardPosition(position: Int): Int? =
-        if (cells.getOrNull(position) is HistoryCell.Card) cells.subList(0, position).count { it is HistoryCell.Card } else null
-
-    override fun getItemCount(): Int = cells.size
-
-    override fun getItemViewType(position: Int): Int = if (isHeader(position)) VIEW_HEADER else VIEW_CARD
+    override fun getItemCount(): Int = cards.size
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ComponentHolder {
-        if (viewType == VIEW_HEADER) return ComponentHolder(headerView(parent))
         val holder = ComponentHolder(card.create(parent))
         holder.itemView.setOnClickListener { holder.cardOrNull()?.let(onClick) }
         holder.itemView.setOnLongClickListener { holder.cardOrNull()?.let(onLongClick) ?: false }
         return holder
     }
 
-    override fun onBindViewHolder(holder: ComponentHolder, position: Int) {
-        when (val cell = cells[position]) {
-            is HistoryCell.Header -> (holder.itemView as TextView).text = cell.text
-            is HistoryCell.Card -> card.bind(holder.itemView, cell.row)
-        }
-    }
+    override fun onBindViewHolder(holder: ComponentHolder, position: Int) = card.bind(holder.itemView, cards[position])
 
-    override fun onViewRecycled(holder: ComponentHolder) {
-        if (holder.itemViewType == VIEW_CARD) card.unbind(holder.itemView)
-    }
+    override fun onViewRecycled(holder: ComponentHolder) = card.unbind(holder.itemView)
 
     private fun ComponentHolder.cardOrNull(): PosterCardModel? =
-        (cells.getOrNull(bindingAdapterPosition) as? HistoryCell.Card)?.row
-
-    private fun headerView(parent: ViewGroup): TextView {
-        val res = parent.resources
-        return TextView(parent.context).apply {
-            layoutParams = RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT)
-            setTextColor(res.getColor(R.color.tushflix_text_muted, parent.context.theme))
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, res.getDimension(R.dimen.text_body))
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setPadding(0, res.getDimensionPixelSize(R.dimen.space_lg), 0, res.getDimensionPixelSize(R.dimen.space_md))
-            isFocusable = false
-        }
-    }
-
-    private fun cellKey(cell: HistoryCell<PosterCardModel>): Any = when (cell) {
-        is HistoryCell.Header -> "h${cell.day}"
-        is HistoryCell.Card -> cell.row.key
-    }
-
-    private companion object {
-        const val VIEW_HEADER = 0
-        const val VIEW_CARD = 1
-    }
+        bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION }?.let(cards::getOrNull)
 }
 
 /**

@@ -19,6 +19,7 @@ class ComponentAdapter<M : Any>(
     private val key: (M) -> Any,
     private val onClick: ((M) -> Unit)? = null,
     private val onLongClick: ((M) -> Boolean)? = null,
+    private val onFocus: ((M) -> Unit)? = null,
 ) : RecyclerView.Adapter<ComponentHolder>() {
 
     private var items: List<M> = emptyList()
@@ -41,6 +42,13 @@ class ComponentAdapter<M : Any>(
         val holder = ComponentHolder(component.create(parent))
         onClick?.let { click -> holder.itemView.setOnClickListener { holder.modelOrNull()?.let(click) } }
         onLongClick?.let { longClick -> holder.itemView.setOnLongClickListener { holder.modelOrNull()?.let(longClick) ?: false } }
+        onFocus?.let { focus ->
+            val inner = holder.itemView.onFocusChangeListener
+            holder.itemView.setOnFocusChangeListener { v, focused ->
+                inner?.onFocusChange(v, focused)
+                if (focused) holder.modelOrNull()?.let(focus)
+            }
+        }
         return holder
     }
 
