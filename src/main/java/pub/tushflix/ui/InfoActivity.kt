@@ -366,12 +366,17 @@ class InfoActivity : FragmentActivity() {
         val column = binding.infoColumn
         val plot = binding.infoPlot
         if (column.height <= 0 || plot.lineHeight <= 0) return
-        var content = 0
+        // The last child gets only the remaining height, so child.height hides overflow: sum natural heights.
+        var content = column.paddingTop + column.paddingBottom
+        val innerWidth = column.width - column.paddingLeft - column.paddingRight
+        val unbounded = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
         for (i in 0 until column.childCount) {
             val child = column.getChildAt(i)
             if (child.visibility == View.GONE) continue
             val lp = child.layoutParams as ViewGroup.MarginLayoutParams
-            content += child.height + lp.topMargin + lp.bottomMargin
+            val width = if (child.width > 0) child.width else innerWidth - lp.leftMargin - lp.rightMargin
+            child.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), unbounded)
+            content += child.measuredHeight + lp.topMargin + lp.bottomMargin
         }
         val shown = minOf(plot.lineCount, PLOT_MAX_LINES)
         val fit = plotLinesToFit(column.height, content, plot.lineHeight, shown, PLOT_MIN_LINES, PLOT_MAX_LINES)
