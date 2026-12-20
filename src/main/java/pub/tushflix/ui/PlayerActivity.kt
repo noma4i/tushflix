@@ -56,6 +56,27 @@ import pub.tushflix.player.shouldRelease
 import pub.tushflix.player.shouldResumeAfterStop
 import pub.tushflix.tvhome.HomeChannelsSync
 
+/** W4.7.9: the overlay stays off from the start of a media until its first STATE_READY. */
+internal class StartOverlay {
+    private var sawReady = false
+
+    fun allowed(): Boolean = overlayAllowed(sawReady)
+
+    /** New media: the overlay is off again. */
+    fun reset() {
+        sawReady = false
+    }
+
+    /** Returns true only for the first READY of the current media. */
+    fun markReady(): Boolean {
+        if (sawReady) return false
+        sawReady = true
+        return true
+    }
+}
+
+internal fun overlayAllowed(sawReady: Boolean): Boolean = sawReady
+
 /** Track panel row: a [value] makes a page entry row (value and chevron), else CHECK shows on the picked row. */
 internal fun trackRowModel(label: String, selected: Boolean, value: String?) = ListRowModel(
     key = label,
@@ -115,6 +136,7 @@ class PlayerActivity : FragmentActivity() {
     private var panel: View? = null
     private var panelPage = PanelPage.AUDIO
     private var controllerShown = false
+    private val startOverlay = StartOverlay()
     private var audioButton: View? = null
     private var subtitlesButton: View? = null
     private var qualityButton: View? = null
@@ -177,6 +199,7 @@ class PlayerActivity : FragmentActivity() {
         if (!streamUrl.isNullOrBlank()) {
             // TV channel or direct stream: play without item details.
             titleView.text = getString(R.string.tv_title)
+            holdOverlay()
             player?.play(
                 TushflixPlayer.PlaybackItem(itemId = 0, title = getString(R.string.tv_title)),
                 StreamUrls(http = streamUrl, hls = streamUrl, hls2 = streamUrl, hls4 = streamUrl),
@@ -188,6 +211,7 @@ class PlayerActivity : FragmentActivity() {
         if (!trailerUrl.isNullOrBlank()) {
             // Trailer mode: no videoId, so TushflixPlayer reports no marktime and writes no history.
             titleView.text = getString(R.string.trailer_button)
+            holdOverlay()
             player?.play(
                 TushflixPlayer.PlaybackItem(itemId = 0, title = getString(R.string.trailer_button)),
                 StreamUrls(http = trailerUrl, hls = trailerUrl, hls2 = trailerUrl, hls4 = trailerUrl),
@@ -263,6 +287,7 @@ class PlayerActivity : FragmentActivity() {
             return
         }
 
+        holdOverlay()
         player?.play(
             TushflixPlayer.PlaybackItem(
                 itemId = item.id ?: 0,
@@ -274,6 +299,21 @@ class PlayerActivity : FragmentActivity() {
             startPositionMs = resumePositionMs(takeRememberedPosition(), media.watching?.time, media.duration),
             playWhenReady = shouldResumeAfterStop(playWhenReadyAtStop),
         )
+    }
+
+    /** W4.7.9: before the first READY of a media only the loader shows; Media3 must not auto-show the controller. */
+    private fun holdOverlay() {
+        startOverlay.reset()
+        binding.playerView.controllerAutoShow = false
+        binding.playerView.useController = false
+    }
+
+    /** First READY of the current media: the overlay follows W4.7.5-W4.7.8 again, hidden until a key shows it. */
+    private fun releaseOverlay() {
+        if (!startOverlay.markReady()) return
+        binding.playerView.useController = true
+        binding.playerView.hideController()
+        binding.playerView.controllerAutoShow = true
     }
 
     /** After a re-create the new player starts at the position the stopped one had; read once. */
@@ -435,6 +475,7 @@ class PlayerActivity : FragmentActivity() {
     /** MENU (W4.7.7) toggles the overlay. */
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_MENU) {
+            if (!startOverlay.allowed()) return true
             if (controllerShown) binding.playerView.hideController() else binding.playerView.showController()
             return true
         }
@@ -453,7 +494,10 @@ class PlayerActivity : FragmentActivity() {
         subtitlesButton = addTrackButton(container, PanelPage.SUBTITLES)
         qualityButton = addTrackButton(container, PanelPage.QUALITY)
         p.addListener(object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) = syncLoader()
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY) releaseOverlay()
+                syncLoader()
+            }
             override fun onTracksChanged(tracks: Tracks) = refreshPills()
             override fun onTrackSelectionParametersChanged(parameters: androidx.media3.common.TrackSelectionParameters) = refreshPills()
         })
