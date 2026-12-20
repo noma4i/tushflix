@@ -28,9 +28,11 @@ import pub.tushflix.model.TVChannel
 import pub.tushflix.model.User
 import pub.tushflix.tvhome.HomeChannelsSync
 import pub.tushflix.ui.CatalogSource
+import pub.tushflix.ui.NEWEST_TABS
 import pub.tushflix.ui.NEW_EPISODE_TABS
 import pub.tushflix.ui.NavTarget
 import pub.tushflix.ui.ROW_KEYS
+import pub.tushflix.ui.ShortcutRow
 
 private const val BACKGROUND_REFRESH_MS = 15 * 60_000L
 
@@ -41,10 +43,14 @@ data class SubtitleOption(val id: Long, val code: String, val title: String)
 /** The stored list of one bookmark folder: the right pane of the bookmarks screen reads it. */
 internal fun paneKey(folderId: Int): String = "bookmark:$folderId"
 
-/** The library sections of the rail plus the new-episode tabs whose page 1 is stored; one entry per list key. */
+/** The library sections of the rail plus the tabs whose page 1 is stored; one entry per list key. */
 internal fun catalogSources(): List<CatalogSource> =
-    (NavTarget.entries.mapNotNull { it.source } + NEW_EPISODE_TABS.map { it.second })
+    (NavTarget.entries.mapNotNull { it.source } + NEW_EPISODE_TABS.map { it.second } + NEWEST_TABS.map { it.second })
         .distinctBy { Prefetch.catalogKey(it) }
+
+/** The catalog steps of [Prefetch.runAll]: the home feeds already sync their keys, so those are skipped. */
+internal fun catalogSteps(): List<CatalogSource> =
+    catalogSources().filter { Prefetch.catalogKey(it) !in ROW_KEYS }
 
 /** True when the app was in the background for at least 15 minutes; null means it never went there. */
 internal fun shouldPrefetchOnStart(lastBackgroundAt: Long?, now: Long): Boolean =
@@ -72,31 +78,42 @@ object Prefetch {
 
     fun watchingKey(type: String): String = "watching:$type"
 
-    /** List key of page 1 of one library section; a missing genre or sort is an empty part. */
+    /**
+     * List key of page 1 of one library section; a missing genre or sort is an empty part. A shortcut
+     * source shares the key of its home row, so the home row and the screen read one stored list.
+     */
     fun catalogKey(source: CatalogSource): String =
-        "catalog:${source.type}:${source.genre.orEmpty()}:${source.sort.orEmpty()}"
+        source.shortcut?.let { ShortcutRow(it, source.type).key }
+            ?: "catalog:${source.type}:${source.genre.orEmpty()}:${source.sort.orEmpty()}"
 
     /** Starts [runAll] on the app scope; a failure of one list never stops the next one. */
     fun start(app: TushflixApp) {
         scope.launch { runAll(app) }
     }
 
-    /** Fetches every user list with ttl 0, in the order of the spec. Failures are logged, never thrown. */
+    /**
+     * Syncs the home feeds and catalog lists with [Ttl.START_WINDOW], then every user list with ttl 0,
+     * in the order of the spec. Failures are logged, never thrown.
+     */
     suspend fun runAll(app: TushflixApp) {
         DblayerStore.ready.await()
         homeFeeds { app.apiClient.catalog }.forEach { feed ->
-            step(feed.key) { app.localCatalog.syncHomeFeed(feed) }
+            step(feed.key) { app.localCatalog.syncHomeFeed(feed, Ttl.START_WINDOW) }
         }
-        catalogSources().forEach { source ->
-            step(catalogKey(source)) { syncCatalog(app, source, Ttl.CATALOG) }
+        catalogSteps().forEach { source ->
+            step(catalogKey(source)) { syncCatalog(app, source, Ttl.START_WINDOW) }
         }
         userSteps.forEach { (name, block) -> step(name) { block(app) } }
         HomeChannelsSync.publish(app)
     }
 
     /** Step names of [runAll] in run order: the home feeds, the library sections, then the user lists. */
-    internal fun stepNames(): List<String> =
-        ROW_KEYS + catalogSources().map { catalogKey(it) } + userSteps.map { it.first }
+    internal fun stepNames(): List<String> = stepTtls().map { it.first }
+
+    /** Step names of [runAll] in run order with the ttl each one syncs with. */
+    internal fun stepTtls(): List<Pair<String, Long>> =
+        (ROW_KEYS + catalogSteps().map { catalogKey(it) }).map { it to Ttl.START_WINDOW } +
+            userSteps.map { it.first to 0L }
 
     private val userSteps: List<Pair<String, suspend (TushflixApp) -> Result<Unit>>> = listOf(
         "history" to { app -> syncHistoryFirstPage(app, 0) },
@@ -148,7 +165,7 @@ object Prefetch {
     /** Page 1 of one library section; pages 2+ are never stored. */
     suspend fun syncCatalog(app: TushflixApp, source: CatalogSource, ttlMs: Long): Result<Unit> =
         app.localCatalog.syncList(catalogKey(source), ttlMs) {
-            app.apiClient.catalog.getItems(source.type, source.genre, source.sort, page = 1).items.orEmpty()
+            app.apiClient.catalog.catalogPage(source, 1).items.orEmpty()
                 .filter { (it.id ?: 0) > 0 }
                 .map { app.localCatalog.encode(it, Item.serializer()) }
         }

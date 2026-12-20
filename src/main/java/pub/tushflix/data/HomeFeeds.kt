@@ -2,7 +2,9 @@ package pub.tushflix.data
 
 import kotlinx.serialization.json.JsonObject
 import pub.tushflix.api.MainRepository
+import pub.tushflix.api.PaginationResponse
 import pub.tushflix.model.Item
+import pub.tushflix.ui.CatalogSource
 import pub.tushflix.ui.ROW_TYPES
 import pub.tushflix.ui.SHORTCUT_ROWS
 import pub.tushflix.ui.homeKey
@@ -21,7 +23,7 @@ class HomeFeed(
 fun homeFeeds(catalog: () -> MainRepository): List<HomeFeed> {
     val shortcuts = SHORTCUT_ROWS.map { row ->
         HomeFeed(row.key, Ttl.SHORTCUT_ROW) {
-            catalog().getItemByShortcut(row.shortcut, row.type, 1).items.orEmpty()
+            catalog().catalogPage(CatalogSource(type = row.type, sort = null, shortcut = row.shortcut), 1).items.orEmpty()
         }
     }
     val types = ROW_TYPES.map { type ->
@@ -32,8 +34,19 @@ fun homeFeeds(catalog: () -> MainRepository): List<HomeFeed> {
     return shortcuts + types
 }
 
-/** Fetches [feed] into its stored list when older than its ttl; joins an in-flight fetch of the same key. */
-suspend fun LocalCatalog.syncHomeFeed(feed: HomeFeed): Result<Unit> =
-    syncList(feed.key, feed.ttlMs) {
+/**
+ * One page of a catalog source: the shortcut list `items/<shortcut>` when the source has a shortcut,
+ * else the filtered `items` list. The single fetch rule of home rows, library grids and Prefetch.
+ */
+suspend fun MainRepository.catalogPage(source: CatalogSource, page: Int): PaginationResponse =
+    if (source.shortcut != null) {
+        getItemByShortcut(source.shortcut, source.type, page)
+    } else {
+        getItems(source.type, source.genre, source.sort, page = page)
+    }
+
+/** Fetches [feed] into its stored list when older than [ttlMs]; joins an in-flight fetch of the same key. */
+suspend fun LocalCatalog.syncHomeFeed(feed: HomeFeed, ttlMs: Long = feed.ttlMs): Result<Unit> =
+    syncList(feed.key, ttlMs) {
         feed.fetch().map<Item, JsonObject> { encode(it, Item.serializer()) }
     }

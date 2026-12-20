@@ -37,7 +37,7 @@ enum class NavTarget(
 ) {
     SEARCH(R.drawable.ic_nav_search, R.string.search_title, SearchActivity::class.java),
     HOME(R.drawable.ic_nav_home, R.string.nav_home, null),
-    NEWEST(R.drawable.ic_nav_new, R.string.nav_new, CatalogActivity::class.java, NavSection.LIBRARY, CatalogSource(type = "")),
+    NEWEST(R.drawable.ic_nav_new, R.string.nav_new, CatalogActivity::class.java, NavSection.LIBRARY, NEWEST_TABS.first().second),
     MOVIES(R.drawable.ic_nav_movies, R.string.nav_movies, CatalogActivity::class.java, NavSection.LIBRARY, CatalogSource(type = "movie")),
     SERIALS(R.drawable.ic_nav_tv, R.string.nav_serials, CatalogActivity::class.java, NavSection.LIBRARY, CatalogSource(type = "serial")),
     ANIME(R.drawable.ic_nav_anime, R.string.nav_anime, CatalogActivity::class.java, NavSection.LIBRARY, CatalogSource(type = "", genre = "25")),
@@ -169,7 +169,12 @@ class NavRail @JvmOverloads constructor(
             val intent = if (source == null) {
                 Intent(context, activity)
             } else {
-                CatalogActivity.intent(context, context.getString(target.label), source, tabs = target == NavTarget.NEW_EPISODES)
+                val tabSet = when (target) {
+                    NavTarget.NEWEST -> CatalogActivity.TAB_SET_NEWEST
+                    NavTarget.NEW_EPISODES -> CatalogActivity.TAB_SET_NEW_EPISODES
+                    else -> null
+                }
+                CatalogActivity.intent(context, context.getString(target.label), source, tabSet)
             }
             context.startActivity(intent)
         }

@@ -58,7 +58,7 @@ class LibraryMenuTest {
     @Test
     fun sourceParamsFollowTheSpecTable() {
         val created = CatalogSource.SORT_CREATED
-        assertEquals(CatalogSource(type = "", genre = null, sort = created), NavTarget.NEWEST.source)
+        assertEquals(NEWEST_TABS.first().second, NavTarget.NEWEST.source)
         assertEquals(CatalogSource(type = "movie", sort = created), NavTarget.MOVIES.source)
         assertEquals(CatalogSource(type = "serial", sort = created), NavTarget.SERIALS.source)
         assertEquals(CatalogSource(type = "", genre = "25", sort = created), NavTarget.ANIME.source)
@@ -77,6 +77,13 @@ class LibraryMenuTest {
         assertEquals(listOf("serial", "docuserial", "tvshow"), NEW_EPISODE_TABS.map { it.second.type })
         assertTrue(NEW_EPISODE_TABS.all { it.second.sort == "updated-" })
         assertEquals(NEW_EPISODE_TABS.first().second, NavTarget.NEW_EPISODES.source)
+    }
+
+    @Test
+    fun newestTabsArePopularFreshHotMovies() {
+        assertEquals(listOf(R.string.nav_popular, R.string.nav_fresh, R.string.nav_hot), NEWEST_TABS.map { it.first })
+        assertEquals(listOf("popular", "fresh", "hot"), NEWEST_TABS.map { it.second.shortcut })
+        assertTrue(NEWEST_TABS.all { it.second.type == "movie" })
     }
 
     @Test

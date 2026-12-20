@@ -4,11 +4,15 @@ import androidx.annotation.StringRes
 import pub.tushflix.R
 import pub.tushflix.model.Item
 
-/** Query of one catalog grid: [type] "" = all types, [genre] null = any. */
+/**
+ * Query of one catalog grid: [type] "" = all types, [genre] null = any. A non-null [shortcut] reads
+ * `items/<shortcut>` instead of the items list; [genre] and [sort] do not apply then.
+ */
 data class CatalogSource(
     val type: String,
     val genre: String? = null,
     val sort: String? = SORT_CREATED,
+    val shortcut: String? = null,
 ) {
     companion object {
         const val SORT_CREATED = "created-"
@@ -21,6 +25,19 @@ val NEW_EPISODE_TABS: List<Pair<Int, CatalogSource>> = listOf(
     R.string.nav_serials to CatalogSource(type = "serial", sort = CatalogSource.SORT_UPDATED),
     R.string.nav_docuserials to CatalogSource(type = "docuserial", sort = CatalogSource.SORT_UPDATED),
     R.string.nav_tvshows to CatalogSource(type = "tvshow", sort = CatalogSource.SORT_UPDATED),
+)
+
+/** Tabs of the "newest" screen (spec 08-local-first L6.14): popular, fresh and hot movies as on the site. */
+val NEWEST_TABS: List<Pair<Int, CatalogSource>> = listOf(
+    R.string.nav_popular to CatalogSource(type = "movie", sort = null, shortcut = "popular"),
+    R.string.nav_fresh to CatalogSource(type = "movie", sort = null, shortcut = "fresh"),
+    R.string.nav_hot to CatalogSource(type = "movie", sort = null, shortcut = "hot"),
+)
+
+/** Tab sets of [CatalogActivity] by the value of its tab-set extra. */
+val TAB_SETS: Map<String, List<Pair<Int, CatalogSource>>> = mapOf(
+    "new_episodes" to NEW_EPISODE_TABS,
+    "newest" to NEWEST_TABS,
 )
 
 /** One row of the rail: a section header or a target. */

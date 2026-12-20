@@ -65,6 +65,9 @@
     <string name="nav_section_library">Библиотека</string>
     <string name="nav_section_more">Остальное</string>
     <string name="nav_new">Новинки</string>
+    <string name="nav_popular">Популярные</string>
+    <string name="nav_fresh">Свежие</string>
+    <string name="nav_hot">Горячие</string>
     <string name="nav_movies">Фильмы</string>
     <string name="nav_serials">Сериалы</string>
     <string name="nav_anime">Аниме</string>

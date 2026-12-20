@@ -3,6 +3,7 @@ package pub.tushflix.data
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import pub.tushflix.ui.CatalogSource
+import pub.tushflix.ui.NavTarget
 import pub.tushflix.ui.ROW_KEYS
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,7 +38,6 @@ class PrefetchTest {
     fun runAllStartsWithHomeFeeds() {
         val names = Prefetch.stepNames()
         val catalog = listOf(
-            "catalog:::created-",
             "catalog:movie::created-",
             "catalog:serial::created-",
             "catalog::25:created-",
@@ -48,6 +48,7 @@ class PrefetchTest {
             "catalog:serial::updated-",
             "catalog:docuserial::updated-",
             "catalog:tvshow::updated-",
+            "shortcut:hot:movie",
         )
         assertEquals(ROW_KEYS, names.take(ROW_KEYS.size))
         assertEquals(catalog, names.drop(ROW_KEYS.size).take(catalog.size))
@@ -68,8 +69,30 @@ class PrefetchTest {
     @Test
     fun catalogSourcesHaveNoDuplicateKeys() {
         val keys = catalogSources().map { Prefetch.catalogKey(it) }
-        assertEquals(11, keys.size)
+        assertEquals(13, keys.size)
         assertEquals(keys.size, keys.toSet().size)
+    }
+
+    @Test
+    fun stepNamesHaveNoDuplicateKeysAndHotMovieRunsOnce() {
+        val names = Prefetch.stepNames()
+        assertEquals(names.size, names.toSet().size)
+        assertEquals(1, names.count { it == "shortcut:hot:movie" })
+    }
+
+    @Test
+    fun newestRailItemSharesTheHomePopularRowKey() {
+        assertEquals("shortcut:popular:movie", Prefetch.catalogKey(NavTarget.NEWEST.source!!))
+    }
+
+    @Test
+    fun runAllSyncsHomeAndCatalogWithTheStartWindowAndUserListsWithZero() {
+        val steps = Prefetch.stepTtls()
+        val userStart = steps.indexOfFirst { it.first == "history" }
+        assertTrue(userStart > ROW_KEYS.size)
+        assertTrue(steps.take(userStart).all { it.second == Ttl.START_WINDOW })
+        assertTrue(steps.drop(userStart).all { it.second == 0L })
+        assertEquals(5 * minute, Ttl.START_WINDOW)
     }
 
     @Test

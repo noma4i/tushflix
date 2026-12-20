@@ -38,6 +38,9 @@ object Ttl {
     const val BOOKMARKS = 2 * MINUTE
     const val WATCHING = 15 * MINUTE
     const val CATALOG = 15 * MINUTE
+
+    /** App start (Prefetch.runAll): home feeds and catalog lists younger than this are not fetched again. */
+    const val START_WINDOW = 5 * MINUTE
     const val HISTORY = 15 * MINUTE
     const val COLLECTIONS = HOUR
     const val TV = HOUR

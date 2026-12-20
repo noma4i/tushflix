@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewTreeObserver
 import android.widget.TextView
@@ -20,6 +21,7 @@ import pub.tushflix.TushflixApp
 import pub.tushflix.data.DblayerStore
 import pub.tushflix.data.Prefetch
 import pub.tushflix.data.Ttl
+import pub.tushflix.data.catalogPage
 import pub.tushflix.model.Item
 import pub.tushflix.ui.components.CardWidth
 import pub.tushflix.ui.components.ComponentAdapter
@@ -30,8 +32,8 @@ import pub.tushflix.ui.components.PillStyle
 
 /**
  * One catalog grid for the library menu. Extras: `title`, `type` ("" = all), `genre`, `sort`,
- * `tabs` (new-episodes mode: a row of [NEW_EPISODE_TABS] pills above the grid, spec 08-local-first
- * L6.12, each tab is one source).
+ * `tab_set` (a row of pills above the grid, one of [TAB_SETS]: new episodes, spec 08-local-first
+ * L6.12, or newest, L6.14; each tab is one source and is selected when it gets focus).
  * Page 1 comes from the stored list (spec 08-local-first L6.10) and is edited in place; pages 2+ of
  * 50 load from REST as the focus nears the end, are appended and never stored. Card -> InfoActivity.
  */
@@ -42,6 +44,8 @@ class CatalogActivity : TushflixActivity() {
     private lateinit var adapter: ItemCardsAdapter
     private lateinit var source: CatalogSource
     private var tabsAdapter: ComponentAdapter<PillModel>? = null
+    private var tabsRow: RecyclerView? = null
+    private var tabs: List<Pair<Int, CatalogSource>> = emptyList()
     private var selectedTab = 0
 
     /** Parent of every job of the shown source; cancelled when the tab changes. */
@@ -90,29 +94,57 @@ class CatalogActivity : TushflixActivity() {
         attachTouchFocusSync(list)
         NavigationDim.attach(list)
         list.viewTreeObserver.addOnGlobalFocusChangeListener(focusListener)
-        if (intent.getBooleanExtra(EXTRA_TABS, false)) setUpTabs()
+        TAB_SETS[intent.getStringExtra(EXTRA_TAB_SET)]?.let { setUpTabs(it) }
         lifecycleScope.launch {
             DblayerStore.ready.await()
             start()
         }
     }
 
-    /** Shows the tab row and makes the first tab the source. */
-    private fun setUpTabs() {
+    /** Shows the tab row of [set] and makes the first tab the source; a tab is selected when it gets focus. */
+    private fun setUpTabs(set: List<Pair<Int, CatalogSource>>) {
         val row = findViewById<RecyclerView>(R.id.screen_tabs)
-        val tabs = ComponentAdapter(Pill(), { it.key }, { model -> selectTab(model.key as Int) })
-        tabsAdapter = tabs
+        val pills = ComponentAdapter(
+            Pill(),
+            { it.key },
+            { model -> selectTab(model.key as Int) },
+            onFocus = { model -> selectTab(model.key as Int) },
+        )
+        tabs = set
+        tabsAdapter = pills
+        tabsRow = row
         row.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         row.itemAnimator = null
-        row.adapter = tabs
+        row.adapter = pills
         row.visibility = View.VISIBLE
-        source = NEW_EPISODE_TABS[selectedTab].second
+        source = tabs[selectedTab].second
         submitTabs()
+    }
+
+    /**
+     * DPAD_DOWN from a tab enters the grid at its first card; DPAD_UP from the first grid row
+     * returns to the selected tab.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val row = tabsRow
+        if (row != null && event.action == KeyEvent.ACTION_DOWN) {
+            if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && row.findFocus() != null && adapter.itemCount > 0) {
+                list.scrollToPosition(0)
+                val first = list.findViewHolderForAdapterPosition(0)?.itemView
+                if (first != null && first.requestFocus()) return true
+            }
+            val position = list.focusedPosition()
+            if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP && position != null && position < COLUMNS) {
+                val selected = row.findViewHolderForAdapterPosition(selectedTab)?.itemView
+                if (selected != null && selected.requestFocus()) return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     private fun submitTabs() {
         tabsAdapter?.submit(
-            NEW_EPISODE_TABS.mapIndexed { index, (label, _) ->
+            tabs.mapIndexed { index, (label, _) ->
                 PillModel(key = index, label = getString(label), style = PillStyle.SECONDARY, selected = index == selectedTab)
             },
         )
@@ -136,8 +168,9 @@ class CatalogActivity : TushflixActivity() {
         delivered = false
         synced = false
         failed = false
-        source = NEW_EPISODE_TABS[index].second
+        source = tabs[index].second
         submitTabs()
+        list.scrollToPosition(0)
         render()
         start()
     }
@@ -203,7 +236,7 @@ class CatalogActivity : TushflixActivity() {
         val startedIn = generation
         (lifecycleScope + sourceJob).launch {
             try {
-                val response = app.apiClient.catalog.getItems(shownSource.type, shownSource.genre, shownSource.sort, page = next)
+                val response = app.apiClient.catalog.catalogPage(shownSource, next)
                 page = next
                 totalPages = response.pagination?.total
                 addTail(response.items.orEmpty())
@@ -233,19 +266,21 @@ class CatalogActivity : TushflixActivity() {
         const val EXTRA_TYPE = "type"
         const val EXTRA_GENRE = "genre"
         const val EXTRA_SORT = "sort"
-        const val EXTRA_TABS = "tabs"
+        const val EXTRA_TAB_SET = "tab_set"
+        const val TAB_SET_NEW_EPISODES = "new_episodes"
+        const val TAB_SET_NEWEST = "newest"
         private const val COLUMNS = 6
         private const val PLACEHOLDERS = 18
         private const val TAG = "TushflixCatalog"
 
-        /** The intent that opens the grid of [source] under [title]; [tabs] shows the new-episode tab row. */
-        fun intent(context: Context, title: String, source: CatalogSource, tabs: Boolean = false): Intent =
+        /** The intent that opens the grid of [source] under [title]; [tabSet] (a [TAB_SETS] key) shows its tab row. */
+        fun intent(context: Context, title: String, source: CatalogSource, tabSet: String? = null): Intent =
             Intent(context, CatalogActivity::class.java).apply {
                 putExtra(EXTRA_TITLE, title)
                 putExtra(EXTRA_TYPE, source.type)
                 putExtra(EXTRA_GENRE, source.genre.orEmpty())
                 putExtra(EXTRA_SORT, source.sort.orEmpty())
-                putExtra(EXTRA_TABS, tabs)
+                putExtra(EXTRA_TAB_SET, tabSet)
             }
     }
 }
