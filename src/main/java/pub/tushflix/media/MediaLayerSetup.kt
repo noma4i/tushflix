@@ -25,15 +25,11 @@ import com.noma4i.medialayer.SettingsStore
 import java.io.File
 
 /**
- * MediaLayer owner settings: one shared disk cache budget of 200 MB for
- * images and video, LRU eviction, images fetched through the core, video
- * streams routed through the core proxy. Opened once at start.
+ * MediaLayer owner settings: one shared disk cache budget (video + images limits from
+ * [effectiveLimits], always above a free-space reserve), LRU eviction, images fetched
+ * through the core, video streams routed through the core proxy. Opened once at start.
  */
 object MediaLayerSetup {
-
-    const val BUDGET_MB = 200L
-
-    internal const val LOW_BUDGET_MB = 30L
 
     private const val TAG = "MediaLayerSetup"
 
@@ -53,10 +49,10 @@ object MediaLayerSetup {
                 heapClassMb = (Runtime.getRuntime().maxMemory() / (1024 * 1024)).toUInt(),
                 lowRam = mem.lowMemory,
             )
-            val budgetMb = cacheBudgetMb(context.filesDir.let { StatFs(it.absolutePath).availableBytes })
+            val (budget, minBudget) = sharedBudget(currentLimits(context))
             val limits = Limits(
-                budget = budgetMb.toULong() * 1024UL * 1024UL,
-                minBudget = minOf(budgetMb, 64).toULong() * 1024UL * 1024UL,
+                budget = budget.toULong(),
+                minBudget = minBudget.toULong(),
                 shrinkTo = 0.9,
                 memoryBudget = 256UL * 1024UL * 1024UL,
                 slots = 3u,
@@ -89,11 +85,38 @@ object MediaLayerSetup {
                 })
             }
             media = MediaLayer.open(config)
-            Log.i(TAG, "opened: dir=${dir.absolutePath} budget=$budgetMb MiB")
+            Log.i(TAG, "opened: dir=${dir.absolutePath} budget=${budget / MB} MiB")
         } catch (e: Exception) {
             // MediaLayer down: image requests fail, placeholders stay.
             Log.e(TAG, "open failed", e)
         }
+    }
+
+    /** Limits for the saved choice and the storage of `filesDir` right now. */
+    fun currentLimits(context: Context): CacheLimits {
+        val stat = StatFs(context.filesDir.absolutePath)
+        val saved = CacheSettings(context)
+        return effectiveLimits(saved.mode, saved.videoMb, saved.imagesMb, stat.availableBytes, stat.totalBytes)
+    }
+
+    /** Gives the core the budget of the current limits; other limit fields stay as they are. */
+    suspend fun applyLimits(context: Context) {
+        val layer = checkNotNull(media) { "MediaLayer core is down" }
+        val (budget, minBudget) = sharedBudget(currentLimits(context))
+        layer.setLimits(layer.limits().copy(budget = budget.toULong(), minBudget = minBudget.toULong()))
+    }
+
+    /** Bytes on disk per kind. */
+    suspend fun usage(): Map<Kind, Long> {
+        val layer = checkNotNull(media) { "MediaLayer core is down" }
+        return layer.stats().kinds.associate { it.kind to it.bytes.toLong() }
+    }
+
+    /** Clears one kind; null clears images and video. */
+    suspend fun clear(kind: Kind?) {
+        val layer = checkNotNull(media) { "MediaLayer core is down" }
+        val kinds = if (kind == null) listOf(Kind.IMAGE, Kind.VIDEO) else listOf(kind)
+        kinds.forEach { layer.clear(it) }
     }
 
     /** Removes the cache dir of the old Coil disk cache; MediaLayer owns image disk caching. */
@@ -120,12 +143,6 @@ internal suspend fun routeUrl(coreUp: Boolean, route: suspend () -> String): Str
 /** True when [url] points at the local MediaLayer proxy. */
 internal fun isProxyUrl(url: String): Boolean =
     runCatching { java.net.URI(url).host == "127.0.0.1" }.getOrDefault(false)
-
-private const val LOW_FREE_BYTES = 300L * 1024 * 1024
-
-/** Disk budget in MiB: the full budget with 300 MB or more free, the low budget below. */
-internal fun cacheBudgetMb(freeBytes: Long): Int =
-    if (freeBytes >= LOW_FREE_BYTES) MediaLayerSetup.BUDGET_MB.toInt() else MediaLayerSetup.LOW_BUDGET_MB.toInt()
 
 /** Core settings live in SharedPreferences on disk. */
 class PrefsSettingsStore(context: Context) : SettingsStore {
