@@ -101,9 +101,18 @@ class RootActivity : TushflixActivity() {
         shownItemId = item.id
         val url = ImageSizes.backdrop(item.posters)
         if (url == null) {
-            backdrop.setImageDrawable(null)
+            heroRequest?.dispose()
+            heroRequest = null
+            backdrop.animate().cancel()
+            backdrop.animate().alpha(0f).setDuration(BACKDROP_CLEAR_MS).withEndAction {
+                backdrop.setImageDrawable(null)
+                backdrop.alpha = 1f
+            }.start()
         } else {
+            backdrop.animate().cancel()
+            backdrop.alpha = 1f
             heroRequest = backdrop.load(url) {
+                placeholder(backdrop.drawable)
                 crossfade(BACKDROP_FADE_MS)
                 size(1920, 1080)
             }
@@ -142,6 +151,7 @@ class RootActivity : TushflixActivity() {
         const val TAG = "TushflixRoot"
         const val HERO_DEBOUNCE_MS = 500L
         const val BACKDROP_FADE_MS = 300
+        const val BACKDROP_CLEAR_MS = 200L
         const val TEXT_FADE_MS = 150L
         val DPAD_KEYS = setOf(
             KeyEvent.KEYCODE_DPAD_UP,

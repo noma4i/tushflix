@@ -48,6 +48,12 @@ class CatalogActivity : TushflixActivity() {
     private var tabs: List<Pair<Int, CatalogSource>> = emptyList()
     private var selectedTab = 0
 
+    /** The underlined tab: moves at once on focus, while [selectedTab] (the shown cards) follows after the debounce. */
+    private var markedTab = 0
+    private val tabSwitch by lazy {
+        TabSwitch<Int>(lifecycleScope, TabSwitch.DEBOUNCE_MS) { index -> list.fadeSwap { selectTab(index) } }
+    }
+
     /** Parent of every job of the shown source; cancelled when the tab changes. */
     private var sourceJob = Job()
     private var generation = 0
@@ -107,8 +113,16 @@ class CatalogActivity : TushflixActivity() {
         val pills = ComponentAdapter(
             Pill(),
             { it.key },
-            { model -> selectTab(model.key as Int) },
-            onFocus = { model -> selectTab(model.key as Int) },
+            { model ->
+                val key = model.key as Int
+                mark(key)
+                tabSwitch.click(key)
+            },
+            onFocus = { model ->
+                val key = model.key as Int
+                mark(key)
+                tabSwitch.focus(key)
+            },
         )
         tabs = set
         tabsAdapter = pills
@@ -145,9 +159,16 @@ class CatalogActivity : TushflixActivity() {
     private fun submitTabs() {
         tabsAdapter?.submit(
             tabs.mapIndexed { index, (label, _) ->
-                PillModel(key = index, label = getString(label), style = PillStyle.SECONDARY, selected = index == selectedTab)
+                PillModel(key = index, label = getString(label), style = PillStyle.SECONDARY, selected = index == markedTab)
             },
         )
+    }
+
+    /** Moves the underline to [index] at once. */
+    private fun mark(index: Int) {
+        if (index == markedTab) return
+        markedTab = index
+        submitTabs()
     }
 
     /** Drops the cards, jobs and paging state of the old tab, then starts the new one. */

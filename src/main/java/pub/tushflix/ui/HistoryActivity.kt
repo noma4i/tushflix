@@ -61,6 +61,12 @@ class HistoryActivity : TushflixActivity() {
     private val rows: List<DbHistoryEntry> get() = applier.items
 
     private var tab = HistoryTab.ALL
+
+    /** The underlined tab: moves at once on focus, while [tab] (the shown cards) follows after the debounce. */
+    private var markedTab = HistoryTab.ALL
+    private val tabSwitch by lazy {
+        TabSwitch<HistoryTab>(lifecycleScope, TabSwitch.DEBOUNCE_MS) { next -> list.fadeSwap { selectTab(next) } }
+    }
     private var shownTabs: List<HistoryTab> = emptyList()
     private lateinit var tabsRow: RecyclerView
 
@@ -146,8 +152,16 @@ class HistoryActivity : TushflixActivity() {
         tabsAdapter = ComponentAdapter(
             Pill(),
             { it.key },
-            { model -> selectTab(model.key as HistoryTab) },
-            onFocus = { model -> selectTab(model.key as HistoryTab) },
+            { model ->
+                val key = model.key as HistoryTab
+                mark(key)
+                tabSwitch.click(key)
+            },
+            onFocus = { model ->
+                val key = model.key as HistoryTab
+                mark(key)
+                tabSwitch.focus(key)
+            },
         )
         tabsRow.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         tabsRow.itemAnimator = null
@@ -160,14 +174,22 @@ class HistoryActivity : TushflixActivity() {
         shownTabs = visibleTabs(rows, FIELDS)
         if (tab !in shownTabs) {
             tab = HistoryTab.ALL
+            markedTab = tab
             visibleKeys.remove(tab)
             fillBudget = MAX_FILL_PAGES
         }
         tabsAdapter.submit(
             shownTabs.map {
-                PillModel(key = it, label = getString(it.labelRes), style = PillStyle.SECONDARY, selected = it == tab)
+                PillModel(key = it, label = getString(it.labelRes), style = PillStyle.SECONDARY, selected = it == markedTab)
             },
         )
+    }
+
+    /** Moves the underline to [next] at once. */
+    private fun mark(next: HistoryTab) {
+        if (next == markedTab) return
+        markedTab = next
+        submitTabs()
     }
 
     /**
