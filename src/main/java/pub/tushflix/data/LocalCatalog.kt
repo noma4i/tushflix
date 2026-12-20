@@ -37,6 +37,7 @@ object Ttl {
     const val STREAM_URLS = 12 * HOUR
     const val BOOKMARKS = 2 * MINUTE
     const val WATCHING = 15 * MINUTE
+    const val CATALOG = 15 * MINUTE
     const val HISTORY = 15 * MINUTE
     const val COLLECTIONS = HOUR
     const val TV = HOUR

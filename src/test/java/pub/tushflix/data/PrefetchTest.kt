@@ -2,6 +2,7 @@ package pub.tushflix.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import pub.tushflix.ui.CatalogSource
 import pub.tushflix.ui.ROW_KEYS
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,8 +36,36 @@ class PrefetchTest {
     @Test
     fun runAllStartsWithHomeFeeds() {
         val names = Prefetch.stepNames()
+        val catalog = listOf(
+            "catalog:::created-",
+            "catalog:movie::created-",
+            "catalog:serial::created-",
+            "catalog::25:created-",
+            "catalog:concert::created-",
+            "catalog:documovie::created-",
+            "catalog:docuserial::created-",
+            "catalog:tvshow::created-",
+        )
         assertEquals(ROW_KEYS, names.take(ROW_KEYS.size))
-        assertEquals("history", names[ROW_KEYS.size])
+        assertEquals(catalog, names.drop(ROW_KEYS.size).take(catalog.size))
+        assertEquals("history", names[ROW_KEYS.size + catalog.size])
+    }
+
+    @Test
+    fun catalogKeyJoinsTypeGenreSortAndLeavesMissingPartsEmpty() {
+        val table = listOf(
+            CatalogSource(type = "movie") to "catalog:movie::created-",
+            CatalogSource(type = "", genre = "25") to "catalog::25:created-",
+            CatalogSource(type = "serial", genre = "3", sort = "views-") to "catalog:serial:3:views-",
+            CatalogSource(type = "", sort = null) to "catalog:::",
+        )
+        table.forEach { (source, key) -> assertEquals(key, Prefetch.catalogKey(source)) }
+    }
+
+    @Test
+    fun catalogSourcesSkipTheWatchingMode() {
+        assertEquals(8, catalogSources().size)
+        assertTrue(catalogSources().none { it.watching })
     }
 
     @Test
