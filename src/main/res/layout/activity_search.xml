@@ -70,6 +70,5 @@
         android:layout_marginTop="16dp"
         android:layout_weight="1"
         android:clipToPadding="false"
-        android:paddingBottom="24dp"
         android:scrollbars="none" />
 </LinearLayout>

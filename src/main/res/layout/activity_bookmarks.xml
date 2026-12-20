@@ -33,7 +33,6 @@
             android:fadingEdgeLength="@dimen/list_fade_edge"
             android:paddingStart="@dimen/space_xs"
             android:paddingEnd="@dimen/space_md"
-            android:paddingBottom="24dp"
             android:requiresFadingEdge="vertical"
             android:scrollbars="none" />
 
@@ -48,7 +47,6 @@
                 android:layout_height="match_parent"
                 android:clipToPadding="true"
                 android:fadingEdgeLength="@dimen/list_fade_edge"
-                android:paddingBottom="24dp"
                 android:requiresFadingEdge="vertical"
                 android:scrollbars="none" />
 

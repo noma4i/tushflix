@@ -7,9 +7,9 @@
     <dimen name="space_lg">24dp</dimen>
     <dimen name="space_xl">32dp</dimen>
     <dimen name="row_gap">10dp</dimen>
-    <dimen name="screen_margin_h">32dp</dimen>
-    <dimen name="screen_margin_v">20dp</dimen>
-    <dimen name="list_fade_edge">32dp</dimen>
+    <dimen name="screen_margin_h">24dp</dimen>
+    <dimen name="screen_margin_v">12dp</dimen>
+    <dimen name="list_fade_edge">16dp</dimen>
     <dimen name="row_header_margin_top">24dp</dimen>
     <dimen name="row_header_margin_bottom">12dp</dimen>
 
