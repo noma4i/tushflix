@@ -51,6 +51,8 @@ class InfoActivity : FragmentActivity() {
         val SERIAL_TYPES = setOf("serial", "docuserial", "tvshow")
         const val TAG = "TushflixInfo"
         const val MAX_CAST_CHIPS = 6
+        const val PLOT_MAX_LINES = 6
+        const val PLOT_MIN_LINES = 3
     }
 
     private lateinit var binding: ActivityInfoBinding
@@ -88,6 +90,7 @@ class InfoActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityInfoBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.infoColumn.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitPlot() }
 
         // Content entrance: fade + rise once per open.
         binding.infoContent.alpha = 0f
@@ -358,6 +361,23 @@ class InfoActivity : FragmentActivity() {
         }
     }
 
+    /** Drops plot lines until cast and director rows fit whole in the column (R3.2). */
+    private fun fitPlot() {
+        val column = binding.infoColumn
+        val plot = binding.infoPlot
+        if (column.height <= 0 || plot.lineHeight <= 0) return
+        var content = 0
+        for (i in 0 until column.childCount) {
+            val child = column.getChildAt(i)
+            if (child.visibility == View.GONE) continue
+            val lp = child.layoutParams as ViewGroup.MarginLayoutParams
+            content += child.height + lp.topMargin + lp.bottomMargin
+        }
+        val shown = minOf(plot.lineCount, PLOT_MAX_LINES)
+        val fit = plotLinesToFit(column.height, content, plot.lineHeight, shown, PLOT_MIN_LINES, PLOT_MAX_LINES)
+        if (fit != plot.maxLines) plot.maxLines = fit
+    }
+
     private fun bind(item: Item) {
         val (local, original) = splitTitle(item.title)
         binding.infoTitle.text = local
@@ -374,6 +394,7 @@ class InfoActivity : FragmentActivity() {
         )
         bindChip(binding.chipQuality, binding.infoQuality, item.quality)
         binding.infoGenres.text = item.genres?.joinToString(", ") { it.title ?: "" } ?: ""
+        binding.infoPlot.maxLines = PLOT_MAX_LINES
         binding.infoPlot.text = item.plot ?: ""
         bindPeople(
             binding.infoCastRow, binding.infoCast, binding.infoCastChips, R.string.info_cast_label,
