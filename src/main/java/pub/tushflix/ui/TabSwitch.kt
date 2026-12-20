@@ -4,8 +4,9 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.graphics.Bitmap
-import android.graphics.Canvas
+import android.graphics.Picture
 import android.graphics.drawable.BitmapDrawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -60,12 +61,15 @@ class SnapshotCrossfade {
 
     fun swap(view: View, swap: () -> Unit) {
         drop()
-        if (view.width <= 0 || view.height <= 0) {
+        if (view.width <= 0 || view.height <= 0 || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
             swap()
             return
         }
-        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-        view.draw(Canvas(bitmap))
+        // A software canvas rejects hardware bitmaps (Coil posters); a Picture records any bitmap.
+        val picture = Picture()
+        view.draw(picture.beginRecording(view.width, view.height))
+        picture.endRecording()
+        val bitmap = Bitmap.createBitmap(picture)
         val drawable = BitmapDrawable(view.resources, bitmap).apply { setBounds(0, 0, view.width, view.height) }
         val gate = FirstFrameGate(SystemClock::uptimeMillis).apply { start() }
         view.overlay.add(drawable)
