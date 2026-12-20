@@ -34,9 +34,13 @@ object MediaLayerSetup {
 
     private const val TAG = "MediaLayerSetup"
 
-    /** kino.pub token is the path segment after /hls/ or /pd/; the cache key keeps the path after it. */
-    private const val KINOPUB_TOKEN_PATTERN = "^https?://[^/]+/(hls|pd)/[^/]+/"
-    private const val KINOPUB_TOKEN_REPLACEMENT = "kp/\$1/"
+    /**
+     * kino.pub token is the path segment after /manifest/hls4/, /hls/ or /pd/; the cache key keeps
+     * the path after it. The named group `token` lets MediaLayer cache playlists and serve them
+     * with the token of the current request.
+     */
+    internal const val KINOPUB_TOKEN_PATTERN = "^https?://[^/]+/(manifest/hls4|hls|pd)/(?P<token>[^/]+)/"
+    internal const val KINOPUB_TOKEN_REPLACEMENT = "kp/\$1/"
 
     @Volatile
     var media: MediaLayer? = null
@@ -69,6 +73,9 @@ object MediaLayerSetup {
                 prefetchBudgetMib = 64u,
                 timeoutSeconds = 30u,
                 maxConcurrent = 2u,
+                maxPlaylistConcurrent = 8u,
+                diskReserve = 500UL * 1024UL * 1024UL,
+                playlistMaxAgeDays = 7u,
                 dedupeWindowSeconds = 60u,
                 dedupeMaxEntries = 500u,
                 playbackChunksAhead = 2u,
