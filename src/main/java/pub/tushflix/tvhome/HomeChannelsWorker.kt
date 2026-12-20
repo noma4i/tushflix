@@ -9,6 +9,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import pub.tushflix.TushflixApp
+import pub.tushflix.auth.SessionState
 import java.util.concurrent.TimeUnit
 
 /** Periodic home screen sync. Runs in the background: no browsable dialog here. */
@@ -19,9 +20,16 @@ class HomeChannelsWorker(
 
     override suspend fun doWork(): Result {
         val app = applicationContext as TushflixApp
-        if (!app.authRepository.isTokenValid()) return Result.success()
-        HomeChannelsSync.refreshAndPublish(app)
-        return Result.success()
+        // The worker renews the session like the app does, and never opens UI: it only fails or retries.
+        return when (app.authRepository.ensureSession()) {
+            SessionState.Valid -> {
+                app.apiClient.setAuthToken(app.authRepository.getAccessToken())
+                HomeChannelsSync.refreshAndPublish(app)
+                Result.success()
+            }
+            SessionState.Offline -> Result.retry()
+            SessionState.NeedsActivation -> Result.success()
+        }
     }
 
     companion object {

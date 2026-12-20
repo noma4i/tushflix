@@ -52,7 +52,7 @@ class AuthRepository(
     }
 
     private val refreshLock = Mutex()
-    private var lastRefreshAt = Long.MIN_VALUE
+    private var lastRefreshAt: Long? = null
 
     /** Counts device-flow logins. A caller that opens the activation screen once per login compares it. */
     @Volatile
@@ -125,7 +125,8 @@ class AuthRepository(
             return SessionState.NeedsActivation
         }
         val hasAccess = !access.isNullOrEmpty()
-        if (hasAccess && clock() - lastRefreshAt < REUSE_WINDOW_MS) return SessionState.Valid
+        val refreshedAt = lastRefreshAt
+        if (hasAccess && refreshedAt != null && clock() - refreshedAt < REUSE_WINDOW_MS) return SessionState.Valid
         val rejected = hasAccess && access == rejectedAccess
         if (hasAccess && !rejected && isTokenValid()) return SessionState.Valid
         refreshWith(refresh)

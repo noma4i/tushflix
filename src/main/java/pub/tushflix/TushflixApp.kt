@@ -17,6 +17,9 @@ import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import pub.tushflix.api.ApiClient
 import pub.tushflix.auth.AuthRepository
+import pub.tushflix.auth.SessionGuard
+import pub.tushflix.ui.ActivateActivity
+import java.util.concurrent.atomic.AtomicBoolean
 import pub.tushflix.data.DblayerStore
 import pub.tushflix.data.LocalCatalog
 import pub.tushflix.data.Prefetch
@@ -29,7 +32,8 @@ import pub.tushflix.tvhome.HomeChannelsWorker
 
 /**
  * Application singleton. Initializes the API client and the auth repository,
- * and restores a saved session when the stored token is still valid.
+ * and starts the session when the stored token is still valid (otherwise LaunchActivity
+ * renews it first).
  */
 class TushflixApp : Application() {
 

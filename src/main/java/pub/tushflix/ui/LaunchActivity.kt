@@ -9,12 +9,13 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import pub.tushflix.TushflixApp
+import pub.tushflix.auth.SessionState
 import pub.tushflix.databinding.ActivityLaunchBinding
 
 /**
  * Launcher activity (singleTop, exported). Shows the logo, then after
- * [SPLASH_MIN_MS] navigates: not activated -> ActivateActivity,
- * activated -> RootActivity. Routing waits while the Activity is stopped.
+ * [SPLASH_MIN_MS] renews the session and navigates: needs activation -> ActivateActivity,
+ * valid or offline -> RootActivity. Routing waits while the Activity is stopped.
  */
 class LaunchActivity : androidx.appcompat.app.AppCompatActivity() {
 
@@ -38,11 +39,13 @@ class LaunchActivity : androidx.appcompat.app.AppCompatActivity() {
         }
     }
 
-    private fun route() {
-        val authRepo = (application as TushflixApp).authRepository
-        if (!authRepo.isTokenValid()) {
+    private suspend fun route() {
+        val app = application as TushflixApp
+        // The logo stays while a refresh runs; the refresh is bounded and never blocks the main thread.
+        if (app.authRepository.ensureSession() == SessionState.NeedsActivation) {
             startActivity(Intent(this, ActivateActivity::class.java))
         } else {
+            app.startSession()
             val itemId = linkedItemId()
             val root = Intent(this, RootActivity::class.java)
             if (itemId == null) {
