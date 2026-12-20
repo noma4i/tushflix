@@ -7,7 +7,12 @@ model HistoryEntry, storage: :local do
   attribute :duration, :int, default: 0
   attribute :finished, :bool, default: false
   attribute :lastSeen, :int, default: 0
+  attribute :mediaId, :int, default: 0
+  attribute :itemType, :string, null: true
+  attribute :season, :int, default: 0
+  attribute :episode, :int, default: 0
   index :apiId
+  index :mediaId
   scope :recent do
     order lastSeen: :desc
   end
