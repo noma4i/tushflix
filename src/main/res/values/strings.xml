@@ -93,6 +93,20 @@
     <string name="settings_unlink_confirm">Отвязать это устройство от аккаунта?</string>
     <string name="settings_unlink_yes">Отвязать</string>
     <string name="settings_cancel">Отмена</string>
+    <string name="cache_title">Кэш</string>
+    <string name="cache_free">Свободно на устройстве</string>
+    <string name="cache_images">Картинки: занято %1$s из %2$s</string>
+    <string name="cache_video">Видео: занято %1$s из %2$s</string>
+    <string name="cache_mode">Режим</string>
+    <string name="cache_mode_auto">Авто</string>
+    <string name="cache_mode_manual">Вручную</string>
+    <string name="cache_slider_images">Лимит картинок</string>
+    <string name="cache_slider_video">Лимит видео</string>
+    <string name="cache_clear_images">Очистить картинки</string>
+    <string name="cache_clear_video">Очистить видео</string>
+    <string name="cache_clear_all">Очистить всё</string>
+    <string name="size_mb">МБ</string>
+    <string name="size_gb">ГБ</string>
 
     <!-- Seasons, episodes, comments, watching, filter, speedtest -->
     <string name="seasons_title">Сезоны</string>
