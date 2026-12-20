@@ -18,7 +18,7 @@ class HomeRowsTest {
     fun shortcutRowsComeBeforeTypeRows() {
         assertEquals(
             listOf(
-                "shortcut:fresh:movie", "shortcut:popular:movie", "shortcut:hot:serial",
+                "shortcut:popular:movie", "shortcut:fresh:movie", "shortcut:hot:serial",
                 "home:movie", "home:serial", "home:3D", "home:concert",
                 "home:documovie", "home:docuserial", "home:tvshow",
             ),

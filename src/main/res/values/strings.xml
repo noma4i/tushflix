@@ -215,9 +215,9 @@
     <string name="episodes_button">Эпизоды</string>
 
     <!-- Catalog row titles -->
-    <string name="row_fresh">Новинки</string>
-    <string name="row_popular">Популярное</string>
-    <string name="row_hot">Горячее</string>
+    <string name="row_fresh">Свежие</string>
+    <string name="row_popular">Популярные</string>
+    <string name="row_hot">Горячие</string>
     <string name="row_movies">Фильмы</string>
     <string name="row_serials">Сериалы</string>
     <string name="row_3d">3D</string>

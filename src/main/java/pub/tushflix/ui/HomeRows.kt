@@ -13,8 +13,8 @@ data class ShortcutRow(val shortcut: String, val type: String) {
 
 /** Shortcut rows above the type rows, spec 09 P9.1. */
 val SHORTCUT_ROWS = listOf(
-    ShortcutRow("fresh", "movie"),
     ShortcutRow("popular", "movie"),
+    ShortcutRow("fresh", "movie"),
     ShortcutRow("hot", "serial"),
 )
 
