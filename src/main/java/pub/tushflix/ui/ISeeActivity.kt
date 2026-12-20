@@ -39,7 +39,12 @@ class ISeeActivity : TushflixActivity() {
         setContentView(R.layout.activity_isee)
         holdFirstFrame()
         // One vertical scroll: a focused row scrolls in above the fade, a row past the bottom fades out.
-        findViewById<View>(R.id.isee_scroll).applyEdgeFade(FadeAxis.Vertical)
+        findViewById<View>(R.id.isee_scroll).apply {
+            // NestedScrollView makes itself focusable in its constructor; focus belongs to the cards.
+            isFocusable = false
+            isFocusableInTouchMode = false
+            applyEdgeFade(FadeAxis.Vertical)
+        }
         findViewById<TextView>(R.id.screen_title).setText(R.string.isee_title)
         emptyView = findViewById(R.id.screen_empty)
         sections += Section("serials", findViewById(R.id.isee_serials_header), findViewById(R.id.isee_serials))
