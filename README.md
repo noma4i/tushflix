@@ -5,7 +5,7 @@
 Tushflix — приложение для Android TV и Google TV, через которое удобно
 смотреть кино и сериалы из твоей подписки kino.pub (Кинопаб, Kino Watch)
 на большом экране. Всё управляется обычным пультом: стрелки, «ОК» и
-«Назад».
+«Назад». На клавиатуре Esc работает как «Назад».
 
 <p align="center"><a href="media/tour.mp4"><img src="media/tour.gif" width="800" alt="Видео-тур по Tushflix"></a></p>
 <p align="center"><a href="media/tour.mp4">Видео-тур целиком (MP4, 1 минута)</a> · <a href="#галерея">Все экраны</a></p>
