@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rail section header: muted caps label, shown only in the expanded rail, never focusable. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="@dimen/space_md"
+    android:layout_marginTop="@dimen/space_md"
+    android:layout_marginEnd="@dimen/space_md"
+    android:layout_marginBottom="@dimen/space_xs"
+    android:focusable="false"
+    android:importantForAccessibility="no"
+    android:maxLines="1"
+    android:paddingStart="@dimen/space_md"
+    android:textAllCaps="true"
+    android:textColor="@color/tushflix_text_muted"
+    android:textSize="12sp" />
