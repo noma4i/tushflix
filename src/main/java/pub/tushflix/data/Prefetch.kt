@@ -1,6 +1,7 @@
 package pub.tushflix.data
 
 import android.util.Log
+import com.noma4i.dblayer.GraphQLNullable
 import com.noma4i.dblayer.eq
 import com.noma4i.dblayer.models.HistoryEntry as DbHistoryEntry
 import com.noma4i.dblayer.models.ListEntry
@@ -212,7 +213,9 @@ object Prefetch {
     suspend fun syncHistoryFirstPage(app: TushflixApp, ttlMs: Long): Result<Unit> = historyLock.withLock {
         try {
             val meta = ListMeta.where(ListMeta.listKey eq HISTORY_KEY).read().firstOrNull()
-            if (isStale(meta?.fetchedAt, System.currentTimeMillis(), ttlMs)) {
+            val legacy = DbHistoryEntry.where(DbHistoryEntry.mediaId eq 0L).read()
+            legacy.forEach { it.destroy() }
+            if (legacy.isNotEmpty() || isStale(meta?.fetchedAt, System.currentTimeMillis(), ttlMs)) {
                 app.apiClient.catalog.getHistory(1).history.orEmpty().forEach { upsertHistory(it) }
                 val now = System.currentTimeMillis()
                 if (meta == null) ListMeta.create(HISTORY_KEY, now) else meta.update(fetchedAt = now)
@@ -225,12 +228,19 @@ object Prefetch {
         }
     }
 
-    /** Stores one history row by api id; a row with the same progress stays as it is. */
+    /**
+     * Stores one history row by media id (the item id when the entry has no media id); a row with
+     * the same content stays as it is.
+     */
     suspend fun upsertHistory(entry: HistoryEntry) {
         val item = entry.item ?: return
         val apiId = (item.id ?: 0).toLong()
         if (apiId <= 0L) return
-        val existing = DbHistoryEntry.where(DbHistoryEntry.apiId eq apiId).read()
+        val mediaId = (entry.media?.id ?: 0).toLong().takeIf { it > 0L } ?: apiId
+        val itemType = item.type?.takeIf { it.isNotBlank() }
+        val season = (entry.media?.snumber ?: 0).toLong()
+        val episode = (entry.media?.number ?: 0).toLong()
+        val existing = DbHistoryEntry.where(DbHistoryEntry.mediaId eq mediaId).read().filter { it.apiId == apiId }
         val poster = item.posters?.small?.takeIf { it.isNotBlank() }
             ?: entry.media?.thumbnail.orEmpty()
         val year = item.year?.toLong()
@@ -239,11 +249,19 @@ object Prefetch {
         val finished = item.finished == true
         val lastSeen = parseLastSeen(entry.lastSeen)
         if (existing.isEmpty()) {
-            DbHistoryEntry.create(apiId, item.title, poster, year, time, duration, finished, lastSeen)
+            DbHistoryEntry.create(
+                apiId, item.title, poster, year, time, duration, finished, lastSeen,
+                mediaId = mediaId, itemType = itemType, season = season, episode = episode,
+            )
         } else {
             val row = existing[0]
-            if (row.time == time && row.duration == duration && row.finished == finished && row.lastSeen == lastSeen) return
-            row.update(apiId = apiId, time = time, duration = duration, finished = finished, lastSeen = lastSeen)
+            if (row.time == time && row.duration == duration && row.finished == finished && row.lastSeen == lastSeen &&
+                row.itemType == itemType && row.season == season && row.episode == episode
+            ) return
+            row.update(
+                apiId = apiId, time = time, duration = duration, finished = finished, lastSeen = lastSeen,
+                mediaId = mediaId, itemType = itemType?.let { GraphQLNullable.Value(it) } ?: GraphQLNullable.Null, season = season, episode = episode,
+            )
         }
     }
 }
