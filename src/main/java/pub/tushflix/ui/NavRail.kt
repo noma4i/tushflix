@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.AttributeSet
 import android.view.Gravity
+import android.content.res.ColorStateList
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
@@ -214,6 +215,7 @@ class NavRail @JvmOverloads constructor(
             column.addView(
                 ImageView(context).apply {
                     setImageResource(R.drawable.ic_chevron_right)
+                    imageTintList = ColorStateList.valueOf(ContextCompat.getColor(context, R.color.tushflix_background))
                     rotation = angle
                 },
                 LayoutParams(size, size),
