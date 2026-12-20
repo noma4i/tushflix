@@ -199,6 +199,7 @@ class HistoryActivity : TushflixActivity() {
         fillBudget = MAX_FILL_PAGES
         submitTabs()
         submitRows()
+        list.scrollToPosition(0)
         updateEmpty()
         maybeFill()
     }
