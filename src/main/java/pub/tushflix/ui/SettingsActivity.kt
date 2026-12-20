@@ -2,17 +2,23 @@ package pub.tushflix.ui
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.StatFs
 import android.util.Log
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.noma4i.dblayer.models.ListEntry
+import com.noma4i.medialayer.Kind
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
@@ -27,10 +33,23 @@ import pub.tushflix.data.Ttl
 import pub.tushflix.model.Device
 import pub.tushflix.model.DeviceSettings
 import pub.tushflix.model.SettingOption
+import pub.tushflix.media.CacheLimits
+import pub.tushflix.media.CacheMode
+import pub.tushflix.media.CacheSettings
+import pub.tushflix.media.MB
+import pub.tushflix.media.MediaLayerSetup
+import pub.tushflix.media.autoLimits
+import pub.tushflix.media.ceilings
+import pub.tushflix.media.effectiveLimits
+import pub.tushflix.media.fillFraction
+import pub.tushflix.media.formatSize
+import pub.tushflix.media.stepMb
 import pub.tushflix.model.User
 import pub.tushflix.ui.components.ChoiceDialog
 import pub.tushflix.ui.components.ListRow
 import pub.tushflix.ui.components.ListRowModel
+import pub.tushflix.ui.components.SliderRow
+import pub.tushflix.ui.components.SliderRowModel
 import pub.tushflix.ui.components.Trailing
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -44,6 +63,7 @@ private const val TAG = "TushflixSettings"
 private const val USER_KEY = Prefetch.USER_KEY
 private const val DEVICE_KEY = Prefetch.DEVICE_KEY
 private const val TOGGLE_COUNT = 5
+private const val MODE_ROW_KEY = 100
 
 /** Toggle row: server label, on/off switch at the right edge. */
 internal fun toggleModel(key: Int, label: String, on: Boolean) =
@@ -90,6 +110,12 @@ class SettingsActivity : FragmentActivity() {
     private val toggles = mutableListOf<ToggleRow>()
     private val lists = mutableListOf<ChoiceRow>()
     private val rowComponent = ListRow()
+    private var cache: CacheSection? = null
+
+    override fun onResume() {
+        super.onResume()
+        cache?.sync()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -104,6 +130,7 @@ class SettingsActivity : FragmentActivity() {
         findViewById<Button>(R.id.settings_logout).setOnClickListener { leaveToActivation() }
         findViewById<View>(R.id.settings_unlink).setOnClickListener { confirmUnlink() }
 
+        cache = CacheSection(this, findViewById(R.id.settings_cache_rows)).also { it.build() }
         startAccount(userRow, subRow)
     }
 
@@ -343,5 +370,158 @@ class SettingsActivity : FragmentActivity() {
         app.authRepository.clearTokens()
         startActivity(Intent(this, ActivateActivity::class.java))
         finish()
+    }
+}
+
+/** Free space, device storage of `filesDir`. */
+private data class Storage(val freeBytes: Long, val totalBytes: Long)
+
+/**
+ * Settings section "Cache" (spec 10 M3): free space, used and limit per kind, mode, manual sliders
+ * (D-pad LEFT/RIGHT, 50 MB), clear actions. Each change is saved, given to MediaLayer, then shown again.
+ */
+private class CacheSection(private val activity: FragmentActivity, private val container: ViewGroup) {
+
+    private val saved = CacheSettings(activity)
+    private val rows = ListRow()
+    private val sliders = SliderRow()
+
+    private lateinit var freeRow: View
+    private lateinit var imagesRow: View
+    private lateinit var videoRow: View
+    private lateinit var modeRow: View
+    private lateinit var videoSlider: View
+    private lateinit var imagesSlider: View
+
+    private var storage = Storage(0L, 0L)
+
+    fun build() {
+        freeRow = addRow(null)
+        imagesRow = addRow(null)
+        videoRow = addRow(null)
+        modeRow = addRow { toggleMode() }
+        videoSlider = addSlider { step(Kind.VIDEO, it) }
+        imagesSlider = addSlider { step(Kind.IMAGE, it) }
+        addRow { clear(Kind.IMAGE) }.also { rows.bind(it, action(R.string.cache_clear_images)) }
+        addRow { clear(Kind.VIDEO) }.also { rows.bind(it, action(R.string.cache_clear_video)) }
+        addRow { clear(null) }.also { rows.bind(it, action(R.string.cache_clear_all)) }
+    }
+
+    /** Gives the core the current limits, then reads storage and usage again. */
+    fun sync() {
+        activity.lifecycleScope.launch {
+            guarded { MediaLayerSetup.applyLimits(activity) }
+            show()
+        }
+    }
+
+    private fun addRow(onClick: (() -> Unit)?): View {
+        val view = rows.create(container)
+        if (onClick != null) view.setOnClickListener { onClick() }
+        container.addView(view)
+        return view
+    }
+
+    private fun addSlider(onStep: (Int) -> Unit): View {
+        val view = sliders.create(container)
+        sliders.onStep(view, onStep)
+        container.addView(view)
+        return view
+    }
+
+    private fun action(titleRes: Int) = ListRowModel(key = titleRes, title = activity.getString(titleRes))
+
+    private fun size(bytes: Long) =
+        formatSize(bytes, activity.getString(R.string.size_mb), activity.getString(R.string.size_gb))
+
+    private fun limits(): CacheLimits =
+        effectiveLimits(saved.mode, saved.videoMb, saved.imagesMb, storage.freeBytes, storage.totalBytes)
+
+    private suspend fun readStorage(): Storage = withContext(Dispatchers.IO) {
+        val stat = StatFs(activity.filesDir.absolutePath)
+        Storage(stat.availableBytes, stat.totalBytes)
+    }
+
+    /** Runs [block]; a core failure is logged, a cancel goes on. */
+    private suspend fun guarded(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "cache action failed", e)
+        }
+    }
+
+    private suspend fun show() {
+        storage = readStorage()
+        var usage = emptyMap<Kind, Long>()
+        guarded { usage = MediaLayerSetup.usage() }
+        val now = limits()
+        val top = ceilings(storage.freeBytes, storage.totalBytes)
+        val manual = saved.mode == CacheMode.MANUAL
+
+        rows.bind(
+            freeRow,
+            ListRowModel(key = "free", title = activity.getString(R.string.cache_free), value = size(storage.freeBytes)),
+        )
+        rows.bind(
+            imagesRow,
+            ListRowModel(
+                key = "images",
+                title = activity.getString(R.string.cache_images, size(usage[Kind.IMAGE] ?: 0L), size(now.imagesBytes)),
+            ),
+        )
+        rows.bind(
+            videoRow,
+            ListRowModel(
+                key = "video",
+                title = activity.getString(R.string.cache_video, size(usage[Kind.VIDEO] ?: 0L), size(now.videoBytes)),
+            ),
+        )
+        val modeName = activity.getString(if (manual) R.string.cache_mode_manual else R.string.cache_mode_auto)
+        rows.bind(modeRow, listModel(MODE_ROW_KEY,activity.getString(R.string.cache_mode), modeName))
+
+        videoSlider.isVisible = manual
+        imagesSlider.isVisible = manual
+        sliders.bind(
+            videoSlider,
+            SliderRowModel("video", activity.getString(R.string.cache_slider_video), size(now.videoBytes), fillFraction(now.videoBytes, top.videoBytes)),
+        )
+        sliders.bind(
+            imagesSlider,
+            SliderRowModel("images", activity.getString(R.string.cache_slider_images), size(now.imagesBytes), fillFraction(now.imagesBytes, top.imagesBytes)),
+        )
+    }
+
+    private fun toggleMode() {
+        if (saved.mode == CacheMode.AUTO) {
+            // Manual starts from what auto gave, lowered to the ceilings when stored.
+            val auto = autoLimits(storage.freeBytes, storage.totalBytes)
+            saved.videoMb = auto.videoBytes / MB
+            saved.imagesMb = auto.imagesBytes / MB
+            saved.mode = CacheMode.MANUAL
+        } else {
+            saved.mode = CacheMode.AUTO
+        }
+        sync()
+    }
+
+    private fun step(kind: Kind, direction: Int) {
+        val top = ceilings(storage.freeBytes, storage.totalBytes)
+        val now = limits()
+        if (kind == Kind.VIDEO) {
+            saved.videoMb = stepMb(now.videoBytes / MB, direction, top.videoBytes)
+        } else {
+            saved.imagesMb = stepMb(now.imagesBytes / MB, direction, top.imagesBytes)
+        }
+        sync()
+    }
+
+    private fun clear(kind: Kind?) {
+        activity.lifecycleScope.launch {
+            guarded { MediaLayerSetup.clear(kind) }
+            show()
+        }
     }
 }
