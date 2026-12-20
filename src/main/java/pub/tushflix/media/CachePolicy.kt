@@ -4,7 +4,7 @@ import android.content.Context
 
 /**
  * Disk cache limits (spec 10 M3). Every limit is derived from free space with a reserve
- * the cache never takes: R = max(2 GB, 15 % of total storage), usable U = max(0, free - R).
+ * the cache never takes: R = max(500 MB, 10 % of total storage), usable U = max(0, free - R).
  */
 internal const val MB = 1024L * 1024L
 internal const val GB = 1024L * MB
@@ -12,8 +12,8 @@ internal const val GB = 1024L * MB
 /** Step of a manual slider. */
 internal const val STEP_MB = 50L
 
-private const val RESERVE_MIN = 2 * GB
-private const val RESERVE_PERCENT = 15L
+private const val RESERVE_MIN = 500 * MB
+private const val RESERVE_PERCENT = 10L
 private const val VIDEO_MIN = 50 * MB
 private const val VIDEO_MAX = 1 * GB
 private const val IMAGES_MIN = 30 * MB
