@@ -17,6 +17,15 @@
         android:textSize="@dimen/text_title"
         android:textStyle="bold" />
 
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/history_tabs"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_md"
+        android:clipToPadding="false"
+        android:orientation="horizontal"
+        android:scrollbars="none" />
+
     <TextView
         android:id="@+id/history_empty"
         android:layout_width="wrap_content"

@@ -13,6 +13,25 @@
     <string name="history_empty">История просмотра пуста</string>
     <string name="history_row_hint">Продолжение просмотра</string>
     <string name="history_remove">Удалить из истории</string>
+    <string name="history_tab_all_movies">Все фильмы</string>
+    <string name="history_tab_all_episodes">Все эпизоды</string>
+    <string name="history_tab_3d">3D</string>
+    <string name="history_date">%1$d %2$s %3$d</string>
+    <string name="history_episode_prefix">s%1$02de%2$02d</string>
+    <string-array name="history_months">
+        <item>января</item>
+        <item>февраля</item>
+        <item>марта</item>
+        <item>апреля</item>
+        <item>мая</item>
+        <item>июня</item>
+        <item>июля</item>
+        <item>августа</item>
+        <item>сентября</item>
+        <item>октября</item>
+        <item>ноября</item>
+        <item>декабря</item>
+    </string-array>
     <string name="isee_new_badge">+%1$d</string>
     <string name="watching_title">Смотрю</string>
     <string name="tv_title">TV-каналы</string>
