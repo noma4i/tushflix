@@ -8,8 +8,14 @@ import android.util.Log
 import coil.Coil
 import coil.ImageLoader
 import coil.memory.MemoryCache
+import com.noma4i.medialayer.CacheStrategy
 import com.noma4i.medialayer.DeviceMemory
 import com.noma4i.medialayer.Evict
+import com.noma4i.medialayer.Kind
+import com.noma4i.medialayer.MediaItem
+import com.noma4i.medialayer.TraceSink
+import com.noma4i.medialayer.setTraceSink
+import pub.tushflix.BuildConfig
 import com.noma4i.medialayer.Limits
 import com.noma4i.medialayer.AudioFocus
 import com.noma4i.medialayer.MediaLayer
@@ -75,6 +81,13 @@ object MediaLayerSetup {
                 pool = PoolSettings(reach = 1u, holdOffMs = 1000UL, trimDelayMs = 30_000UL),
                 audioFocus = AudioFocus.MIX,
             )
+            if (BuildConfig.DEBUG && Log.isLoggable("MediaLayerTrace", Log.VERBOSE)) {
+                setTraceSink(object : TraceSink {
+                    override fun line(text: String) {
+                        Log.d("MediaLayerTrace", text)
+                    }
+                })
+            }
             media = MediaLayer.open(config)
             Log.i(TAG, "opened: dir=${dir.absolutePath} budget=$budgetMb MiB")
         } catch (e: Exception) {
@@ -87,7 +100,26 @@ object MediaLayerSetup {
     fun deleteStaleImageCache(context: Context) {
         File(context.cacheDir, "image_cache").deleteRecursively()
     }
+
+    /**
+     * Playable url for a video stream: the core proxy url that caches chunks on disk.
+     * Throws when the core is down or the route fails: no direct-url fallback.
+     */
+    suspend fun streamUrl(url: String): String = routeUrl(media != null) {
+        val layer = checkNotNull(media) { "MediaLayer core is down" }
+        layer.readRoute(MediaItem(Kind.VIDEO, url, emptyMap(), null, null, false, CacheStrategy.WINDOW)).url
+    }
 }
+
+/** Runs [route] when the core is up; a down core or a route error is a failure, never a direct url. */
+internal suspend fun routeUrl(coreUp: Boolean, route: suspend () -> String): String {
+    check(coreUp) { "MediaLayer core is down" }
+    return route()
+}
+
+/** True when [url] points at the local MediaLayer proxy. */
+internal fun isProxyUrl(url: String): Boolean =
+    runCatching { java.net.URI(url).host == "127.0.0.1" }.getOrDefault(false)
 
 private const val LOW_FREE_BYTES = 300L * 1024 * 1024
 

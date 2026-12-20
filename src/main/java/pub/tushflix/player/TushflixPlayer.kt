@@ -25,6 +25,8 @@ import pub.tushflix.TushflixApp
 import pub.tushflix.api.ApiClient
 import pub.tushflix.data.DblayerStore
 import pub.tushflix.data.WATCH_STATE_KEYS
+import pub.tushflix.media.MediaLayerSetup
+import pub.tushflix.media.isProxyUrl
 import pub.tushflix.model.StreamUrls
 import pub.tushflix.net.Network
 import pub.tushflix.ui.syncStoredItem
@@ -158,7 +160,18 @@ class TushflixPlayer(
         onStateChange?.invoke(State.LOADING)
         playJob?.cancel()
         playJob = scope.launch {
-            player?.setMediaItem(MediaItem.fromUri(url), startPositionFor(startPositionMs))
+            val resolved = try {
+                withContext(Dispatchers.IO) { MediaLayerSetup.streamUrl(url) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.e(TAG, "stream route failed", e)
+                onError?.invoke(e)
+                onStateChange?.invoke(State.ERROR)
+                return@launch
+            }
+            android.util.Log.i(TAG, "stream route: proxy=${isProxyUrl(resolved)}")
+            player?.setMediaItem(MediaItem.fromUri(resolved), startPositionFor(startPositionMs))
             player?.prepare()
             player?.playWhenReady = playWhenReady
             startReporting()
