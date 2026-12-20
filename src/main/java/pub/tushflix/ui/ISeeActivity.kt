@@ -35,6 +35,7 @@ class ISeeActivity : TushflixActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_isee)
+        holdFirstFrame()
         findViewById<TextView>(R.id.screen_title).setText(R.string.isee_title)
         emptyView = findViewById(R.id.screen_empty)
         sections += Section("serials", findViewById(R.id.isee_serials_header), findViewById(R.id.isee_serials))
@@ -159,6 +160,7 @@ class ISeeActivity : TushflixActivity() {
         private fun render() {
             showCards()
             updateEmpty()
+            if (sections.all { it.delivered } || sections.any { it.items.isNotEmpty() }) contentReady()
         }
     }
 }

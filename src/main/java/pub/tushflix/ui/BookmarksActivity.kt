@@ -73,6 +73,7 @@ class BookmarksActivity : TushflixActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_bookmarks)
+        holdFirstFrame()
         findViewById<TextView>(R.id.screen_title).setText(R.string.bookmarks_title)
         folderList = findViewById(R.id.folder_list)
         paneList = findViewById(R.id.pane_list)
@@ -162,6 +163,7 @@ class BookmarksActivity : TushflixActivity() {
         }
         emptyView.visibility = if (text != null) View.VISIBLE else View.GONE
         if (text != null) emptyView.setText(text)
+        if (paneAdapter != null || text != null) contentReady()
     }
 
     /** Focus on a folder row: the pane follows after the debounce, only when the folder differs. */

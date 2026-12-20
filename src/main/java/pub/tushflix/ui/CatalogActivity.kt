@@ -51,8 +51,9 @@ class CatalogActivity : TushflixActivity() {
     /** The underlined tab: moves at once on focus, while [selectedTab] (the shown cards) follows after the debounce. */
     private var markedTab = 0
     private val tabSwitch by lazy {
-        TabSwitch<Int>(lifecycleScope, TabSwitch.DEBOUNCE_MS) { index -> list.fadeSwap { selectTab(index) } }
+        TabSwitch<Int>(lifecycleScope, TabSwitch.DEBOUNCE_MS) { index -> crossfade.swap(list) { selectTab(index) } }
     }
+    private val crossfade = SnapshotCrossfade()
 
     /** Parent of every job of the shown source; cancelled when the tab changes. */
     private var sourceJob = Job()
@@ -84,6 +85,7 @@ class CatalogActivity : TushflixActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_list)
+        holdFirstFrame()
         source = CatalogSource(
             type = intent.getStringExtra(EXTRA_TYPE).orEmpty(),
             genre = intent.getStringExtra(EXTRA_GENRE)?.takeIf { it.isNotEmpty() },
@@ -198,6 +200,7 @@ class CatalogActivity : TushflixActivity() {
 
     override fun onDestroy() {
         list.viewTreeObserver.removeOnGlobalFocusChangeListener(focusListener)
+        crossfade.drop()
         super.onDestroy()
     }
 
@@ -227,6 +230,7 @@ class CatalogActivity : TushflixActivity() {
         if (shown.isNotEmpty()) {
             emptyView.visibility = View.GONE
             if (list.adapter !== adapter) list.adapter = adapter
+            contentBound()
             return
         }
         if (!delivered && !synced) return
@@ -234,11 +238,19 @@ class CatalogActivity : TushflixActivity() {
             if (list.adapter !is PlaceholderCardsAdapter) {
                 list.adapter = PlaceholderCardsAdapter(CardWidth.FILL, PLACEHOLDERS)
             }
+            contentBound()
             return
         }
         if (list.adapter !== adapter) list.adapter = adapter
         emptyView.setText(if (failed) R.string.error_server else R.string.search_empty)
         emptyView.visibility = View.VISIBLE
+        contentBound()
+    }
+
+    /** The first delivery of the shown source is decided: the first frame may draw, the old tab snapshot may fade. */
+    private fun contentBound() {
+        contentReady()
+        crossfade.ready()
     }
 
     private fun loadNextIfNeeded() {

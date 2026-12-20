@@ -89,6 +89,7 @@ class InfoActivity : TushflixActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityInfoBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        holdFirstFrame()
         binding.infoColumn.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitPlot() }
 
         // Content entrance: fade + rise once per open.
@@ -219,6 +220,7 @@ class InfoActivity : TushflixActivity() {
             currentItem = row
             bind(row)
         }
+        contentReady()
     }
 
     private fun loadItem(itemId: Int) {
@@ -230,7 +232,9 @@ class InfoActivity : TushflixActivity() {
                 currentItem = item
                 detailShown = true
                 bind(item)
+                contentReady()
             }
+            contentReady()
             if (synced.isFailure && !detailShown) {
                 Toast.makeText(applicationContext, R.string.error_server, Toast.LENGTH_LONG).show()
             }

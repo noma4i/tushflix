@@ -65,8 +65,9 @@ class HistoryActivity : TushflixActivity() {
     /** The underlined tab: moves at once on focus, while [tab] (the shown cards) follows after the debounce. */
     private var markedTab = HistoryTab.ALL
     private val tabSwitch by lazy {
-        TabSwitch<HistoryTab>(lifecycleScope, TabSwitch.DEBOUNCE_MS) { next -> list.fadeSwap { selectTab(next) } }
+        TabSwitch<HistoryTab>(lifecycleScope, TabSwitch.DEBOUNCE_MS) { next -> crossfade.swap(list) { selectTab(next) } }
     }
+    private val crossfade = SnapshotCrossfade()
     private var shownTabs: List<HistoryTab> = emptyList()
     private lateinit var tabsRow: RecyclerView
 
@@ -86,6 +87,7 @@ class HistoryActivity : TushflixActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_history)
+        holdFirstFrame()
 
         list = findViewById(R.id.history_list)
         emptyView = findViewById(R.id.history_empty)
@@ -124,6 +126,11 @@ class HistoryActivity : TushflixActivity() {
                 maybeFill()
             }
         }
+    }
+
+    override fun onDestroy() {
+        crossfade.drop()
+        super.onDestroy()
     }
 
     private var resumedOnce = false
@@ -257,6 +264,7 @@ class HistoryActivity : TushflixActivity() {
         if (displayed.isNotEmpty()) {
             emptyView.visibility = View.GONE
             if (list.adapter !== adapter) list.adapter = adapter
+            contentBound()
             return
         }
         if (!delivered) return
@@ -266,15 +274,23 @@ class HistoryActivity : TushflixActivity() {
             if (list.adapter !is PlaceholderCardsAdapter) {
                 list.adapter = PlaceholderCardsAdapter(CardWidth.FILL, PLACEHOLDER_ROWS)
             }
+            contentBound()
             return
         }
         if (list.adapter !== adapter) list.adapter = adapter
+        contentBound()
         if (loading && !failed) {
             emptyView.visibility = View.GONE
             return
         }
         emptyView.setText(if (failed) R.string.error_server else R.string.history_empty)
         emptyView.visibility = View.VISIBLE
+    }
+
+    /** The first delivery of the shown tab is decided: the first frame may draw, the old tab snapshot may fade. */
+    private fun contentBound() {
+        contentReady()
+        crossfade.ready()
     }
 
     /** A tab with fewer than [FILL_TARGET] cards pulls the next page, one at a time, up to [MAX_FILL_PAGES]. */

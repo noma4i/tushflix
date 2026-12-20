@@ -1,5 +1,14 @@
 package pub.tushflix.ui
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.BitmapDrawable
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.View
 import kotlinx.coroutines.CoroutineScope
 import pub.tushflix.ui.components.FocusDelay
@@ -26,19 +35,79 @@ class TabSwitch<T>(
 
     companion object {
         const val DEBOUNCE_MS = 250L
-        const val FADE_OUT_MS = 120L
         const val FADE_IN_MS = 180L
     }
 }
 
 /**
- * Fades this view out, runs [swap] on the faded view, fades it back in. The old content stays
- * visible until the fade-out ends, so no empty frame shows. A new call replaces a running one.
+ * Crossfade of a grid on a source switch (spec 07-ui-redesign W0.5b): the shown cards go into a
+ * snapshot drawn over the grid, [swap] changes the data under it, the snapshot fades 1 -> 0 while
+ * the grid stays at alpha 1. Without stored rows the snapshot stays until [ready] or
+ * [FirstFrameGate.TIMEOUT_MS]. One snapshot lives at a time; a new switch replaces it.
  */
-fun View.fadeSwap(swap: () -> Unit) {
-    animate().cancel()
-    animate().alpha(0f).setDuration(TabSwitch.FADE_OUT_MS).withEndAction {
+class SnapshotCrossfade {
+    private class Live(
+        val view: View,
+        val bitmap: Bitmap,
+        val drawable: BitmapDrawable,
+        val gate: FirstFrameGate,
+        var animator: ValueAnimator? = null,
+    )
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var live: Live? = null
+    private val timeout = Runnable { live?.let(::fade) }
+
+    fun swap(view: View, swap: () -> Unit) {
+        drop()
+        if (view.width <= 0 || view.height <= 0) {
+            swap()
+            return
+        }
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        val drawable = BitmapDrawable(view.resources, bitmap).apply { setBounds(0, 0, view.width, view.height) }
+        val gate = FirstFrameGate(SystemClock::uptimeMillis).apply { start() }
+        view.overlay.add(drawable)
+        live = Live(view, bitmap, drawable, gate)
         swap()
-        animate().alpha(1f).setDuration(TabSwitch.FADE_IN_MS).start()
-    }.start()
+        handler.postDelayed(timeout, FirstFrameGate.TIMEOUT_MS)
+    }
+
+    /** The new source has its first delivery bound: the snapshot starts to fade. */
+    fun ready() {
+        live?.let(::fade)
+    }
+
+    /** Removes the snapshot and frees its bitmap; safe to call at any time. */
+    fun drop() {
+        handler.removeCallbacks(timeout)
+        val current = live ?: return
+        live = null
+        current.animator?.apply {
+            removeAllListeners()
+            removeAllUpdateListeners()
+            cancel()
+        }
+        current.view.overlay.remove(current.drawable)
+        current.bitmap.recycle()
+    }
+
+    private fun fade(current: Live) {
+        current.gate.ready()
+        handler.removeCallbacks(timeout)
+        if (current.animator != null) return
+        current.animator = ValueAnimator.ofInt(OPAQUE, 0).apply {
+            duration = TabSwitch.FADE_IN_MS
+            addUpdateListener { current.drawable.alpha = it.animatedValue as Int }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) = drop()
+            })
+            start()
+        }
+    }
+
+    private companion object {
+        const val OPAQUE = 255
+    }
 }

@@ -57,6 +57,7 @@ class SeasonActivity : TushflixActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_season)
+        holdFirstFrame()
         findViewById<TextView>(R.id.screen_title).setText(R.string.seasons_title)
         chips = findViewById(R.id.season_chips)
         list = findViewById(R.id.screen_list)
@@ -99,6 +100,7 @@ class SeasonActivity : TushflixActivity() {
                 } else {
                     bindUpdate(item)
                 }
+                contentReady()
             }
             if (synced.isFailure && !shown) showMessage(R.string.error_server)
         }
@@ -172,6 +174,7 @@ class SeasonActivity : TushflixActivity() {
     private fun showMessage(res: Int) {
         emptyView.setText(res)
         emptyView.visibility = View.VISIBLE
+        contentReady()
     }
 }
 

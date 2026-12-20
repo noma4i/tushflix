@@ -32,6 +32,7 @@ class CollectionActivity : TushflixActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_list)
+        holdFirstFrame()
         findViewById<TextView>(R.id.screen_title).text =
             intent.getStringExtra("collection_title").orEmpty()
         list = findViewById(R.id.screen_list)
@@ -47,6 +48,7 @@ class CollectionActivity : TushflixActivity() {
         if (collectionId <= 0) {
             emptyView.setText(R.string.error_server)
             emptyView.visibility = View.VISIBLE
+            contentReady()
             return
         }
         val app = application as TushflixApp
@@ -94,6 +96,7 @@ class CollectionActivity : TushflixActivity() {
 
     /** Text only when nothing is stored: error after a failed first fetch, empty after a good one. */
     private fun showState() {
+        contentReady()
         val failed = syncFailed
         if (applier.items.isNotEmpty() || failed == null) {
             emptyView.visibility = View.GONE
