@@ -139,6 +139,14 @@ Tushflix хранит всё у себя: ряды, карточки, серии
 включить 4K, HDR и HEVC, если телевизор их тянет, выбрать сервер и тип
 потока. Если телевизор больше не нужен, его можно отвязать от аккаунта.
 
+Внизу настроек — раздел «Кэш». Там видно, сколько места свободно на
+телевизоре и сколько заняли картинки и видео. В режиме «Авто» приложение
+само решает, сколько места взять, и всегда оставляет телевизору запас не
+меньше 2 ГБ. Можно перейти в ручной режим и подвинуть пределы стрелками,
+а можно очистить картинки, видео или всё сразу.
+
+![Кэш](screenshots/24-cache.png)
+
 ![Настройки](screenshots/13-settings.png)
 
 ## Галерея
@@ -154,7 +162,7 @@ Tushflix хранит всё у себя: ряды, карточки, серии
 | <a href="screenshots/18-filter.png"><img src="screenshots/18-filter.png" width="260" alt="Фильтр"></a><br>Фильтр | <a href="screenshots/22-filter-genre.png"><img src="screenshots/22-filter-genre.png" width="260" alt="Выбор жанра"></a><br>Выбор жанра | <a href="screenshots/10-watching.png"><img src="screenshots/10-watching.png" width="260" alt="Смотрю"></a><br>Смотрю |
 | <a href="screenshots/15-history.png"><img src="screenshots/15-history.png" width="260" alt="История"></a><br>История | <a href="screenshots/16-bookmarks.png"><img src="screenshots/16-bookmarks.png" width="260" alt="Закладки"></a><br>Закладки | <a href="screenshots/17-collections.png"><img src="screenshots/17-collections.png" width="260" alt="Подборки"></a><br>Подборки |
 | <a href="screenshots/11-collection.png"><img src="screenshots/11-collection.png" width="260" alt="Подборка"></a><br>Подборка | <a href="screenshots/12-tv.png"><img src="screenshots/12-tv.png" width="260" alt="Спорт"></a><br>Спорт | <a href="screenshots/13-settings.png"><img src="screenshots/13-settings.png" width="260" alt="Настройки"></a><br>Настройки |
-| <a href="screenshots/14-activation.png"><img src="screenshots/14-activation.png" width="260" alt="Вход по коду"></a><br>Вход по коду | <a href="screenshots/23-catalog.png"><img src="screenshots/23-catalog.png" width="260" alt="Раздел библиотеки"></a><br>Раздел библиотеки |
+| <a href="screenshots/14-activation.png"><img src="screenshots/14-activation.png" width="260" alt="Вход по коду"></a><br>Вход по коду | <a href="screenshots/23-catalog.png"><img src="screenshots/23-catalog.png" width="260" alt="Раздел библиотеки"></a><br>Раздел библиотеки | <a href="screenshots/24-cache.png"><img src="screenshots/24-cache.png" width="260" alt="Кэш"></a><br>Кэш |
 
 ## На каком телевизоре работает
 
