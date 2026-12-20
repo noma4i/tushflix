@@ -46,14 +46,61 @@ sealed interface RailRow {
     data class Entry(val target: NavTarget) : RailRow
 }
 
+/** Order of the movable rail items (spec 07 W6.7): the targets of each section, top to bottom. */
+data class RailOrder(val library: List<NavTarget>, val more: List<NavTarget>)
+
+private fun defaultOf(section: NavSection): List<NavTarget> = NavTarget.entries.filter { it.section == section }
+
+/** Default order (W6.1): enum order inside each section. */
+fun defaultRailOrder(): RailOrder = RailOrder(defaultOf(NavSection.LIBRARY), defaultOf(NavSection.MORE))
+
+/**
+ * Order from the stored names per section. Unknown names, fixed targets and duplicates are dropped;
+ * a movable target missing from the stored lists is appended to its default section. Null = default.
+ */
+fun resolveRailOrder(stored: Map<NavSection, List<String>>?): RailOrder {
+    if (stored == null) return defaultRailOrder()
+    val seen = mutableSetOf<NavTarget>()
+    fun pick(section: NavSection): MutableList<NavTarget> = stored[section].orEmpty().mapNotNull { name ->
+        NavTarget.entries.firstOrNull { it.name == name && it.section != null }?.takeIf { seen.add(it) }
+    }.toMutableList()
+    val library = pick(NavSection.LIBRARY)
+    val more = pick(NavSection.MORE)
+    NavTarget.entries.filter { it.section != null && it !in seen }.forEach {
+        (if (it.section == NavSection.LIBRARY) library else more) += it
+    }
+    return RailOrder(library, more)
+}
+
+/**
+ * Moves [target] one slot. Crossing the section border: the last LIBRARY slot down = first MORE slot,
+ * the first MORE slot up = last LIBRARY slot. The top and the bottom of the rail stay put (no-op).
+ */
+fun moveInRail(order: RailOrder, target: NavTarget, up: Boolean): RailOrder {
+    val inLibrary = target in order.library
+    val list = (if (inLibrary) order.library else order.more).toMutableList()
+    val at = list.indexOf(target)
+    if (at < 0) return order
+    val to = if (up) at - 1 else at + 1
+    if (to in list.indices) {
+        list[to] = list[at].also { list[at] = list[to] }
+        return if (inLibrary) order.copy(library = list) else order.copy(more = list)
+    }
+    return when {
+        inLibrary && !up -> RailOrder(order.library - target, listOf(target) + order.more)
+        !inLibrary && up -> RailOrder(order.library + target, order.more - target)
+        else -> order
+    }
+}
+
 /** Rail rows in screen order: 2 top items, then each section (header + its items), then 2 bottom items. */
-fun railRows(): List<RailRow> = buildList {
+fun railRows(order: RailOrder = defaultRailOrder()): List<RailRow> = buildList {
     add(RailRow.Entry(NavTarget.SEARCH))
     add(RailRow.Entry(NavTarget.HOME))
-    NavSection.entries.forEach { section ->
-        add(RailRow.Header(section.header))
-        NavTarget.entries.filter { it.section == section }.forEach { add(RailRow.Entry(it)) }
-    }
+    add(RailRow.Header(NavSection.LIBRARY.header))
+    order.library.forEach { add(RailRow.Entry(it)) }
+    add(RailRow.Header(NavSection.MORE.header))
+    order.more.forEach { add(RailRow.Entry(it)) }
     add(RailRow.Entry(NavTarget.FILTER))
     add(RailRow.Entry(NavTarget.SETTINGS))
 }

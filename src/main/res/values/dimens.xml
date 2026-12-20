@@ -27,6 +27,7 @@
     <dimen name="hero_top">40dp</dimen>
     <dimen name="home_content_start">120dp</dimen>
     <dimen name="nav_item_height">40dp</dimen>
+    <dimen name="nav_move_arrow">16dp</dimen>
     <dimen name="home_row_header_space">32dp</dimen>
     <dimen name="button_height">44dp</dimen>
     <dimen name="button_corner">22dp</dimen>

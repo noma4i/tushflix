@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.AttributeSet
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -17,6 +18,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import pub.tushflix.R
+import pub.tushflix.data.RailOrderStore
 
 /** Rail blocks that carry a header (shown only in the expanded rail). */
 enum class NavSection(@StringRes val header: Int) {
@@ -77,6 +79,15 @@ class NavRail @JvmOverloads constructor(
     private var isExpanded = false
     private var dim: View? = null
     private var shadow: View? = null
+    private val store = RailOrderStore(context)
+    private var order = resolveRailOrder(store.load())
+    private val itemViews = mutableMapOf<NavTarget, View>()
+    private val pills = mutableMapOf<NavTarget, View>()
+    private val arrows = mutableMapOf<NavTarget, View>()
+    private var moving: NavTarget? = null
+    private var longHandled = false
+    private var suppressUp = false
+    private var rebuilding = false
     private val collapsedColor = ContextCompat.getColor(context, R.color.tushflix_nav_bg)
     private val expandedColor = ContextCompat.getColor(context, R.color.tushflix_background)
 
@@ -97,7 +108,7 @@ class NavRail @JvmOverloads constructor(
     /** Items sit in a scroll view so the focused item is always visible; the spacers center them when all fit. */
     private fun addScrollingItems() {
         addSpacer()
-        railRows().forEach { row ->
+        railRows(order).forEach { row ->
             when (row) {
                 is RailRow.Header -> addHeader(row.label)
                 is RailRow.Entry -> addItem(row.target)
@@ -178,7 +189,108 @@ class NavRail @JvmOverloads constructor(
             }
             context.startActivity(intent)
         }
+        itemViews[target] = item
+        pills[target] = pill
+        if (target.section != null) {
+            val marks = addMoveArrows(pill as LinearLayout)
+            arrows[target] = marks
+            pill.setOnKeyListener { _, keyCode, event -> onPillKey(target, keyCode, event) }
+            pill.setOnFocusChangeListener { _, focused ->
+                if (!focused && moving == target && !rebuilding) endMove()
+            }
+        }
         items.addView(item)
+    }
+
+    /** Up and down chevrons at the pill end, shown only in move mode. */
+    private fun addMoveArrows(pill: LinearLayout): View {
+        val size = resources.getDimensionPixelSize(R.dimen.nav_move_arrow)
+        val column = LinearLayout(context).apply {
+            orientation = VERTICAL
+            visibility = View.GONE
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        listOf(-90f, 90f).forEach { angle ->
+            column.addView(
+                ImageView(context).apply {
+                    setImageResource(R.drawable.ic_chevron_right)
+                    rotation = angle
+                },
+                LayoutParams(size, size),
+            )
+        }
+        pill.addView(column)
+        return column
+    }
+
+    /** Keys of a movable pill: long OK enters move mode; in move mode UP/DOWN move, OK/BACK end, LEFT/RIGHT do nothing. */
+    private fun onPillKey(target: NavTarget, keyCode: Int, event: KeyEvent): Boolean {
+        val down = event.action == KeyEvent.ACTION_DOWN
+        if (moving != target) {
+            if (keyCode != KeyEvent.KEYCODE_DPAD_CENTER && keyCode != KeyEvent.KEYCODE_ENTER) return false
+            if (!down && suppressUp) {
+                suppressUp = false
+                return true
+            }
+            if (down) {
+                if (event.repeatCount > 0 || event.isLongPress) {
+                    if (!longHandled) {
+                        longHandled = true
+                        startMove(target)
+                    }
+                    return true
+                }
+                return false
+            }
+            if (longHandled) {
+                longHandled = false
+                return true
+            }
+            return false
+        }
+        when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN ->
+                if (down) move(target, keyCode == KeyEvent.KEYCODE_DPAD_UP)
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER ->
+                // The key still held from the long press is not an end; the next press is.
+                if (!down) {
+                    longHandled = false
+                } else if (event.repeatCount == 0 && !longHandled) {
+                    suppressUp = true
+                    endMove()
+                }
+            KeyEvent.KEYCODE_BACK -> if (down && event.repeatCount == 0) endMove()
+        }
+        return true
+    }
+
+    private fun startMove(target: NavTarget) {
+        moving = target
+        pills[target]?.setBackgroundResource(R.drawable.nav_item_move_bg)
+        arrows[target]?.visibility = View.VISIBLE
+    }
+
+    /** Leaves move mode and saves the order. */
+    private fun endMove() {
+        val target = moving ?: return
+        moving = null
+        pills[target]?.setBackgroundResource(R.drawable.nav_item_bg)
+        arrows[target]?.visibility = View.GONE
+        store.save(order)
+    }
+
+    /** One slot up or down: the item view moves in the list, focus stays on its pill, the rail stays expanded. */
+    private fun move(target: NavTarget, up: Boolean) {
+        val moved = moveInRail(order, target, up)
+        if (moved == order) return
+        order = moved
+        val view = itemViews[target] ?: return
+        val at = railRows(order).indexOf(RailRow.Entry(target)) + 1
+        rebuilding = true
+        items.removeView(view)
+        items.addView(view, at)
+        pills[target]?.requestFocus()
+        rebuilding = false
     }
 
     /** Sets the "new episodes" sum of the watching item; 0 hides the badge. */
@@ -201,7 +313,7 @@ class NavRail @JvmOverloads constructor(
 
     /** Fires on every focus move in the window, including moves out of the rail that the ViewGroup child-focus callbacks miss. */
     private val focusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ ->
-        setExpanded(hasFocus())
+        if (!rebuilding) setExpanded(hasFocus())
     }
 
     override fun onAttachedToWindow() {
