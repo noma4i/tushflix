@@ -4,7 +4,10 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="@dimen/screen_margin_h">
+    android:paddingStart="@dimen/screen_margin_h"
+    android:paddingTop="@dimen/screen_margin_v"
+    android:paddingEnd="@dimen/screen_margin_h"
+    android:paddingBottom="@dimen/screen_margin_v">
 
     <TextView
         android:id="@+id/screen_title"
@@ -27,7 +30,7 @@
             android:layout_height="match_parent"
             android:layout_weight="32"
             android:clipToPadding="true"
-            android:fadingEdgeLength="72dp"
+            android:fadingEdgeLength="@dimen/list_fade_edge"
             android:paddingStart="@dimen/space_xs"
             android:paddingEnd="@dimen/space_md"
             android:paddingBottom="24dp"
@@ -44,7 +47,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="true"
-                android:fadingEdgeLength="72dp"
+                android:fadingEdgeLength="@dimen/list_fade_edge"
                 android:paddingBottom="24dp"
                 android:requiresFadingEdge="vertical"
                 android:scrollbars="none" />

@@ -4,7 +4,10 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="@dimen/screen_margin_h">
+    android:paddingStart="@dimen/screen_margin_h"
+    android:paddingTop="@dimen/screen_margin_v"
+    android:paddingEnd="@dimen/screen_margin_h"
+    android:paddingBottom="@dimen/screen_margin_v">
 
     <LinearLayout
         android:id="@+id/search_field"
