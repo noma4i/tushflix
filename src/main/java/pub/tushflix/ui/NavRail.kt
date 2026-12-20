@@ -7,28 +7,50 @@ import android.util.AttributeSet
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import pub.tushflix.R
 
-/** Rail items in screen order; [activity] null = the current screen (Home). */
+/** Rail blocks that carry a header (shown only in the expanded rail). */
+enum class NavSection(@StringRes val header: Int) {
+    LIBRARY(R.string.nav_section_library),
+    MORE(R.string.nav_section_more),
+}
+
+/**
+ * Rail items; [activity] null = the current screen (Home). A target with a [source] opens the
+ * catalog grid with that query. Enum order = screen order inside a [section].
+ */
 enum class NavTarget(
     @DrawableRes val icon: Int,
     @StringRes val label: Int,
     val activity: Class<*>?,
+    val section: NavSection? = null,
+    val source: CatalogSource? = null,
 ) {
     SEARCH(R.drawable.ic_nav_search, R.string.search_title, SearchActivity::class.java),
     HOME(R.drawable.ic_nav_home, R.string.nav_home, null),
-    WATCHING(R.drawable.ic_nav_watching, R.string.isee_title, ISeeActivity::class.java),
-    HISTORY(R.drawable.ic_nav_history, R.string.history_title, HistoryActivity::class.java),
-    BOOKMARKS(R.drawable.ic_nav_bookmarks, R.string.bookmarks_title, BookmarksActivity::class.java),
-    COLLECTIONS(R.drawable.ic_nav_collections, R.string.collections_title, CollectionsActivity::class.java),
-    TV(R.drawable.ic_nav_tv, R.string.tv_title, TVActivity::class.java),
+    NEWEST(R.drawable.ic_nav_new, R.string.nav_new, CatalogActivity::class.java, NavSection.LIBRARY, CatalogSource(type = "")),
+    MOVIES(R.drawable.ic_nav_movies, R.string.nav_movies, CatalogActivity::class.java, NavSection.LIBRARY, CatalogSource(type = "movie")),
+    SERIALS(R.drawable.ic_nav_tv, R.string.nav_serials, CatalogActivity::class.java, NavSection.LIBRARY, CatalogSource(type = "serial")),
+    ANIME(R.drawable.ic_nav_anime, R.string.nav_anime, CatalogActivity::class.java, NavSection.LIBRARY, CatalogSource(type = "", genre = "25")),
+    CONCERTS(R.drawable.ic_nav_concerts, R.string.nav_concerts, CatalogActivity::class.java, NavSection.LIBRARY, CatalogSource(type = "concert")),
+    DOCUMOVIES(R.drawable.ic_nav_docmovies, R.string.nav_documovies, CatalogActivity::class.java, NavSection.LIBRARY, CatalogSource(type = "documovie")),
+    DOCUSERIALS(R.drawable.ic_nav_docserials, R.string.nav_docuserials, CatalogActivity::class.java, NavSection.LIBRARY, CatalogSource(type = "docuserial")),
+    TVSHOWS(R.drawable.ic_nav_tvshow, R.string.nav_tvshows, CatalogActivity::class.java, NavSection.LIBRARY, CatalogSource(type = "tvshow")),
+    SPORT(R.drawable.ic_nav_sport, R.string.nav_sport, TVActivity::class.java, NavSection.LIBRARY),
+    WATCHING(R.drawable.ic_nav_watching, R.string.nav_watching, ISeeActivity::class.java, NavSection.MORE),
+    BOOKMARKS(R.drawable.ic_nav_bookmarks, R.string.bookmarks_title, BookmarksActivity::class.java, NavSection.MORE),
+    HISTORY(R.drawable.ic_nav_history, R.string.history_title, HistoryActivity::class.java, NavSection.MORE),
+    NEW_EPISODES(R.drawable.ic_nav_episodes, R.string.nav_new_episodes, CatalogActivity::class.java, NavSection.MORE, CatalogSource.WATCHING_NEW),
+    COLLECTIONS(R.drawable.ic_nav_collections, R.string.collections_title, CollectionsActivity::class.java, NavSection.MORE),
     FILTER(R.drawable.ic_nav_filter, R.string.filter_title, FilterActivity::class.java),
     SETTINGS(R.drawable.ic_nav_settings, R.string.settings_title, SettingsActivity::class.java),
 }
@@ -45,7 +67,12 @@ class NavRail @JvmOverloads constructor(
     private val collapsedWidth = resources.getDimensionPixelSize(R.dimen.nav_rail_collapsed)
     private val expandedWidth = resources.getDimensionPixelSize(R.dimen.nav_rail_expanded)
     private val labels = mutableListOf<TextView>()
+    private val headers = mutableListOf<TextView>()
+    private val items = LinearLayout(context).apply { orientation = VERTICAL }
     private var homePill: View? = null
+    private var badgePill: TextView? = null
+    private var badgeDot: View? = null
+    private var badgeCount = 0
     private var widthAnimator: ValueAnimator? = null
     private var isExpanded = false
     private var dim: View? = null
@@ -64,9 +91,37 @@ class NavRail @JvmOverloads constructor(
         setBackgroundColor(ContextCompat.getColor(context, R.color.tushflix_nav_bg))
         clipChildren = true
         addBrandMark()
+        addScrollingItems()
+    }
+
+    /** Items sit in a scroll view so the focused item is always visible; the spacers center them when all fit. */
+    private fun addScrollingItems() {
         addSpacer()
-        NavTarget.entries.forEach { addItem(it) }
+        railRows().forEach { row ->
+            when (row) {
+                is RailRow.Header -> addHeader(row.label)
+                is RailRow.Entry -> addItem(row.target)
+            }
+        }
         addSpacer()
+        val scroll = ScrollView(context).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = false
+            overScrollMode = OVER_SCROLL_NEVER
+            isFocusable = false
+            clipChildren = true
+        }
+        scroll.addView(items, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+    }
+
+    /** Section header: only in the expanded rail, never focusable. */
+    private fun addHeader(@StringRes text: Int) {
+        val header = LayoutInflater.from(context).inflate(R.layout.nav_header, items, false) as TextView
+        header.setText(text)
+        header.visibility = View.GONE
+        headers += header
+        items.addView(header)
     }
 
     /** Brand mark at the rail top, centered in the collapsed width (stays put when the rail widens); not focusable. */
@@ -90,11 +145,11 @@ class NavRail @JvmOverloads constructor(
 
     /** Equal-weight spacers keep the items block vertically centered below the mark. */
     private fun addSpacer() {
-        addView(View(context), LayoutParams(0, 0, 1f))
+        items.addView(View(context), LayoutParams(0, 0, 1f))
     }
 
     private fun addItem(target: NavTarget) {
-        val item = LayoutInflater.from(context).inflate(R.layout.nav_item, this, false)
+        val item = LayoutInflater.from(context).inflate(R.layout.nav_item, items, false)
         val pill = item.findViewById<View>(R.id.nav_pill)
         val label = item.findViewById<TextView>(R.id.nav_label)
         item.findViewById<ImageView>(R.id.nav_icon).setImageResource(target.icon)
@@ -104,11 +159,36 @@ class NavRail @JvmOverloads constructor(
             homePill = pill
             item.findViewById<View>(R.id.nav_marker).visibility = View.VISIBLE
         }
+        if (target == NavTarget.WATCHING) {
+            badgePill = item.findViewById(R.id.nav_badge)
+            badgeDot = item.findViewById(R.id.nav_dot)
+        }
         pill.setOnClickListener {
             val activity = target.activity ?: return@setOnClickListener
-            context.startActivity(Intent(context, activity))
+            val source = target.source
+            val intent = if (source == null) {
+                Intent(context, activity)
+            } else {
+                CatalogActivity.intent(context, context.getString(target.label), source)
+            }
+            context.startActivity(intent)
         }
-        addView(item)
+        items.addView(item)
+    }
+
+    /** Sets the "new episodes" sum of the watching item; 0 hides the badge. */
+    fun setWatchingBadge(count: Int) {
+        badgeCount = count
+        applyBadge()
+    }
+
+    private fun applyBadge() {
+        val state = badgeState(badgeCount, isExpanded)
+        badgePill?.apply {
+            text = state.text
+            visibility = if (state.pillVisible) View.VISIBLE else View.GONE
+        }
+        badgeDot?.visibility = if (state.dotVisible) View.VISIBLE else View.INVISIBLE
     }
 
     /** Moves focus to the Home item; returns false when the rail cannot take focus. */
@@ -128,6 +208,8 @@ class NavRail @JvmOverloads constructor(
         if (expanded == isExpanded) return
         isExpanded = expanded
         labels.forEach { it.visibility = if (expanded) View.VISIBLE else View.GONE }
+        headers.forEach { it.visibility = if (expanded) View.VISIBLE else View.GONE }
+        applyBadge()
         setBackgroundColor(if (expanded) expandedColor else collapsedColor)
         fadeDim(expanded)
         shadow?.visibility = if (expanded) View.VISIBLE else View.GONE

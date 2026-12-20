@@ -121,9 +121,10 @@ class CollectionTilesAdapter(
     override fun onViewRecycled(holder: ComponentHolder) = tile.unbind(holder.itemView)
 }
 
-/** Vertical list of item cards: poster, title, year; click by item id. Reads [items] as given. */
+/** Vertical list of item cards: poster, title, year; click by item id. Reads [items] as given; [badgeOf] gives the card badge. */
 class ItemCardsAdapter(
     private val items: List<Item>,
+    private val badgeOf: (Item) -> String? = { null },
     private val onClick: (Int) -> Unit,
 ) : RecyclerView.Adapter<ComponentHolder>() {
 
@@ -142,6 +143,7 @@ class ItemCardsAdapter(
                 posterUrl = posterUrlOf(item),
                 title = splitTitle(item.title).first,
                 meta = item.year?.toString(),
+                badge = badgeOf(item),
             ),
         )
         holder.itemView.setOnClickListener { onClick(item.id ?: 0) }

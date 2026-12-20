@@ -28,25 +28,55 @@
         android:paddingStart="16dp"
         android:paddingEnd="@dimen/space_md">
 
-        <ImageView
-            android:id="@+id/nav_icon"
+        <FrameLayout
             android:layout_width="24dp"
             android:layout_height="24dp"
-            android:duplicateParentState="true"
-            android:importantForAccessibility="no"
-            android:tint="@color/nav_item_content" />
+            android:duplicateParentState="true">
+
+            <ImageView
+                android:id="@+id/nav_icon"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:duplicateParentState="true"
+                android:importantForAccessibility="no"
+                android:tint="@color/nav_item_content" />
+
+            <View
+                android:id="@+id/nav_dot"
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:layout_gravity="top|end"
+                android:background="@drawable/nav_dot_bg"
+                android:visibility="invisible" />
+        </FrameLayout>
 
         <TextView
             android:id="@+id/nav_label"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/space_md"
+            android:layout_weight="1"
             android:duplicateParentState="true"
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
             android:maxLines="1"
             android:textColor="@color/nav_item_content"
             android:textSize="16sp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/nav_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_sm"
+            android:background="@drawable/badge_new_bg"
+            android:paddingStart="@dimen/space_sm"
+            android:paddingTop="2dp"
+            android:paddingEnd="@dimen/space_sm"
+            android:paddingBottom="2dp"
+            android:textColor="@color/tushflix_text"
+            android:textSize="12sp"
+            android:textStyle="bold"
             android:visibility="gone" />
     </LinearLayout>
 </FrameLayout>

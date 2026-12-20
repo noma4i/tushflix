@@ -46,6 +46,19 @@
 
     <string name="menu_row_title">Меню</string>
     <string name="nav_home">Главная</string>
+    <string name="nav_section_library">Библиотека</string>
+    <string name="nav_section_more">Остальное</string>
+    <string name="nav_new">Новинки</string>
+    <string name="nav_movies">Фильмы</string>
+    <string name="nav_serials">Сериалы</string>
+    <string name="nav_anime">Аниме</string>
+    <string name="nav_concerts">Концерты</string>
+    <string name="nav_documovies">Докуфильмы</string>
+    <string name="nav_docuserials">Докусериалы</string>
+    <string name="nav_tvshows">ТВ Шоу</string>
+    <string name="nav_sport">Спорт</string>
+    <string name="nav_watching">Я смотрю</string>
+    <string name="nav_new_episodes">Новые эпизоды</string>
     <string name="info_cast_label">В ролях</string>
     <string name="info_director_label">Режиссёр</string>
 
