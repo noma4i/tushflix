@@ -15,6 +15,8 @@ import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.data.Ttl
 import pub.tushflix.model.Episode
+import pub.tushflix.ui.components.FadeAxis
+import pub.tushflix.ui.components.applyEdgeFade
 
 private const val VIDEO_CARD_WIDTH_DP = 320
 
@@ -40,6 +42,7 @@ class VideoActivity : TushflixActivity() {
             weight = 0f
         }
         list.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
+        list.applyEdgeFade(FadeAxis.Horizontal)
         attachTouchFocusSync(list)
         (list.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         load()

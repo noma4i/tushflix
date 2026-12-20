@@ -209,7 +209,7 @@
                     android:layout_weight="1"
                     android:clipChildren="false"
                     android:clipToPadding="false"
-                    android:fadingEdgeLength="56dp"
+                    android:fadingEdgeLength="@dimen/list_fade_edge"
                     android:requiresFadingEdge="horizontal"
                     android:scrollbars="none">
 
@@ -244,7 +244,7 @@
                     android:layout_weight="1"
                     android:clipChildren="false"
                     android:clipToPadding="false"
-                    android:fadingEdgeLength="56dp"
+                    android:fadingEdgeLength="@dimen/list_fade_edge"
                     android:requiresFadingEdge="horizontal"
                     android:scrollbars="none">
 
@@ -381,6 +381,8 @@
             android:layout_marginTop="@dimen/space_sm"
             android:clipChildren="false"
             android:clipToPadding="false"
+            android:fadingEdgeLength="@dimen/list_fade_edge"
+            android:requiresFadingEdge="horizontal"
             android:visibility="gone" />
 
     </LinearLayout>

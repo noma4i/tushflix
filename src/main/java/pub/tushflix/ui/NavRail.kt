@@ -20,6 +20,8 @@ import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import pub.tushflix.R
 import pub.tushflix.data.RailOrderStore
+import pub.tushflix.ui.components.FadeAxis
+import pub.tushflix.ui.components.applyEdgeFade
 
 /** Rail blocks that carry a header (shown only in the expanded rail). */
 enum class NavSection(@StringRes val header: Int) {
@@ -122,6 +124,7 @@ class NavRail @JvmOverloads constructor(
             overScrollMode = OVER_SCROLL_NEVER
             isFocusable = false
             clipChildren = true
+            applyEdgeFade(FadeAxis.Vertical)
         }
         scroll.addView(items, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))

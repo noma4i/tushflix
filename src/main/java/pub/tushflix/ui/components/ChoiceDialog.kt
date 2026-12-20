@@ -42,6 +42,7 @@ class ChoiceDialog private constructor(
         val list = RecyclerView(context).apply {
             layoutManager = LinearLayoutManager(context)
             itemAnimator = null
+            applyEdgeFade(FadeAxis.Vertical)
             adapter = this@ChoiceDialog.adapter
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }

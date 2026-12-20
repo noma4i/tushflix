@@ -46,6 +46,8 @@
             android:layout_marginTop="@dimen/space_md"
             android:clipChildren="false"
             android:clipToPadding="false"
+            android:fadingEdgeLength="@dimen/list_fade_edge"
+            android:requiresFadingEdge="horizontal"
             android:scrollbars="none" />
 
         <TextView
@@ -150,6 +152,8 @@
                 android:layout_weight="64"
                 android:clipChildren="false"
                 android:clipToPadding="false"
+                android:fadingEdgeLength="@dimen/list_fade_edge"
+                android:requiresFadingEdge="vertical"
                 android:scrollbars="none" />
         </LinearLayout>
     </LinearLayout>

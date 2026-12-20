@@ -23,7 +23,9 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_md"
         android:clipToPadding="false"
+        android:fadingEdgeLength="@dimen/list_fade_edge"
         android:orientation="horizontal"
+        android:requiresFadingEdge="horizontal"
         android:scrollbars="none"
         android:visibility="gone" />
 

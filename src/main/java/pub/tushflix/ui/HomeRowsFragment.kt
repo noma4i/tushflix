@@ -12,6 +12,7 @@ import androidx.leanback.widget.ListRow
 import androidx.leanback.widget.ListRowPresenter
 import androidx.leanback.widget.OnItemViewClickedListener
 import androidx.leanback.widget.OnItemViewSelectedListener
+import androidx.leanback.widget.RowPresenter
 import androidx.lifecycle.lifecycleScope
 import com.noma4i.dblayer.ListProjection
 import com.noma4i.dblayer.models.ListEntry
@@ -25,7 +26,9 @@ import pub.tushflix.data.LocalCatalog
 import pub.tushflix.data.homeFeeds
 import pub.tushflix.data.syncHomeFeed
 import pub.tushflix.model.Item
+import pub.tushflix.ui.components.FadeAxis
 import pub.tushflix.ui.components.NavigationDim
+import pub.tushflix.ui.components.applyEdgeFade
 
 /**
  * Main screen rows, local-first (spec 08 L3, 09 P9.1). Every row is a stored list: its stream opens
@@ -34,7 +37,13 @@ import pub.tushflix.ui.components.NavigationDim
  */
 class HomeRowsFragment : RowsSupportFragment() {
 
-    private val rowPresenter = ListRowPresenter(FocusHighlight.ZOOM_FACTOR_NONE, false).apply {
+    /** Each row's card strip fades at its right and left edge (W0.2). */
+    private val rowPresenter = object : ListRowPresenter(FocusHighlight.ZOOM_FACTOR_NONE, false) {
+        override fun initializeRowViewHolder(holder: RowPresenter.ViewHolder) {
+            super.initializeRowViewHolder(holder)
+            (holder as ListRowPresenter.ViewHolder).gridView.applyEdgeFade(FadeAxis.Horizontal)
+        }
+    }.apply {
         setShadowEnabled(false)
         setSelectEffectEnabled(false)
     }
@@ -80,6 +89,7 @@ class HomeRowsFragment : RowsSupportFragment() {
         super.onViewCreated(view, savedInstanceState)
         adapter = rowsAdapter
         NavigationDim.attachRows(view)
+        verticalGridView?.applyEdgeFade(FadeAxis.Vertical)
         // Leanback aligns row_content, not the row top, to the key line: leave room for the header above it.
         setAlignment(resources.getDimensionPixelSize(R.dimen.home_row_header_space))
         setOnItemViewSelectedListener(

@@ -70,5 +70,7 @@
         android:layout_marginTop="16dp"
         android:layout_weight="1"
         android:clipToPadding="false"
+        android:fadingEdgeLength="@dimen/list_fade_edge"
+        android:requiresFadingEdge="vertical"
         android:scrollbars="none" />
 </LinearLayout>
