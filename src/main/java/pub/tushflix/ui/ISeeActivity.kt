@@ -64,6 +64,26 @@ class ISeeActivity : TushflixActivity() {
         if (started) sections.forEach { it.sync() }
     }
 
+    private var initialFocusDone = false
+
+    /**
+     * Puts focus on the first card of the first row with cards (serials, else movies) once.
+     * The scroll view is not focusable, so nothing else would take focus at open.
+     */
+    private fun requestInitialFocus() {
+        if (initialFocusDone) return
+        if (currentFocus != null) {
+            initialFocusDone = true
+            return
+        }
+        val row = sections.firstOrNull { it.items.isNotEmpty() }?.recycler ?: return
+        row.post {
+            if (initialFocusDone) return@post
+            val card = row.findViewHolderForAdapterPosition(0)?.itemView ?: return@post
+            if (currentFocus != null || card.requestFocus()) initialFocusDone = true
+        }
+    }
+
     private fun updateEmpty() {
         if (sections.any { it.items.isNotEmpty() }) {
             emptyView.visibility = View.GONE
@@ -89,7 +109,7 @@ class ISeeActivity : TushflixActivity() {
     private inner class Section(
         private val type: String,
         private val header: View,
-        private val recycler: RecyclerView,
+        val recycler: RecyclerView,
     ) {
         private val applier = ProjectionApplier<ListEntry, Item>(
             notifier = SubmitNotifier,
@@ -164,6 +184,7 @@ class ISeeActivity : TushflixActivity() {
         private fun render() {
             showCards()
             updateEmpty()
+            requestInitialFocus()
             if (sections.all { it.delivered } || sections.any { it.items.isNotEmpty() }) contentReady()
         }
     }
