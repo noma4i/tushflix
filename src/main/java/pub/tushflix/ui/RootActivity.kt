@@ -1,6 +1,7 @@
 package pub.tushflix.ui
 
 import android.os.Bundle
+import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.widget.ImageView
@@ -10,7 +11,11 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import coil.load
 import coil.request.Disposable
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import pub.tushflix.R
+import pub.tushflix.TushflixApp
 import pub.tushflix.model.Item
 import pub.tushflix.ui.components.FocusDelay
 import pub.tushflix.ui.components.ImageSizes
@@ -32,6 +37,7 @@ class RootActivity : FragmentActivity() {
 
     private var heroRequest: Disposable? = null
     private var shownItemId: Int? = null
+    private var badgeJob: Job? = null
     private val heroDelay by lazy {
         FocusDelay<Item>(lifecycleScope, HERO_DEBOUNCE_MS, ::cancelHeroRequest, ::showHero)
     }
@@ -55,6 +61,26 @@ class RootActivity : FragmentActivity() {
             supportFragmentManager.beginTransaction()
                 .replace(R.id.rows_container, HomeRowsFragment())
                 .commit()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshWatchingBadge()
+    }
+
+    /** Sums the `new` counters of the subscribed serials into the rail badge; a failed request keeps the last value. */
+    private fun refreshWatchingBadge() {
+        badgeJob?.cancel()
+        badgeJob = lifecycleScope.launch {
+            try {
+                val items = (application as TushflixApp).apiClient.catalog.getWatching("serials", 1).items.orEmpty()
+                rail.setWatchingBadge(newEpisodesTotal(items))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "watching badge refresh failed", e)
+            }
         }
     }
 
@@ -114,6 +140,7 @@ class RootActivity : FragmentActivity() {
     }
 
     private companion object {
+        const val TAG = "TushflixRoot"
         const val HERO_DEBOUNCE_MS = 500L
         const val BACKDROP_FADE_MS = 300
         const val TEXT_FADE_MS = 150L

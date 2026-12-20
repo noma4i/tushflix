@@ -86,8 +86,8 @@ class CatalogActivity : FragmentActivity() {
                     val response = catalog.getItems(source.type, source.genre, source.sort, page = next)
                     page = next
                     totalPages = response.pagination?.total
-                    val added = addItems(response.items.orEmpty())
-                    if (added == 0 || response.items.isNullOrEmpty()) exhausted = true
+                    addItems(response.items.orEmpty())
+                    if (response.items.isNullOrEmpty()) exhausted = true
                 }
                 if (items.isEmpty()) showMessage(R.string.search_empty)
             } catch (e: CancellationException) {
