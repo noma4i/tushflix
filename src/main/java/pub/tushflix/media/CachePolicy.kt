@@ -23,7 +23,7 @@ private const val MIN_BUDGET_CAP = 64 * MB
 
 /** Byte limits of the two cache kinds. */
 data class CacheLimits(val videoBytes: Long, val imagesBytes: Long) {
-    /** One shared MediaLayer budget until the core takes a budget per kind (M3.5). */
+    /** Shared MediaLayer ceiling: video + images (M3.5). */
     val budgetBytes: Long get() = videoBytes + imagesBytes
 }
 
@@ -73,9 +73,19 @@ fun effectiveLimits(
     )
 }
 
-/** Shared MediaLayer budget and its floor (64 MB at most). */
-internal fun sharedBudget(limits: CacheLimits): Pair<Long, Long> =
-    limits.budgetBytes to minOf(limits.budgetBytes, MIN_BUDGET_CAP)
+/** Byte budgets handed to MediaLayer: shared ceiling, its floor (64 MB at most) and one budget per kind. */
+internal data class KindBudgets(val budget: Long, val minBudget: Long, val imageBudget: Long, val videoBudget: Long)
+
+/**
+ * Budgets for [limits]. The core refuses a zero kind budget, so the smallest value is 1 byte:
+ * no entry of that kind fits, the proxy still streams.
+ */
+internal fun kindBudgets(limits: CacheLimits): KindBudgets = KindBudgets(
+    budget = limits.budgetBytes,
+    minBudget = minOf(limits.budgetBytes, MIN_BUDGET_CAP),
+    imageBudget = maxOf(limits.imagesBytes, 1L),
+    videoBudget = maxOf(limits.videoBytes, 1L),
+)
 
 /**
  * One D-pad step on a slider: +1 or -1 by 50 MB, kept inside 0..ceiling.

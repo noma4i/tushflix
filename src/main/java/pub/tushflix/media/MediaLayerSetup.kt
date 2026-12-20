@@ -11,6 +11,7 @@ import coil.memory.MemoryCache
 import com.noma4i.medialayer.CacheStrategy
 import com.noma4i.medialayer.DeviceMemory
 import com.noma4i.medialayer.Evict
+import com.noma4i.medialayer.KeyRewrite
 import com.noma4i.medialayer.Kind
 import com.noma4i.medialayer.MediaItem
 import com.noma4i.medialayer.TraceSink
@@ -33,6 +34,10 @@ object MediaLayerSetup {
 
     private const val TAG = "MediaLayerSetup"
 
+    /** kino.pub token is the path segment after /hls/ or /pd/; the cache key keeps the path after it. */
+    private const val KINOPUB_TOKEN_PATTERN = "^https?://[^/]+/(hls|pd)/[^/]+/"
+    private const val KINOPUB_TOKEN_REPLACEMENT = "kp/\$1/"
+
     @Volatile
     var media: MediaLayer? = null
         private set
@@ -49,10 +54,12 @@ object MediaLayerSetup {
                 heapClassMb = (Runtime.getRuntime().maxMemory() / (1024 * 1024)).toUInt(),
                 lowRam = mem.lowMemory,
             )
-            val (budget, minBudget) = sharedBudget(currentLimits(context))
+            val budgets = kindBudgets(currentLimits(context))
             val limits = Limits(
-                budget = budget.toULong(),
-                minBudget = minBudget.toULong(),
+                budget = budgets.budget.toULong(),
+                imageBudget = budgets.imageBudget.toULong(),
+                videoBudget = budgets.videoBudget.toULong(),
+                minBudget = budgets.minBudget.toULong(),
                 shrinkTo = 0.9,
                 memoryBudget = 256UL * 1024UL * 1024UL,
                 slots = 3u,
@@ -76,6 +83,7 @@ object MediaLayerSetup {
                 defaults = limits,
                 pool = PoolSettings(reach = 1u, holdOffMs = 1000UL, trimDelayMs = 30_000UL),
                 audioFocus = AudioFocus.MIX,
+                cacheKeyRewrites = listOf(KeyRewrite(KINOPUB_TOKEN_PATTERN, KINOPUB_TOKEN_REPLACEMENT)),
             )
             if (BuildConfig.DEBUG && Log.isLoggable("MediaLayerTrace", Log.VERBOSE)) {
                 setTraceSink(object : TraceSink {
@@ -85,7 +93,11 @@ object MediaLayerSetup {
                 })
             }
             media = MediaLayer.open(config)
-            Log.i(TAG, "opened: dir=${dir.absolutePath} budget=${budget / MB} MiB")
+            Log.i(
+                TAG,
+                "opened: dir=${dir.absolutePath} budget=${budgets.budget / MB} MiB " +
+                    "image=${budgets.imageBudget / MB} MiB video=${budgets.videoBudget / MB} MiB",
+            )
         } catch (e: Exception) {
             // MediaLayer down: image requests fail, placeholders stay.
             Log.e(TAG, "open failed", e)
@@ -107,8 +119,15 @@ object MediaLayerSetup {
     /** Gives the core the budget of the current limits; other limit fields stay as they are. */
     suspend fun applyLimits(context: Context) {
         val layer = checkNotNull(media) { "MediaLayer core is down" }
-        val (budget, minBudget) = sharedBudget(currentLimits(context))
-        layer.setLimits(layer.limits().copy(budget = budget.toULong(), minBudget = minBudget.toULong()))
+        val budgets = kindBudgets(currentLimits(context))
+        layer.setLimits(
+            layer.limits().copy(
+                budget = budgets.budget.toULong(),
+                imageBudget = budgets.imageBudget.toULong(),
+                videoBudget = budgets.videoBudget.toULong(),
+                minBudget = budgets.minBudget.toULong(),
+            ),
+        )
     }
 
     /** Bytes on disk per kind. */
