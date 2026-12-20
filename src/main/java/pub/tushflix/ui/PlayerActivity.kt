@@ -42,6 +42,7 @@ import pub.tushflix.data.isStale
 import pub.tushflix.databinding.ActivityPlayerBinding
 import pub.tushflix.model.Episode
 import pub.tushflix.model.Item
+import pub.tushflix.model.Season
 import pub.tushflix.model.StreamUrls
 import pub.tushflix.player.RELEASE_DELAY_MS
 import pub.tushflix.player.TushflixPlayer
@@ -224,26 +225,19 @@ class PlayerActivity : FragmentActivity() {
         }
     }
 
-    private fun pickVideo(item: Item): Episode? {
-        val videoId = intent.getIntExtra("video_id", 0)
-        return if (videoId > 0) {
-            item.videos?.firstOrNull { it.id == videoId } ?: item.videos?.firstOrNull()
-        } else {
-            item.videos?.firstOrNull()
-        }
-    }
+    private fun pickMedia(item: Item): PickedMedia = pickMedia(item, intent.getIntExtra("video_id", 0))
 
     private fun titleFor(item: Item): String {
-        val video = pickVideo(item)
-        val media = video ?: item.seasons?.firstOrNull()?.episodes?.firstOrNull()
-        return playerTitle(item.title, if (video == null) media?.title else null)
+        val picked = pickMedia(item)
+        return playerTitle(item.title, if (picked.season != null) picked.media?.title else null)
     }
 
     /** Title plus the muted episode line; the line is hidden for a film. */
     private fun showTitle(item: Item) {
         titleView.text = titleFor(item)
-        val episode = if (pickVideo(item) == null) item.seasons?.firstOrNull() else null
-        val media = episode?.episodes?.firstOrNull()
+        val picked = pickMedia(item)
+        val episode = picked.season
+        val media = if (episode != null) picked.media else null
         val line = episodeLine(episode?.number, media?.number, media?.title) { season, number ->
             getString(R.string.episode_info_label, season, number)
         }
@@ -252,9 +246,9 @@ class PlayerActivity : FragmentActivity() {
     }
 
     private fun startPlayback(item: Item) {
-        val season = item.seasons?.firstOrNull()
-        val video = pickVideo(item)
-        val media = video ?: season?.episodes?.firstOrNull()
+        val picked = pickMedia(item)
+        val season = picked.season
+        val media = picked.media
         showTitle(item)
         val file =media?.files?.maxByOrNull { it.height ?: 0 }
         val urls = file?.urls
@@ -272,12 +266,12 @@ class PlayerActivity : FragmentActivity() {
         player?.play(
             TushflixPlayer.PlaybackItem(
                 itemId = item.id ?: 0,
-                videoId = media.id,
+                videoId = media.number,
                 seasonId = season?.number,
                 title = item.title ?: "",
             ),
             urls,
-            startPositionMs = takeRememberedPosition(),
+            startPositionMs = resumePositionMs(takeRememberedPosition(), media.watching?.time, media.duration),
             playWhenReady = shouldResumeAfterStop(playWhenReadyAtStop),
         )
     }
@@ -923,6 +917,32 @@ private fun languageName(language: String?): String {
  */
 internal fun shouldStartPlayback(started: Boolean, item: Item?, fetchedAt: Long?, now: Long): Boolean =
     !started && item != null && !isStale(fetchedAt, now, Ttl.STREAM_URLS)
+
+/** The media to play and the season that holds it; [season] is null for a film. */
+internal data class PickedMedia(val media: Episode?, val season: Season?)
+
+/**
+ * Picks by [videoId]: film videos first, then the episodes of every season. No match: the first video,
+ * else the first episode of the first season.
+ */
+internal fun pickMedia(item: Item, videoId: Int): PickedMedia {
+    if (videoId > 0) {
+        item.videos?.firstOrNull { it.id == videoId }?.let { return PickedMedia(it, null) }
+        item.seasons?.forEach { season ->
+            season.episodes?.firstOrNull { it.id == videoId }?.let { return PickedMedia(it, season) }
+        }
+    }
+    item.videos?.firstOrNull()?.let { return PickedMedia(it, null) }
+    val season = item.seasons?.firstOrNull()
+    return PickedMedia(season?.episodes?.firstOrNull(), season)
+}
+
+/** Start position: a remembered one wins; else the server mark when 10 s <= mark < duration - 120 s. */
+internal fun resumePositionMs(remembered: Long?, watchTimeSec: Int?, durationSec: Long?): Long? {
+    if (remembered != null) return remembered
+    if (watchTimeSec == null || durationSec == null) return null
+    return if (watchTimeSec >= 10 && watchTimeSec < durationSec - 120) watchTimeSec * 1000L else null
+}
 
 /** Overlay title: local name, plus the episode title when the item is a series. */
 internal fun playerTitle(itemTitle: String?, episodeTitle: String?): String {
