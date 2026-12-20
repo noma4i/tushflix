@@ -1,7 +1,6 @@
 package pub.tushflix.ui.components
 
 import android.view.View
-import androidx.leanback.widget.HorizontalGridView
 import pub.tushflix.R
 
 /** Scroll axes of a container that continues past a screen edge (spec 07 W0.2). */
@@ -18,14 +17,5 @@ fun View.applyEdgeFade(axis: FadeAxis) {
     val horizontal = axis != FadeAxis.Vertical
     isVerticalFadingEdgeEnabled = vertical
     setFadingEdgeLength(length)
-    if (this is HorizontalGridView) {
-        // Leanback draws the horizontal fade itself, only while a card is cut at that edge.
-        isHorizontalFadingEdgeEnabled = false
-        setFadingLeftEdge(horizontal)
-        setFadingRightEdge(horizontal)
-        setFadingLeftEdgeLength(length)
-        setFadingRightEdgeLength(length)
-    } else {
-        isHorizontalFadingEdgeEnabled = horizontal
-    }
+    isHorizontalFadingEdgeEnabled = horizontal
 }
