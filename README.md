@@ -24,11 +24,18 @@ Tushflix — приложение для Android TV и Google TV, через к�
 
 ## Меню
 
-Слева тонкая полоска значков. Нажми влево — она раскроется: поиск, то, что
-ты смотришь, история, закладки, подборки, ТВ-каналы, фильтр и настройки.
-Нажми вправо — меню снова спрячется и не мешает.
+Слева тонкая полоска значков. Нажми влево — она раскроется. Меню устроено
+как на сайте. В «Библиотеке» лежат новинки, фильмы, сериалы, аниме,
+концерты, документальные фильмы и сериалы, ТВ-шоу и спорт. В «Остальном» —
+то, что ты смотришь (рядом число новых серий), закладки, история, новые
+эпизоды и подборки. Нажми вправо — меню снова спрячется и не мешает.
 
 ![Меню](screenshots/04-menu.png)
+
+Каждый раздел библиотеки открывается сеткой постеров, новые страницы
+подгружаются сами, пока листаешь вниз.
+
+![Сериалы](screenshots/23-catalog.png)
 
 ## Страница фильма
 
@@ -104,16 +111,16 @@ Tushflix хранит всё у себя: ряды, карточки, серии
 
 ![Закладки](screenshots/16-bookmarks.png)
 
-## Подборки и ТВ-каналы
+## Подборки и спорт
 
 Подборки — это готовые списки от редакции: классика, премии, фильмы
-одного режиссёра. А ТВ-каналы можно включить прямо из приложения.
+одного режиссёра. А спортивные ТВ-каналы можно включить прямо из приложения, раздел «Спорт».
 
 ![Подборки](screenshots/17-collections.png)
 
 ![Подборка](screenshots/11-collection.png)
 
-![ТВ-каналы](screenshots/12-tv.png)
+![Спорт](screenshots/12-tv.png)
 
 Новинки Tushflix видны и на главном экране самого телевизора, в отдельном
 ряду. Там же лежит серия, которую ты недосмотрел.
@@ -146,8 +153,8 @@ Tushflix хранит всё у себя: ряды, карточки, серии
 | <a href="screenshots/20-player-subtitles.png"><img src="screenshots/20-player-subtitles.png" width="260" alt="Субтитры"></a><br>Субтитры | <a href="screenshots/21-player-quality.png"><img src="screenshots/21-player-quality.png" width="260" alt="Качество"></a><br>Качество | <a href="screenshots/09-search.png"><img src="screenshots/09-search.png" width="260" alt="Поиск"></a><br>Поиск |
 | <a href="screenshots/18-filter.png"><img src="screenshots/18-filter.png" width="260" alt="Фильтр"></a><br>Фильтр | <a href="screenshots/22-filter-genre.png"><img src="screenshots/22-filter-genre.png" width="260" alt="Выбор жанра"></a><br>Выбор жанра | <a href="screenshots/10-watching.png"><img src="screenshots/10-watching.png" width="260" alt="Смотрю"></a><br>Смотрю |
 | <a href="screenshots/15-history.png"><img src="screenshots/15-history.png" width="260" alt="История"></a><br>История | <a href="screenshots/16-bookmarks.png"><img src="screenshots/16-bookmarks.png" width="260" alt="Закладки"></a><br>Закладки | <a href="screenshots/17-collections.png"><img src="screenshots/17-collections.png" width="260" alt="Подборки"></a><br>Подборки |
-| <a href="screenshots/11-collection.png"><img src="screenshots/11-collection.png" width="260" alt="Подборка"></a><br>Подборка | <a href="screenshots/12-tv.png"><img src="screenshots/12-tv.png" width="260" alt="ТВ-каналы"></a><br>ТВ-каналы | <a href="screenshots/13-settings.png"><img src="screenshots/13-settings.png" width="260" alt="Настройки"></a><br>Настройки |
-| <a href="screenshots/14-activation.png"><img src="screenshots/14-activation.png" width="260" alt="Вход по коду"></a><br>Вход по коду |
+| <a href="screenshots/11-collection.png"><img src="screenshots/11-collection.png" width="260" alt="Подборка"></a><br>Подборка | <a href="screenshots/12-tv.png"><img src="screenshots/12-tv.png" width="260" alt="Спорт"></a><br>Спорт | <a href="screenshots/13-settings.png"><img src="screenshots/13-settings.png" width="260" alt="Настройки"></a><br>Настройки |
+| <a href="screenshots/14-activation.png"><img src="screenshots/14-activation.png" width="260" alt="Вход по коду"></a><br>Вход по коду | <a href="screenshots/23-catalog.png"><img src="screenshots/23-catalog.png" width="260" alt="Раздел библиотеки"></a><br>Раздел библиотеки |
 
 ## На каком телевизоре работает
 
