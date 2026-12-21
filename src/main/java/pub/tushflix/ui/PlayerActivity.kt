@@ -5,6 +5,7 @@ import android.content.pm.ActivityInfo
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -103,6 +104,7 @@ class PlayerActivity : TushflixActivity() {
         private const val NOTICE_FADE_IN_MS = 200L
         private const val NOTICE_FADE_OUT_MS = 300L
         private const val NOTICE_TOTAL_MS = 3000L
+        private const val SEEK_TICK_MS = 50L
         private val NETWORK_ERROR_CODES = setOf(
             PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
@@ -134,9 +136,20 @@ class PlayerActivity : TushflixActivity() {
     private var subtitlesButton: View? = null
     private var qualityButton: View? = null
 
+    private val seekHold = SeekHold(SystemClock::uptimeMillis)
+    private val seekTick = Runnable { applySeek(seekHold.tick()) }
+
+    /** Keys whose down went to the seek: their repeats and up must not reach the PlayerView. */
+    private val seekKeys = HashSet<Int>()
+
     /** BACK (W4.7.7): anything visible is hidden at once, playback continues; with nothing visible the player closes. */
     private val backHandler = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
+            // W4.7.11: BACK during the counter drops the seek and closes the counter only.
+            if (seekHold.counting) {
+                applySeek(seekHold.cancel())
+                return
+            }
             when (backAction(panel != null, controllerShown, noticeView.visibility == View.VISIBLE)) {
                 BackAction.HIDE_ALL -> hideAll()
                 BackAction.FINISH -> finish()
@@ -315,6 +328,7 @@ class PlayerActivity : TushflixActivity() {
 
     /** W4.7.9: before the first READY of a media only the loader shows; Media3 must not auto-show the controller. */
     private fun holdOverlay() {
+        applySeek(seekHold.cancel())
         startOverlay.reset()
         binding.playerView.controllerAutoShow = false
         binding.playerView.useController = false
@@ -433,6 +447,9 @@ class PlayerActivity : TushflixActivity() {
     /** Pauses and saves the position; the player is released at once on finish, else after 60 s stopped. */
     override fun onStop() {
         stopped = true
+        // A stopped screen may never get the key up: the pending seek is dropped.
+        seekKeys.clear()
+        applySeek(seekHold.cancel())
         HomeChannelsSync.videoOnScreen = false
         syncLoader()
         unregisterNetworkCallback()
@@ -458,11 +475,78 @@ class PlayerActivity : TushflixActivity() {
     private fun releasePlayer() {
         loadJob?.cancel()
         loadJob = null
+        applySeek(seekHold.cancel())
         closeTrackPanel()
         player?.release()
         player = null
         binding.playerView.player = null
         syncLoader()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = onSeekKey(event) || super.dispatchKeyEvent(event)
+
+    /**
+     * W4.7.11: LEFT/RIGHT seek while the overlay is hidden or the time bar has the focus; the media keys
+     * seek with any focus; OK commits a pending seek. Nothing before the first READY or with the track panel.
+     */
+    private fun onSeekKey(event: KeyEvent): Boolean {
+        val code = event.keyCode
+        val direction = when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> SEEK_BACK
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> SEEK_FORWARD
+            else -> null
+        }
+        if (event.action == KeyEvent.ACTION_UP) {
+            if (!seekKeys.remove(code)) return false
+            if (direction != null) applySeek(if (event.isCanceled) seekHold.cancel() else seekHold.release(direction))
+            return true
+        }
+        if (event.action != KeyEvent.ACTION_DOWN) return false
+        if (event.repeatCount > 0) {
+            if (code !in seekKeys) return false
+            applySeek(seekHold.repeat())
+            return true
+        }
+        seekKeys.remove(code)
+        if (!startOverlay.allowed() || panel != null) return false
+        val status = when {
+            direction != null -> {
+                val mediaKey = code == KeyEvent.KEYCODE_MEDIA_REWIND || code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
+                val timeBarFocused = binding.playerView.findViewById<View>(R.id.exo_progress).isFocused
+                if (!mediaKey && controllerShown && !timeBarFocused) return false
+                val exo = player?.getPlayer() ?: return false
+                seekHold.press(direction, exo.currentPosition, exo.duration)
+            }
+            code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER ||
+                code == KeyEvent.KEYCODE_NUMPAD_ENTER -> seekHold.commit()
+            else -> return false
+        }
+        if (status.state == SeekState.IDLE) return false
+        seekKeys.add(code)
+        // An open overlay stays for the seek: this restarts its auto-hide.
+        if (controllerShown) binding.playerView.showController()
+        applySeek(status)
+        return true
+    }
+
+    /** One place for what a [SeekStatus] does: the counter, its timer and the single seek. */
+    private fun applySeek(status: SeekStatus) {
+        val counter = binding.seekCounter
+        counter.removeCallbacks(seekTick)
+        when (status.state) {
+            SeekState.COUNTING -> {
+                counter.show(status)
+                counter.postDelayed(seekTick, SEEK_TICK_MS)
+            }
+            SeekState.COMMIT -> {
+                // Offline: the retry seeks to the remembered position.
+                if (waitingForNetwork) rememberedPositionMs = status.targetMs
+                player?.seekTo(status.targetMs)
+                counter.bind(status)
+                counter.hide()
+            }
+            SeekState.IDLE -> counter.hide()
+        }
     }
 
     /** MENU (W4.7.7) toggles the overlay. */

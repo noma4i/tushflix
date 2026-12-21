@@ -213,8 +213,9 @@
     <string name="player_notice_audio">Озвучка: %1$s</string>
     <string name="player_notice_subtitles">Субтитры: %1$s</string>
     <string name="player_notice_quality">Качество: %1$s</string>
-    <string name="player_rewind">Назад на 10 секунд</string>
-    <string name="player_forward">Вперёд на 10 секунд</string>
+    <string name="player_rewind">Назад на 15 секунд</string>
+    <string name="player_forward">Вперёд на 15 секунд</string>
+    <string name="player_seek_target">%1$s из %2$s</string>
     <string name="filter_country_title">Страна</string>
     <string name="filter_subtitles_title">Субтитры</string>
     <string name="player_subtitle_forced">форсированные</string>

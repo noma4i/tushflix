@@ -60,7 +60,7 @@ class TushflixPlayer(
     companion object {
         private const val TAG = "TushflixPlayer"
         private const val PROGRESS_REPORT_MS = 30_000L
-        private const val SEEK_INCREMENT_MS = 10_000L
+        private const val SEEK_INCREMENT_MS = 15_000L
         private const val MIN_BUFFER_MS = 10_000
         private const val MAX_BUFFER_MS = 30_000
         private const val TARGET_BUFFER_BYTES = 64 * 1024 * 1024
