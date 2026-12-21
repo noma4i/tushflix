@@ -119,9 +119,10 @@ button:disabled { opacity: 0.6; }
   text-align: center;
 }
 .status-mark { width: var(--scan-width); height: var(--scan-height); object-fit: contain; }
-/* The loader takes the box of the pictures; title and hint keep 2 lines each: a change of state does not jump. */
+/* The loader takes the box of the pictures; an empty title keeps 2 lines and the hint always 2: scan -> connecting does not jump. */
 .status-loader { width: 128px; height: var(--scan-height); object-fit: contain; }
-#status h1 { min-height: 2.8em; max-width: 20ch; font-size: 22px; color: var(--cream); }
+#status h1:empty { min-height: 2.8em; }
+#status h1 { max-width: 20ch; font-size: 22px; color: var(--cream); }
 #status p { min-height: 2.8em; max-width: 40ch; color: var(--muted); }
 
 #toast {
