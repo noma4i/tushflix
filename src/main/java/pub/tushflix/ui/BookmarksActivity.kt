@@ -35,6 +35,7 @@ import pub.tushflix.ui.components.NavigationDim
 import pub.tushflix.ui.components.ListRow
 import pub.tushflix.ui.components.ListRowModel
 import pub.tushflix.ui.components.PosterCardModel
+import pub.tushflix.ui.components.fadeVisible
 
 internal const val FOLDERS_KEY = Prefetch.BOOKMARKS_KEY
 
@@ -161,8 +162,8 @@ class BookmarksActivity : TushflixActivity() {
                 if (paneFailed) R.string.error_server else R.string.folder_empty
             else -> null
         }
-        emptyView.visibility = if (text != null) View.VISIBLE else View.GONE
         if (text != null) emptyView.setText(text)
+        emptyView.fadeVisible(text != null)
         if (paneAdapter != null || text != null) contentReady()
     }
 

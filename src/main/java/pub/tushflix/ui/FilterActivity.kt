@@ -28,6 +28,7 @@ import pub.tushflix.ui.components.ComponentAdapter
 import pub.tushflix.ui.components.ListRow
 import pub.tushflix.ui.components.ListRowModel
 import pub.tushflix.ui.components.NavigationDim
+import pub.tushflix.ui.components.fadeVisible
 import pub.tushflix.ui.components.Trailing
 
 private const val TAG = "TushflixFilter"
@@ -191,7 +192,7 @@ class FilterActivity : TushflixActivity() {
 
     private fun showError() {
         emptyView.setText(R.string.error_server)
-        emptyView.visibility = View.VISIBLE
+        emptyView.fadeVisible(true)
     }
 
     private fun showPick() {
@@ -201,7 +202,7 @@ class FilterActivity : TushflixActivity() {
         resultsDim = null
         titleView.setText(R.string.filter_title)
         list.layoutManager = LinearLayoutManager(this)
-        emptyView.visibility = View.GONE
+        emptyView.fadeVisible(false)
         val any = getString(R.string.filter_any)
         val rows = listOf(
             getString(R.string.filter_type_title) to typeLabel(type),
@@ -298,7 +299,7 @@ class FilterActivity : TushflixActivity() {
         titleView.setText(R.string.filter_results)
         list.layoutManager = GridLayoutManager(this, 6)
         if (resultsDim == null) resultsDim = NavigationDim.attach(list)
-        emptyView.visibility = View.GONE
+        emptyView.fadeVisible(false)
         val app = application as TushflixApp
         val type = type
         val genre = genreId?.toString()
@@ -325,11 +326,11 @@ class FilterActivity : TushflixActivity() {
         // Text only when nothing is stored: error after a failed first fetch, empty after a good one.
         fun showState() {
             if (items.isNotEmpty() || failed == null) {
-                emptyView.visibility = View.GONE
+                emptyView.fadeVisible(false)
                 return
             }
             emptyView.setText(if (failed == true) R.string.error_server else R.string.search_empty)
-            emptyView.visibility = View.VISIBLE
+            emptyView.fadeVisible(true)
         }
         resultsJob?.cancel()
         resultsJob = lifecycleScope.launch {

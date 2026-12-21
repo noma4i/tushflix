@@ -11,6 +11,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import pub.tushflix.ui.components.NavigationDim
+import pub.tushflix.ui.components.fadeVisible
 import com.noma4i.dblayer.models.ListEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -97,11 +98,11 @@ class TVActivity : TushflixActivity() {
         contentReady()
         val failed = syncFailed
         if (applier.items.isNotEmpty() || failed == null) {
-            emptyView.visibility = View.GONE
+            emptyView.fadeVisible(false)
             return
         }
         emptyView.setText(if (failed) R.string.error_server else R.string.tv_empty)
-        emptyView.visibility = View.VISIBLE
+        emptyView.fadeVisible(true)
     }
 
     private companion object {

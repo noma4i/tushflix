@@ -37,6 +37,7 @@ import pub.tushflix.ui.components.PillModel
 import pub.tushflix.ui.components.PillStyle
 import pub.tushflix.ui.components.PosterCard
 import pub.tushflix.ui.components.PosterCardModel
+import pub.tushflix.ui.components.fadeVisible
 
 /** The fields of a stored history row that the tabs read. */
 internal val HISTORY_FIELDS = HistoryFields<DbHistoryEntry>(
@@ -269,7 +270,7 @@ class HistoryActivity : TushflixActivity() {
 
     private fun updateEmpty() {
         if (displayed.isNotEmpty()) {
-            emptyView.visibility = View.GONE
+            emptyView.fadeVisible(false)
             if (list.adapter !== adapter) list.adapter = adapter
             contentBound()
             return
@@ -277,7 +278,7 @@ class HistoryActivity : TushflixActivity() {
         if (!delivered) return
         if (rows.isEmpty() && !firstLoadDone) {
             // Nothing stored and the first page is loading: empty row blocks, no text.
-            emptyView.visibility = View.GONE
+            emptyView.fadeVisible(false)
             if (list.adapter !is PlaceholderCardsAdapter) {
                 list.adapter = PlaceholderCardsAdapter(CardWidth.FILL, PLACEHOLDER_ROWS)
             }
@@ -287,11 +288,11 @@ class HistoryActivity : TushflixActivity() {
         if (list.adapter !== adapter) list.adapter = adapter
         contentBound()
         if (loading && !failed) {
-            emptyView.visibility = View.GONE
+            emptyView.fadeVisible(false)
             return
         }
         emptyView.setText(if (failed) R.string.error_server else R.string.history_empty)
-        emptyView.visibility = View.VISIBLE
+        emptyView.fadeVisible(true)
     }
 
     /** The first delivery of the shown tab is decided: the first frame may draw, the old tab snapshot may fade. */

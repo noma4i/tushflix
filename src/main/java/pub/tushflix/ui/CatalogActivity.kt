@@ -36,6 +36,7 @@ import pub.tushflix.ui.components.NavigationDim
 import pub.tushflix.ui.components.Pill
 import pub.tushflix.ui.components.PillModel
 import pub.tushflix.ui.components.PillStyle
+import pub.tushflix.ui.components.fadeVisible
 
 /**
  * One catalog grid for the library menu. Extras: `title`, `type` ("" = all), `genre`, `sort`,
@@ -359,7 +360,7 @@ class CatalogActivity : TushflixActivity() {
      */
     private fun render() {
         if (shown.isNotEmpty()) {
-            emptyView.visibility = View.GONE
+            emptyView.fadeVisible(false)
             if (list.adapter !== content) list.adapter = content
             contentBound()
             return
@@ -373,7 +374,7 @@ class CatalogActivity : TushflixActivity() {
         if (!delivered) return
         if (list.adapter !== content) list.adapter = content
         emptyView.setText(if (failed) R.string.error_server else R.string.search_empty)
-        emptyView.visibility = View.VISIBLE
+        emptyView.fadeVisible(true)
         contentBound()
     }
 

@@ -23,6 +23,7 @@ import pub.tushflix.ui.components.NavigationDim
 import pub.tushflix.ui.components.PosterCard
 import pub.tushflix.ui.components.PosterCardModel
 import pub.tushflix.ui.components.applyEdgeFade
+import pub.tushflix.ui.components.fadeVisible
 
 /**
  * Watching screen, local-first: two sections (serials, movies) read from the stored
@@ -91,18 +92,18 @@ class ISeeActivity : TushflixActivity() {
 
     private fun updateEmpty() {
         if (sections.any { it.items.isNotEmpty() }) {
-            emptyView.visibility = View.GONE
+            emptyView.fadeVisible(false)
             return
         }
         // Nothing stored: placeholder blocks until every fetch ends, then the empty or error text.
         if (sections.all { it.delivered } && sections.any { !it.synced }) {
             sections.first().showPlaceholders()
-            emptyView.visibility = View.GONE
+            emptyView.fadeVisible(false)
             return
         }
         if (sections.any { !it.settled }) return
         emptyView.setText(if (sections.any { it.failed }) R.string.error_server else R.string.isee_empty)
-        emptyView.visibility = View.VISIBLE
+        emptyView.fadeVisible(true)
     }
 
     private fun openItem(id: Int) {

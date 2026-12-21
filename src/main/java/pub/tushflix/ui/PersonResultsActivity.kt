@@ -9,6 +9,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import pub.tushflix.ui.components.NavigationDim
+import pub.tushflix.ui.components.fadeVisible
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import pub.tushflix.R
@@ -72,7 +73,7 @@ class PersonResultsActivity : TushflixActivity() {
 
     private fun showMessage(text: Int) {
         emptyView.setText(text)
-        emptyView.visibility = View.VISIBLE
+        emptyView.fadeVisible(true)
     }
 
     companion object {

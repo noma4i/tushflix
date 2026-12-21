@@ -36,6 +36,7 @@ import pub.tushflix.ui.components.PillModel
 import pub.tushflix.ui.components.PillStyle
 import pub.tushflix.ui.components.WideTile
 import pub.tushflix.ui.components.WideTileModel
+import pub.tushflix.ui.components.fadeVisible
 
 /**
  * Seasons and episodes on one screen: season chips on top, episode cards of
@@ -111,7 +112,10 @@ class SeasonActivity : TushflixActivity() {
         seasons = item.seasons ?: emptyList()
         findViewById<TextView>(R.id.screen_title).text = splitTitle(item.title).first
         val backdrop = ImageSizes.backdrop(item.posters)
-        if (backdrop != null) findViewById<ImageView>(R.id.season_backdrop).load(backdrop) { size(1920, 1080) }
+        if (backdrop != null) findViewById<ImageView>(R.id.season_backdrop).load(backdrop) {
+            size(1920, 1080)
+            crossfade(BACKDROP_FADE_MS)
+        }
         if (seasons.isEmpty()) {
             showMessage(R.string.seasons_empty)
             return false
@@ -122,7 +126,7 @@ class SeasonActivity : TushflixActivity() {
         val chipComponent = FocusAware(Pill()) { select(it.key as Int) }
         chipsAdapter = ComponentAdapter(chipComponent, key = { it.key }, onClick = { select(it.key as Int) })
         chips.adapter = chipsAdapter
-        emptyView.visibility = View.GONE
+        emptyView.fadeVisible(false)
         select(start.first, focusEpisode = start.second)
         return true
     }
@@ -173,7 +177,7 @@ class SeasonActivity : TushflixActivity() {
 
     private fun showMessage(res: Int) {
         emptyView.setText(res)
-        emptyView.visibility = View.VISIBLE
+        emptyView.fadeVisible(true)
         contentReady()
     }
 }
@@ -217,6 +221,7 @@ internal fun durationText(seconds: Long): String {
 
 private const val GRID_COLUMNS = 3
 private const val MAX_AUDIO_LINES = 4
+private const val BACKDROP_FADE_MS = 300
 
 /**
  * Display data of the focused episode. Empty text fields are null (the view is hidden).

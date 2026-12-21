@@ -49,6 +49,7 @@ import pub.tushflix.ui.components.Pill
 import pub.tushflix.ui.components.PillModel
 import pub.tushflix.ui.components.PillStyle
 import pub.tushflix.ui.components.Trailing
+import pub.tushflix.ui.components.fadeVisible
 import pub.tushflix.player.shouldRelease
 import pub.tushflix.player.shouldResumeAfterStop
 import pub.tushflix.tvhome.HomeChannelsSync
@@ -195,7 +196,7 @@ class PlayerActivity : TushflixActivity() {
             }
             onStateChange = { state ->
                 if (state == TushflixPlayer.State.PLAYING || state == TushflixPlayer.State.PAUSED) {
-                    offlineView.visibility = View.GONE
+                    offlineView.fadeVisible(false)
                     waitingForNetwork = false
                 }
             }
@@ -379,14 +380,14 @@ class PlayerActivity : TushflixActivity() {
     private fun waitForNetwork() {
         rememberedPositionMs = player?.getPlayer()?.currentPosition ?: rememberedPositionMs
         waitingForNetwork = true
-        offlineView.visibility = View.VISIBLE
+        offlineView.fadeVisible(true)
     }
 
     private fun retryAfterNetworkReturns() {
         if (!waitingForNetwork) return
         val exo = player?.getPlayer() ?: return
         waitingForNetwork = false
-        offlineView.visibility = View.GONE
+        offlineView.fadeVisible(false)
         exo.prepare()
         rememberedPositionMs?.let { exo.seekTo(it) }
         rememberedPositionMs = null

@@ -10,7 +10,6 @@ import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
-import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.noma4i.dblayer.models.ListEntry
@@ -52,6 +51,7 @@ import pub.tushflix.ui.components.ListRowModel
 import pub.tushflix.ui.components.SliderRow
 import pub.tushflix.ui.components.SliderRowModel
 import pub.tushflix.ui.components.Trailing
+import pub.tushflix.ui.components.expandVisible
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -487,8 +487,8 @@ private class CacheSection(private val activity: FragmentActivity, private val c
         val modeName = activity.getString(if (manual) R.string.cache_mode_manual else R.string.cache_mode_auto)
         rows.bind(modeRow, listModel(MODE_ROW_KEY,activity.getString(R.string.cache_mode), modeName))
 
-        videoSlider.isVisible = manual
-        imagesSlider.isVisible = manual
+        videoSlider.expandVisible(manual)
+        imagesSlider.expandVisible(manual)
         sliders.bind(
             videoSlider,
             SliderRowModel("video", activity.getString(R.string.cache_slider_video), size(now.videoBytes), fillFraction(now.videoBytes, top.videoBytes)),

@@ -17,6 +17,7 @@ import pub.tushflix.data.Ttl
 import pub.tushflix.model.Episode
 import pub.tushflix.ui.components.FadeAxis
 import pub.tushflix.ui.components.applyEdgeFade
+import pub.tushflix.ui.components.fadeVisible
 
 private const val VIDEO_CARD_WIDTH_DP = 320
 
@@ -94,7 +95,7 @@ class VideoActivity : TushflixActivity() {
         }
         adapter = created
         list.adapter = created
-        emptyView.visibility = View.GONE
+        emptyView.fadeVisible(false)
         val start = pickStartPosition(listOf(videos.map { it.isWatched() })).second
         list.scrollToPosition(start)
         list.post { list.findViewHolderForAdapterPosition(start)?.itemView?.requestFocus() }
@@ -102,6 +103,6 @@ class VideoActivity : TushflixActivity() {
 
     private fun showMessage(res: Int) {
         emptyView.setText(res)
-        emptyView.visibility = View.VISIBLE
+        emptyView.fadeVisible(true)
     }
 }
