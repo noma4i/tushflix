@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Item details screen (InfoActivity). Full-screen backdrop under left and
-     bottom scrims, metadata column on the left, action row bottom-left. -->
+     bottom scrims, metadata column on the left, action row bottom-left,
+     badges and icon button column top-right. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -47,6 +48,7 @@
         android:orientation="vertical">
 
     <FrameLayout
+        android:id="@+id/info_first_page"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipChildren="false"
@@ -189,34 +191,11 @@
         </LinearLayout>
         </LinearLayout>
 
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:clipChildren="false"
-            android:clipToPadding="false">
-
-            <!-- One label pill above the focused icon button; positioned in InfoActivity. -->
-            <TextView
-                android:id="@+id/action_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="top|start"
-                android:background="@drawable/action_label_bg"
-                android:paddingStart="12dp"
-                android:paddingTop="4dp"
-                android:paddingEnd="12dp"
-                android:paddingBottom="4dp"
-                android:singleLine="true"
-                android:textColor="@color/tushflix_text"
-                android:textSize="14sp"
-                android:translationY="-34dp"
-                android:visibility="gone" />
-
         <LinearLayout
             android:id="@+id/action_row"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
             android:clipChildren="false"
             android:clipToPadding="false"
             android:gravity="center_vertical"
@@ -259,48 +238,28 @@
                 android:text="@string/episodes_button"
                 android:visibility="gone"
                 app:icon="@drawable/ic_episodes" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_bookmark"
-                style="@style/Widget.Tushflix.Button.Secondary"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_marginStart="12dp"
-                android:contentDescription="@string/add_bookmark"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                app:cornerRadius="24dp"
-                app:icon="@drawable/ic_bookmark_add"
-                app:iconPadding="0dp"
-                app:iconSize="24dp" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_watchlist"
-                style="@style/Widget.Tushflix.Button.Secondary"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_marginStart="12dp"
-                android:contentDescription="@string/watchlist_add"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                android:visibility="gone"
-                app:cornerRadius="24dp"
-                app:icon="@drawable/ic_nav_watching"
-                app:iconPadding="0dp"
-                app:iconSize="24dp" />
         </LinearLayout>
-        </FrameLayout>
 
     </LinearLayout>
 
-    <!-- Corner badges (R3.2a), in the order of metaBadges(); a gone badge keeps the row right-aligned. -->
+    <!-- Top-right corner: the badges row, then the icon button column (R3.3a). -->
     <LinearLayout
-        android:id="@+id/info_badges"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|end"
         android:layout_marginTop="@dimen/screen_margin_v"
         android:layout_marginEnd="@dimen/screen_margin_h"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:gravity="end"
+        android:orientation="vertical">
+
+    <!-- Corner badges (R3.2a), in the order of metaBadges(); a gone badge keeps the row right-aligned.
+         Fixed height: the button column stays in place when every badge is gone. -->
+    <LinearLayout
+        android:id="@+id/info_badges"
+        android:layout_width="wrap_content"
+        android:layout_height="@dimen/meta_badge_height"
         android:orientation="horizontal">
 
         <include
@@ -328,6 +287,61 @@
             android:layout_height="@dimen/meta_badge_height"
             android:layout_marginStart="@dimen/space_sm" />
     </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/corner_column"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:orientation="vertical">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_bookmark"
+                style="@style/Widget.Tushflix.Button.Secondary"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/add_bookmark"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                app:cornerRadius="24dp"
+                app:icon="@drawable/ic_bookmark_add"
+                app:iconPadding="0dp"
+                app:iconSize="24dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_watchlist"
+                style="@style/Widget.Tushflix.Button.Secondary"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginTop="12dp"
+                android:contentDescription="@string/watchlist_add"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:visibility="gone"
+                app:cornerRadius="24dp"
+                app:icon="@drawable/ic_nav_watching"
+                app:iconPadding="0dp"
+                app:iconSize="24dp" />
+        </LinearLayout>
+    </LinearLayout>
+
+        <!-- One label pill left of the focused corner button; positioned in InfoActivity. -->
+        <TextView
+            android:id="@+id/action_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|start"
+            android:background="@drawable/action_label_bg"
+            android:paddingStart="12dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="4dp"
+            android:singleLine="true"
+            android:textColor="@color/tushflix_text"
+            android:textSize="14sp"
+            android:visibility="gone" />
 
         <!-- Fills the 40 dp under the action row; the text sits above the bottom edge fade. -->
         <TextView

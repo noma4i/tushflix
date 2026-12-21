@@ -1,6 +1,8 @@
 package pub.tushflix.ui
 
+import android.animation.ValueAnimator
 import android.content.Intent
+import android.graphics.Rect
 import android.os.Bundle
 import android.util.Log
 import android.view.KeyEvent
@@ -9,6 +11,7 @@ import android.widget.TextView
 import android.widget.Toast
 import android.view.ViewGroup
 import pub.tushflix.ui.components.ChoiceDialog
+import androidx.core.view.children
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -55,6 +58,7 @@ class InfoActivity : TushflixActivity() {
         const val MAX_CAST_CHIPS = 6
         const val PLOT_MAX_LINES = 6
         const val PLOT_MIN_LINES = 3
+        const val SIMILAR_ENTER_MS = 180L
     }
 
     private lateinit var binding: ActivityInfoBinding
@@ -73,6 +77,8 @@ class InfoActivity : TushflixActivity() {
     private var watchlistOn = false
 
     private var resumedOnce = false
+    private var cornerReturn: View? = null
+    private var peekAnimator: ValueAnimator? = null
 
     /** Back from the player or another screen: a stale stored row refetches, a fresh one stays. */
     override fun onResume() {
@@ -86,7 +92,41 @@ class InfoActivity : TushflixActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        handleSearchKey(event) || focusFirstSimilar(event) || super.dispatchKeyEvent(event)
+        handleSearchKey(event) || moveCornerFocus(event) || focusFirstSimilar(event) ||
+            super.dispatchKeyEvent(event)
+
+    /** D-pad moves into, inside and out of the corner button column (R3.3a). */
+    private fun moveCornerFocus(event: KeyEvent): Boolean {
+        if (event.action != KeyEvent.ACTION_DOWN) return false
+        val focused = currentFocus ?: return false
+        val column = binding.cornerColumn.children.filter { it.isVisible }.toList()
+        val lastAction = binding.actionRow.children.last { it.isVisible }
+        val index = column.indexOf(focused)
+        val target = when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_RIGHT ->
+                column.lastOrNull().takeIf { focused == lastAction || isLastChip(focused) }
+            KeyEvent.KEYCODE_DPAD_LEFT ->
+                if (index < 0) null else cornerReturn?.takeIf { it.isShown } ?: binding.btnPlay
+            KeyEvent.KEYCODE_DPAD_UP -> when {
+                index == 0 -> focused
+                // The column is above the right-hand similar cards: UP from them still goes to the action row.
+                binding.similarList.hasFocus() ->
+                    binding.btnPlay.takeIf { focused.focusSearch(View.FOCUS_UP)?.parent == binding.cornerColumn }
+                else -> null
+            }
+            KeyEvent.KEYCODE_DPAD_DOWN -> lastAction.takeIf { index >= 0 && index == column.lastIndex }
+            else -> null
+        } ?: return false
+        target.requestFocus()
+        return true
+    }
+
+    /** True for the chip that has no right neighbour in its row. */
+    private fun isLastChip(view: View): Boolean {
+        val chips = view.parent as? ViewGroup ?: return false
+        if (chips != binding.infoCastChips && chips != binding.infoDirectorChips) return false
+        return chips.indexOfChild(view) == chips.childCount - 1
+    }
 
     /** DOWN from the action row goes to the first similar card, not to the nearest one (R3.5). */
     private fun focusFirstSimilar(event: KeyEvent): Boolean {
@@ -153,6 +193,12 @@ class InfoActivity : TushflixActivity() {
             })
         }
 
+        binding.root.viewTreeObserver.addOnGlobalFocusChangeListener { old, new ->
+            if (old != null && new?.parent == binding.cornerColumn && old.parent != binding.cornerColumn) {
+                cornerReturn = old
+            }
+        }
+
         bindActionLabel(binding.btnBookmark) { getString(R.string.add_bookmark) }
         bindActionLabel(binding.btnWatchlist) {
             getString(if (watchlistOn) R.string.watchlist_remove else R.string.watchlist_add)
@@ -196,9 +242,7 @@ class InfoActivity : TushflixActivity() {
                             projection.revision, projection.base, projection.lastEdits, projection.rows,
                         )
                         similarAdapter.submit(similarApplier.items.map { it.toPosterCardModel() })
-                        val shown = similarApplier.items.isNotEmpty()
-                        binding.similarHeader.isVisible = shown
-                        binding.similarList.isVisible = shown
+                        showSimilar(similarApplier.items.isNotEmpty())
                     }
                 }
             } catch (e: CancellationException) {
@@ -212,6 +256,34 @@ class InfoActivity : TushflixActivity() {
                     .map { local.encode(it, Item.serializer()) }
             }
             result.exceptionOrNull()?.let { Log.w(TAG, "sync failed: $key", it) }
+        }
+    }
+
+    /**
+     * Shows or hides the similar section. Page 1 gives it [R.dimen.similar_peek]; a section that
+     * arrives on a laid out screen slides page 1 up and fades in, so nothing jumps.
+     */
+    private fun showSimilar(shown: Boolean) {
+        if (binding.similarList.isVisible == shown) return
+        val scroll = binding.infoScroll
+        val animate = scroll.isLaidOut
+        listOf(binding.similarHeader, binding.similarList).forEach { view ->
+            view.isVisible = shown
+            if (shown && animate) {
+                view.alpha = 0f
+                view.animate().alpha(1f).setDuration(SIMILAR_ENTER_MS).start()
+            }
+        }
+        val peek = if (shown) resources.getDimensionPixelSize(R.dimen.similar_peek) else 0
+        peekAnimator?.cancel()
+        if (!animate) {
+            scroll.peek = peek
+            return
+        }
+        peekAnimator = ValueAnimator.ofInt(scroll.peek, peek).apply {
+            duration = SIMILAR_ENTER_MS
+            addUpdateListener { scroll.peek = it.animatedValue as Int }
+            start()
         }
     }
 
@@ -293,7 +365,7 @@ class InfoActivity : TushflixActivity() {
         if (button.isFocused) showActionLabel(button, label)
     }
 
-    /** Shows the shared label pill above [button] while it holds focus. */
+    /** Shows the shared label pill left of [button] while it holds focus. */
     private fun bindActionLabel(button: View, label: () -> String) {
         button.setOnFocusChangeListener { _, focused ->
             if (focused) showActionLabel(button, label()) else binding.actionLabel.visibility = View.GONE
@@ -305,7 +377,11 @@ class InfoActivity : TushflixActivity() {
         pill.text = text
         pill.visibility = View.INVISIBLE
         pill.post {
-            pill.translationX = button.x + button.width / 2f - pill.width / 2f
+            val bounds = Rect(0, 0, button.width, button.height)
+            binding.infoFirstPage.offsetDescendantRectToMyCoords(button, bounds)
+            val gap = resources.getDimensionPixelSize(R.dimen.space_sm)
+            pill.translationX = (bounds.left - gap - pill.width).toFloat()
+            pill.translationY = bounds.exactCenterY() - pill.height / 2f
             pill.visibility = View.VISIBLE
         }
     }

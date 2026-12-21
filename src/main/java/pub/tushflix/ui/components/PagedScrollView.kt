@@ -9,8 +9,9 @@ import androidx.core.widget.NestedScrollView
 
 /**
  * Vertical scroll of a first page and a section below it (spec 07 R3.5). The first child of the
- * content is exactly as high as the viewport. Focus alone decides the offset: focus on the first
- * page shows the top, focus below it shows the end. The scroll view itself never takes focus.
+ * content is as high as the viewport minus [peek], so [peek] px of the section show at rest. Focus
+ * alone decides the offset: focus on the first page shows the top, focus below it shows the end.
+ * The scroll view itself never takes focus.
  */
 class PagedScrollView(context: Context, attrs: AttributeSet?) : NestedScrollView(context, attrs) {
 
@@ -22,8 +23,16 @@ class PagedScrollView(context: Context, attrs: AttributeSet?) : NestedScrollView
 
     private val content: ViewGroup get() = getChildAt(0) as ViewGroup
 
+    var peek: Int = 0
+        set(value) {
+            if (field == value) return
+            field = value
+            // The first page must be measured again: its specs do not change by themselves.
+            content.getChildAt(0).requestLayout()
+        }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        content.getChildAt(0).layoutParams.height = MeasureSpec.getSize(heightMeasureSpec)
+        content.getChildAt(0).layoutParams.height = MeasureSpec.getSize(heightMeasureSpec) - peek
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
