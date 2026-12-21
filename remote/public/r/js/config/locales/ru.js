@@ -1,5 +1,6 @@
 export default {
   scanTitle: 'Наведи камеру на QR-код на телевизоре',
+  scanPicture: 'Телевизор с QR-кодом',
   offTitle: 'Телевизор выключен',
   offHint: 'Откройте Tushflix на телевизоре — страница подключится сама.',
   lostTitle: 'Нет связи',

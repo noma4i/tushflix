@@ -6,6 +6,8 @@
   --text: #f5f5f7;
   --muted: #9a9aa5;
   --gap: 12px;
+  --scan-width: min(240px, 70vw);
+  --scan-height: calc(var(--scan-width) * 352 / 448);
   --edge-left: max(16px, env(safe-area-inset-left));
   --edge-right: max(16px, env(safe-area-inset-right));
 }
@@ -113,7 +115,10 @@ button:disabled { opacity: 0.6; }
   text-align: center;
 }
 .status-mark { width: 120px; height: 157px; }
-.status-loader { width: 128px; height: 123px; object-fit: contain; }
+.status-mark.status-scan { width: var(--scan-width); height: var(--scan-height); }
+/* The loader takes the box of the scan picture and the empty title keeps 2 lines: scan -> connecting does not jump. */
+.status-loader { width: 128px; height: var(--scan-height); object-fit: contain; }
+#status h1:empty { min-height: 2.8em; }
 #status h1 { max-width: 20ch; font-size: 22px; color: var(--cream); }
 #status p { max-width: 40ch; color: var(--muted); }
 
