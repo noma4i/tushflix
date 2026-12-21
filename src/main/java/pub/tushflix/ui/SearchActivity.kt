@@ -55,6 +55,21 @@ private const val SEARCH_KEEP = 30
 internal fun searchKey(query: String): String =
     SEARCH_PREFIX +query.trim().lowercase().replace(Regex("\\s+"), " ")
 
+/** Fetches the results of [query] into its stored list when stale; the newest [SEARCH_KEEP] searches stay. */
+internal suspend fun syncSearch(app: TushflixApp, query: String): Result<Unit> {
+    val local = app.localCatalog
+    val key = searchKey(query)
+    val result = local.syncList(key, Ttl.SEARCH) {
+        app.apiClient.catalog.searchItems(query, "title", 20).items.orEmpty()
+            .map { local.encode(it, Item.serializer()) }
+    }
+    result.exceptionOrNull()?.let { Log.w(TAG, "sync failed: $key", it) }
+    if (result.isSuccess) {
+        local.pruneLists(SEARCH_PREFIX, SEARCH_KEEP).exceptionOrNull()?.let { Log.w(TAG, "prune failed", it) }
+    }
+    return result
+}
+
 /**
  * Opens the search screen with voice mode on when [event] is KEYCODE_SEARCH or KEYCODE_VOICE_ASSIST.
  * Every screen calls it from its key dispatch: there is no shared base activity.
@@ -236,15 +251,7 @@ class SearchActivity : TushflixActivity() {
         } catch (e: Exception) {
             Log.e(TAG, "open stream failed: $key", e)
         }
-        val result = local.syncList(key, Ttl.SEARCH) {
-            app.apiClient.catalog.searchItems(query, "title", 20).items.orEmpty()
-                .map { local.encode(it, Item.serializer()) }
-        }
-        result.exceptionOrNull()?.let { Log.w(TAG, "sync failed: $key", it) }
-        if (result.isSuccess) {
-            local.pruneLists(SEARCH_PREFIX, SEARCH_KEEP).exceptionOrNull()?.let { Log.w(TAG, "prune failed", it) }
-        }
-        failed = result.isFailure
+        failed = syncSearch(app, query).isFailure
         showState()
     }
 

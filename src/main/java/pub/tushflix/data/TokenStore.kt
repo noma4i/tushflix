@@ -14,11 +14,11 @@ interface TokenStorage {
 }
 
 /**
- * Token persistence (access/refresh/expiry/device id) in SharedPreferences.
+ * [TokenStorage] in SharedPreferences; the default file holds access/refresh/expiry/device id.
  */
-class TokenStore(context: Context) : TokenStorage {
+class TokenStore(context: Context, name: String = "tushflix_prefs") : TokenStorage {
 
-    private val prefs = context.getSharedPreferences("tushflix_prefs", Context.MODE_PRIVATE)
+    private val prefs by lazy { context.getSharedPreferences(name, Context.MODE_PRIVATE) }
 
     override fun getString(key: String): String? = prefs.getString(key, null)
 

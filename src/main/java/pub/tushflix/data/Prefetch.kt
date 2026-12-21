@@ -253,6 +253,19 @@ object Prefetch {
         }
     }
 
+    /** Upserts server history page [page]; false when it failed or has no rows. */
+    suspend fun syncHistoryPage(app: TushflixApp, page: Int): Boolean = historyLock.withLock {
+        try {
+            val entries = app.apiClient.catalog.getHistory(page).history.orEmpty()
+            entries.forEach { upsertHistory(it) }
+            entries.isNotEmpty()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     /**
      * Stores one history row by media id (the item id when the entry has no media id); a row with
      * the same content stays as it is.
