@@ -198,9 +198,21 @@ class HomeRowsFragment : RowsSupportFragment() {
         // Until the first D-pad press, the topmost row owns the selection: an insert at index 0 takes it.
         val root = activity as? RootActivity
         if (index == 0 && root?.userMoved == false) {
-            setSelectedPosition(0, false)
+            selectTopRow()
             (state.cards.get(0) as? Item)?.let(root::onCardSelected)
         }
+    }
+
+    /**
+     * Selects row 0 while its insertion is still pending in the grid. Selecting 0 again is a no-op, and
+     * leanback then shifts the selection down with the old row (GridLayoutManager.onItemsAdded). A real
+     * position change resets mFocusPositionOffset to "do not shift" (scrollToSelection), so step away and
+     * back: both calls run before the next layout, only the last one is drawn.
+     */
+    private fun selectTopRow() {
+        val grid = verticalGridView ?: return
+        grid.selectedPosition = 1
+        grid.selectedPosition = 0
     }
 
     /**
