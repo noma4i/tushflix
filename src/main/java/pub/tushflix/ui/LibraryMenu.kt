@@ -114,18 +114,6 @@ fun withNewEpisodes(items: List<Item>): List<Item> = items.filter { (it.newItem 
 /** The "+N" card badge; null when the item has no new episode. */
 fun newEpisodesBadge(count: Int?): String? = count?.takeIf { it > 0 }?.let { "+$it" }
 
-/** Badge of the watching item: pill with the sum when expanded, dot on the icon when collapsed, nothing at 0. */
-data class BadgeState(val pillVisible: Boolean, val dotVisible: Boolean, val text: String)
-
-fun badgeState(count: Int, expanded: Boolean): BadgeState {
-    val shown = count > 0
-    return BadgeState(
-        pillVisible = shown && expanded,
-        dotVisible = shown && !expanded,
-        text = if (shown) count.toString() else "",
-    )
-}
-
 /** Items kept ahead of the focus: the next page loads when the focus is within the last 2 grid rows (6 columns). */
 const val CATALOG_PREFETCH_ITEMS = 12
 

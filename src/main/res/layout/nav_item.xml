@@ -23,10 +23,18 @@
         android:background="@drawable/nav_item_bg"
         android:clickable="true"
         android:focusable="true"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="16dp"
-        android:paddingEnd="@dimen/space_md">
+        android:orientation="horizontal">
+
+        <!-- Fixed expanded width: the pill clips it while the rail moves, so nothing reflows. -->
+        <LinearLayout
+            android:id="@+id/nav_content"
+            android:layout_width="@dimen/nav_rail_content"
+            android:layout_height="match_parent"
+            android:duplicateParentState="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingEnd="@dimen/space_md">
 
         <FrameLayout
             android:layout_width="24dp"
@@ -78,5 +86,6 @@
             android:textSize="12sp"
             android:textStyle="bold"
             android:visibility="gone" />
+        </LinearLayout>
     </LinearLayout>
 </FrameLayout>

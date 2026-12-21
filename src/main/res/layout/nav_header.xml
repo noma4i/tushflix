@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Rail section header: muted caps label, shown only in the expanded rail, never focusable. -->
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
+    android:layout_width="@dimen/nav_rail_header"
     android:layout_height="wrap_content"
     android:layout_marginStart="@dimen/space_md"
     android:layout_marginTop="@dimen/space_md"

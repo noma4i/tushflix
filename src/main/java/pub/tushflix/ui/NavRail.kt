@@ -1,5 +1,6 @@
 package pub.tushflix.ui
 
+import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
@@ -11,6 +12,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -19,8 +21,10 @@ import android.widget.TextView
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
+import androidx.core.view.doOnPreDraw
 import pub.tushflix.R
 import pub.tushflix.data.RailOrderStore
+import pub.tushflix.ui.components.FADE_MS
 import pub.tushflix.ui.components.FadeAxis
 import pub.tushflix.ui.components.applyEdgeFade
 
@@ -63,7 +67,9 @@ enum class NavTarget(
 
 /**
  * Left navigation rail. Collapsed: icons only. Any item focused: the rail widens
- * over the content (200 ms) and shows labels. The layout sets the collapsed width.
+ * over the content and reveals the labels. The layout sets the collapsed width.
+ * One progress value drives the whole change (spec 07 W7.3); the content keeps its
+ * expanded width, so the rail bounds only clip it.
  */
 class NavRail @JvmOverloads constructor(
     context: Context,
@@ -74,6 +80,9 @@ class NavRail @JvmOverloads constructor(
     private val expandedWidth = resources.getDimensionPixelSize(R.dimen.nav_rail_expanded)
     private val labels = mutableListOf<TextView>()
     private val headers = mutableListOf<TextView>()
+    private lateinit var headerSize: HeaderSize
+    private lateinit var scroll: ScrollView
+    private var anchor: View? = null
     private val items = LinearLayout(context).apply { orientation = VERTICAL }
     private val brandName = ImageView(context).apply {
         setImageResource(R.drawable.brand_wordmark)
@@ -86,7 +95,10 @@ class NavRail @JvmOverloads constructor(
     private var badgePill: TextView? = null
     private var badgeDot: View? = null
     private var badgeCount = 0
-    private var widthAnimator: ValueAnimator? = null
+    private var railAnimator: ValueAnimator? = null
+    private var badgeAnimator: ValueAnimator? = null
+    private var badgePresence = 0f
+    private var progress = 0f
     private var isExpanded = false
     private var dim: View? = null
     private var shadow: View? = null
@@ -114,6 +126,7 @@ class NavRail @JvmOverloads constructor(
         clipChildren = true
         addBrandRow()
         addScrollingItems()
+        applyProgress(0f)
     }
 
     /** Items sit in a scroll view so the focused item is always visible; the spacers center them when all fit. */
@@ -126,7 +139,7 @@ class NavRail @JvmOverloads constructor(
             }
         }
         addSpacer()
-        val scroll = ScrollView(context).apply {
+        scroll = ScrollView(context).apply {
             isFillViewport = true
             isVerticalScrollBarEnabled = false
             overScrollMode = OVER_SCROLL_NEVER
@@ -135,14 +148,19 @@ class NavRail @JvmOverloads constructor(
             applyEdgeFade(FadeAxis.Vertical)
         }
         scroll.addView(items, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        addView(scroll, LayoutParams(expandedWidth, 0, 1f))
     }
 
     /** Section header: only in the expanded rail, never focusable. */
     private fun addHeader(@StringRes text: Int) {
         val header = LayoutInflater.from(context).inflate(R.layout.nav_header, items, false) as TextView
         header.setText(text)
-        header.visibility = View.GONE
+        val margins = header.layoutParams as MarginLayoutParams
+        header.measure(
+            MeasureSpec.makeMeasureSpec(margins.width, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+        )
+        headerSize = HeaderSize(header.measuredHeight, margins.topMargin, margins.bottomMargin)
         headers += header
         items.addView(header)
     }
@@ -165,12 +183,12 @@ class NavRail @JvmOverloads constructor(
         row.addView(mark, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, size, Gravity.START).apply {
             marginStart = (collapsedWidth - size) / 2
         })
-        // A fixed width: the name keeps its size while the rail width animates and clips it.
+        // Fixed widths: the name and the row keep their size while the rail width animates and clips them.
         val nameHeight = resources.getDimensionPixelSize(R.dimen.nav_rail_wordmark)
         row.addView(brandName, FrameLayout.LayoutParams(expandedWidth - collapsedWidth, nameHeight, Gravity.CENTER_VERTICAL).apply {
             marginStart = collapsedWidth
         })
-        addView(row, LayoutParams(LayoutParams.MATCH_PARENT, size).apply {
+        addView(row, LayoutParams(expandedWidth, size).apply {
             topMargin = gap
             bottomMargin = gap
         })
@@ -214,7 +232,7 @@ class NavRail @JvmOverloads constructor(
         itemViews[target] = item
         pills[target] = pill
         if (target.section != null) {
-            val marks = addMoveArrows(pill as LinearLayout)
+            val marks = addMoveArrows(item.findViewById(R.id.nav_content))
             arrows[target] = marks
             pill.setOnKeyListener { _, keyCode, event -> onPillKey(target, keyCode, event) }
             pill.setOnFocusChangeListener { _, focused ->
@@ -316,19 +334,42 @@ class NavRail @JvmOverloads constructor(
         rebuilding = false
     }
 
-    /** Sets the "new episodes" sum of the watching item; 0 hides the badge. */
+    /** Sets the "new episodes" sum of the watching item; 0 hides the badge. The badge fades in and out. */
     fun setWatchingBadge(count: Int) {
+        // A fading out badge keeps its last number.
+        if (count > 0) badgePill?.text = count.toString()
+        if ((count > 0) == (badgeCount > 0)) {
+            badgeCount = count
+            return
+        }
         badgeCount = count
-        applyBadge()
+        badgeAnimator?.cancel()
+        badgeAnimator = ValueAnimator.ofFloat(badgePresence, if (count > 0) 1f else 0f).apply {
+            duration = FADE_MS
+            addUpdateListener {
+                badgePresence = it.animatedValue as Float
+                applyBadge()
+            }
+            start()
+        }
     }
 
+    /** The pill keeps its place while the rail is collapsed, so the label never changes its width on the way. */
     private fun applyBadge() {
-        val state = badgeState(badgeCount, isExpanded)
+        val shown = badgePresence > 0f
+        val alphas = badgeAlphas(badgePresence, progress)
         badgePill?.apply {
-            text = state.text
-            visibility = if (state.pillVisible) View.VISIBLE else View.GONE
+            alpha = alphas.pill
+            visibility = when {
+                !shown -> View.GONE
+                alphas.pill > 0f -> View.VISIBLE
+                else -> View.INVISIBLE
+            }
         }
-        badgeDot?.visibility = if (state.dotVisible) View.VISIBLE else View.INVISIBLE
+        badgeDot?.apply {
+            alpha = alphas.dot
+            visibility = if (alphas.dot > 0f) View.VISIBLE else View.INVISIBLE
+        }
     }
 
     /** Moves focus to the Home item; returns false when the rail cannot take focus. */
@@ -336,7 +377,9 @@ class NavRail @JvmOverloads constructor(
 
     /** Fires on every focus move in the window, including moves out of the rail that the ViewGroup child-focus callbacks miss. */
     private val focusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ ->
-        if (!rebuilding) setExpanded(hasFocus())
+        if (rebuilding) return@OnGlobalFocusChangeListener
+        itemViews.values.firstOrNull { it.hasFocus() }?.let { anchor = it }
+        setExpanded(hasFocus())
     }
 
     override fun onAttachedToWindow() {
@@ -344,47 +387,74 @@ class NavRail @JvmOverloads constructor(
         viewTreeObserver.addOnGlobalFocusChangeListener(focusListener)
     }
 
+    /** Screen return: a rail state that still matches the focus is shown at once, without a replay. */
+    fun settle() {
+        if (hasFocus() != isExpanded) return
+        railAnimator?.cancel()
+        applyProgress(if (isExpanded) 1f else 0f)
+    }
+
     private fun setExpanded(expanded: Boolean) {
         if (expanded == isExpanded) return
         isExpanded = expanded
-        brandName.visibility = if (expanded) View.VISIBLE else View.GONE
-        labels.forEach { it.visibility = if (expanded) View.VISIBLE else View.GONE }
-        headers.forEach { it.visibility = if (expanded) View.VISIBLE else View.GONE }
-        applyBadge()
-        setBackgroundColor(if (expanded) expandedColor else collapsedColor)
-        fadeDim(expanded)
-        shadow?.visibility = if (expanded) View.VISIBLE else View.GONE
-        val params = layoutParams ?: return
-        val target = if (expanded) expandedWidth else collapsedWidth
-        widthAnimator?.cancel()
-        widthAnimator = ValueAnimator.ofInt(params.width, target).apply {
-            duration = WIDTH_MS
-            addUpdateListener {
-                params.width = it.animatedValue as Int
-                layoutParams = params
-                shadow?.translationX = params.width.toFloat()
-            }
+        val move = railMove(progress, expanded)
+        railAnimator?.cancel()
+        railAnimator = ValueAnimator.ofFloat(move.from, move.to).apply {
+            duration = move.durationMs
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { applyProgress(it.animatedValue as Float) }
             start()
         }
     }
 
-    /** Dim view over the content: 200 ms fade, hidden once the fade-out ends. */
-    private fun fadeDim(show: Boolean) {
-        val view = dim ?: return
-        view.animate().cancel()
-        if (show) view.visibility = View.VISIBLE
-        view.animate().alpha(if (show) 1f else 0f).setDuration(WIDTH_MS)
-            .withEndAction { if (!isExpanded) view.visibility = View.GONE }
-            .start()
+    /** Draws the rail, its dim and its shadow at one [value] of 0 (collapsed) .. 1 (expanded). */
+    private fun applyProgress(value: Float) {
+        progress = value
+        val frame = railFrame(value, collapsedWidth, expandedWidth, headerSize)
+        val alpha = frame.alpha
+        val shown = alpha > 0f
+        keepAnchorInPlace()
+        headers.forEach { header ->
+            header.alpha = alpha
+            header.visibility = if (shown) View.VISIBLE else View.GONE
+            val params = header.layoutParams as MarginLayoutParams
+            params.height = frame.header.height
+            params.topMargin = frame.header.top
+            params.bottomMargin = frame.header.bottom
+            header.layoutParams = params
+        }
+        (labels + brandName).forEach {
+            it.alpha = alpha
+            it.visibility = if (shown) View.VISIBLE else View.INVISIBLE
+        }
+        applyBadge()
+        setBackgroundColor(ArgbEvaluator().evaluate(alpha, collapsedColor, expandedColor) as Int)
+        dim?.let {
+            it.alpha = alpha
+            it.visibility = if (shown) View.VISIBLE else View.GONE
+        }
+        shadow?.let {
+            it.alpha = alpha
+            it.visibility = if (shown) View.VISIBLE else View.GONE
+            it.translationX = frame.width.toFloat()
+        }
+        layoutParams?.let {
+            it.width = frame.width
+            layoutParams = it
+        }
+    }
+
+    /** Header heights move the items: the scroll follows, so the focused item stays where it was. */
+    private fun keepAnchorInPlace() {
+        val item = anchor?.takeIf { it.isLaidOut } ?: return
+        val top = item.top - scroll.scrollY
+        scroll.doOnPreDraw { scroll.scrollBy(0, item.top - scroll.scrollY - top) }
     }
 
     override fun onDetachedFromWindow() {
         viewTreeObserver.removeOnGlobalFocusChangeListener(focusListener)
-        widthAnimator?.cancel()
+        railAnimator?.cancel()
+        badgeAnimator?.cancel()
         super.onDetachedFromWindow()
-    }
-
-    private companion object {
-        const val WIDTH_MS = 200L
     }
 }

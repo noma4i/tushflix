@@ -102,14 +102,6 @@ class LibraryMenuTest {
     }
 
     @Test
-    fun badgeIsHiddenAtZeroAndSwitchesByRailState() {
-        assertEquals(BadgeState(pillVisible = false, dotVisible = false, text = ""), badgeState(0, expanded = true))
-        assertEquals(BadgeState(pillVisible = false, dotVisible = false, text = ""), badgeState(0, expanded = false))
-        assertEquals(BadgeState(pillVisible = true, dotVisible = false, text = "111"), badgeState(111, expanded = true))
-        assertEquals(BadgeState(pillVisible = false, dotVisible = true, text = "111"), badgeState(111, expanded = false))
-    }
-
-    @Test
     fun watchingModeKeepsOnlyItemsWithNewEpisodes() {
         val items = listOf(Item(id = 1, newItem = 2), Item(id = 2, newItem = 0), Item(id = 3, newItem = null), Item(id = 4, newItem = 1))
         assertEquals(listOf(1, 4), withNewEpisodes(items).map { it.id })

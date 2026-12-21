@@ -21,6 +21,9 @@
 
     <dimen name="nav_rail_collapsed">72dp</dimen>
     <dimen name="nav_rail_expanded">232dp</dimen>
+    <!-- Expanded width minus the side margins of a pill (space_sm) and of a header (space_md). -->
+    <dimen name="nav_rail_content">216dp</dimen>
+    <dimen name="nav_rail_header">200dp</dimen>
     <dimen name="nav_rail_mark">36dp</dimen>
     <dimen name="nav_rail_mark_gap">16dp</dimen>
     <dimen name="nav_rail_wordmark">24dp</dimen>
