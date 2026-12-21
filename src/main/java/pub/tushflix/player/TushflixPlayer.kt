@@ -68,6 +68,9 @@ class TushflixPlayer(
         // A kino.pub segment is 10 s on average and up to 20 s, so 60 s is 3 segments or more ahead.
         private const val MIN_BUFFER_MS = 60_000
         private const val MAX_BUFFER_MS = 60_000
+        // Spec M1.1f: a film starts early; after a stall it collects more, so it does not stall again.
+        private const val BUFFER_FOR_PLAYBACK_MS = 1_000
+        private const val BUFFER_AFTER_REBUFFER_MS = 10_000
         private const val TARGET_BUFFER_BYTES = 64 * 1024 * 1024
         // Above every variant, so an unmeasured network starts at the best quality (spec M1.1d).
         private const val INITIAL_BITRATE_ESTIMATE = 100_000_000L
@@ -134,7 +137,7 @@ class TushflixPlayer(
         this.audioAttributes = audioAttributes
 
         val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(MIN_BUFFER_MS, MAX_BUFFER_MS, 5_000, 10_000)
+            .setBufferDurationsMs(MIN_BUFFER_MS, MAX_BUFFER_MS, BUFFER_FOR_PLAYBACK_MS, BUFFER_AFTER_REBUFFER_MS)
             .setTargetBufferBytes(TARGET_BUFFER_BYTES)
             .setPrioritizeTimeOverSizeThresholds(false)
             .setBackBuffer(0, false)

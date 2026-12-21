@@ -12,6 +12,7 @@ import pub.tushflix.data.Ttl
 import pub.tushflix.model.Episode
 import pub.tushflix.model.FileQuality
 import pub.tushflix.model.StreamUrls
+import pub.tushflix.model.WatchMark
 import java.io.IOException
 
 class PlaylistWarmerTest {
@@ -29,14 +30,14 @@ class PlaylistWarmerTest {
         clock = { now },
         log = { logs += it },
         sleep = { delays += it; gate?.await() },
-        fetch = { url ->
-            fetched += url
-            answer(url)
+        fetch = { target ->
+            fetched += target.url
+            answer(target.url)
         },
     )
 
-    private val a = WarmTarget("1/10", "u-a")
-    private val b = WarmTarget("1/11", "u-b")
+    private val a = WarmTarget("1/10@0", "u-a", 0L)
+    private val b = WarmTarget("1/11@0", "u-b", 0L)
 
     private fun master(audio: String, group: String = ",AUDIO=\"aud\"") = """
         #EXTM3U
@@ -142,12 +143,33 @@ class PlaylistWarmerTest {
     @Test
     fun staleRowOrNoUrlGivesNothing() {
         val media = Episode(id = 10, files = listOf(FileQuality(height = 1080, urls = StreamUrls(hls4 = "u"))))
-        assertEquals(WarmTarget("1/10", "u"), warmTarget(1, media, now, now))
+        assertEquals(WarmTarget("1/10@0", "u", 0L), warmTarget(1, media, now, now))
         assertNull(warmTarget(1, media, now - Ttl.STREAM_URLS - 1, now))
         assertNull(warmTarget(1, media, 0L, now))
         assertNull(warmTarget(1, media, null, now))
         assertNull(warmTarget(1, Episode(id = 10), now, now))
         warmer.warm(null, 0L)
         assertEquals(emptyList<String>(), fetched)
+    }
+
+    @Test
+    fun targetStartsWhereThePlayerWould() {
+        val cases = listOf(null to 0L, 5 to 0L, 600 to 600_000L, 3480 to 0L)
+        for ((time, positionMs) in cases) {
+            val media = Episode(
+                id = 10,
+                duration = 3600,
+                watching = WatchMark(time = time),
+                files = listOf(FileQuality(height = 1080, urls = StreamUrls(hls4 = "u"))),
+            )
+            assertEquals(WarmTarget("1/10@$positionMs", "u", positionMs), warmTarget(1, media, now, now))
+        }
+    }
+
+    @Test
+    fun anotherPositionIsAnotherTarget() {
+        warmer.warm(a, 0L)
+        warmer.warm(a.copy(key = "1/10@600000", positionMs = 600_000L), 0L)
+        assertEquals(listOf("u-a", "u-a"), fetched)
     }
 }
