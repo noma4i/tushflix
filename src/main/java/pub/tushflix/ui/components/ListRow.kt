@@ -6,6 +6,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.annotation.DrawableRes
+import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import pub.tushflix.R
 
@@ -73,17 +74,23 @@ class ListRow : Component<ListRowModel> {
             isVisible = state.valueVisible
         }
         view.findViewById<ImageView>(R.id.lr_trailing).apply {
-            val icon = trailingIcon(state.trailing, state.toggleOn)
+            val icon = trailingIcon(state.trailing)
             icon?.let(::setImageResource)
             isVisible = icon != null
         }
+        val toggle = state.trailing == Trailing.TOGGLE
+        view.findViewById<SwitchView>(R.id.lr_switch).apply {
+            if (toggle) show(model.key, state.toggleOn) else clear()
+            isVisible = toggle
+        }
+        val description = if (state.toggleOn) R.string.switch_on else R.string.switch_off
+        ViewCompat.setStateDescription(view, if (toggle) view.context.getString(description) else null)
     }
 
     @DrawableRes
-    private fun trailingIcon(trailing: Trailing, toggleOn: Boolean): Int? = when (trailing) {
-        Trailing.NONE -> null
+    private fun trailingIcon(trailing: Trailing): Int? = when (trailing) {
+        Trailing.NONE, Trailing.TOGGLE -> null
         Trailing.CHECK -> R.drawable.ic_check
         Trailing.CHEVRON -> R.drawable.ic_chevron_right
-        Trailing.TOGGLE -> if (toggleOn) R.drawable.ic_toggle_on else R.drawable.ic_toggle_off
     }
 }

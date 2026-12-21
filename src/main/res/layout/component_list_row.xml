@@ -71,4 +71,12 @@
         android:layout_marginStart="@dimen/space_md"
         android:importantForAccessibility="no"
         android:visibility="gone" />
+
+    <pub.tushflix.ui.components.SwitchView
+        android:id="@+id/lr_switch"
+        android:layout_width="@dimen/switch_width"
+        android:layout_height="@dimen/switch_height"
+        android:layout_marginStart="@dimen/space_md"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
 </LinearLayout>

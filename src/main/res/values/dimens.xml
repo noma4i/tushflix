@@ -80,4 +80,13 @@
     <dimen name="wide_tile_width">240dp</dimen>
     <dimen name="component_row_min_height">64dp</dimen>
     <dimen name="component_row_icon">24dp</dimen>
+
+    <!-- On/off switch (spec 07 R1.2a). -->
+    <dimen name="switch_width">44dp</dimen>
+    <dimen name="switch_height">26dp</dimen>
+    <dimen name="switch_knob_off">14dp</dimen>
+    <dimen name="switch_knob_on">20dp</dimen>
+    <dimen name="switch_inset_off">6dp</dimen>
+    <dimen name="switch_inset_on">3dp</dimen>
+    <dimen name="switch_outline">2dp</dimen>
 </resources>

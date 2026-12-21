@@ -120,6 +120,8 @@
     <string name="settings_logout">Выйти из аккаунта</string>
     <string name="settings_on">Вкл</string>
     <string name="settings_off">Выкл</string>
+    <string name="switch_on">Включено</string>
+    <string name="switch_off">Выключено</string>
     <string name="settings_unlink">Отвязать устройство</string>
     <string name="settings_unlink_confirm">Отвязать это устройство от аккаунта?</string>
     <string name="settings_unlink_yes">Отвязать</string>
