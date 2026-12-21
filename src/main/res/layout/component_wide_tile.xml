@@ -20,6 +20,13 @@
         android:importantForAccessibility="no"
         android:scaleType="centerCrop" />
 
+    <View
+        android:id="@+id/wt_check"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/watched_mark"
+        android:visibility="gone" />
+
     <ImageView
         android:id="@+id/wt_icon"
         android:layout_width="@dimen/component_row_icon"
@@ -82,16 +89,6 @@
             android:textSize="13sp"
             android:visibility="gone" />
     </LinearLayout>
-
-    <ImageView
-        android:id="@+id/wt_check"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top|end"
-        android:layout_marginEnd="10dp"
-        android:importantForAccessibility="no"
-        android:src="@drawable/watched_ribbon"
-        android:visibility="gone" />
 
     <ProgressBar
         android:id="@+id/wt_progress"

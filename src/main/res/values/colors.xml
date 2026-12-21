@@ -9,6 +9,7 @@
     <color name="tushflix_text_muted">#9a9aa5</color>
     <color name="tushflix_focused">#ffffff</color>
     <color name="tushflix_card_bg">#1c1c22</color>
+    <color name="tushflix_watched_dim">#730b0b0f</color>
     <color name="tushflix_switch_track_off">#2a2a32</color>
     <color name="tushflix_card_stroke_idle">#00ffffff</color>
     <color name="tushflix_chip_bg">#26ffffff</color>

@@ -1,20 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Watched mark (spec 07 R1.2b): a red ribbon that hangs from the top edge of a card, with a cream check. -->
+<!-- Small red ribbon across the top right corner of a watched card (spec 07 R1.2b). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="26dp"
-    android:height="32dp"
-    android:viewportWidth="26"
-    android:viewportHeight="32">
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
     <path
-        android:fillColor="#660b0b0f"
-        android:pathData="M1,0H25V31.6L13,24.6L1,31.6Z" />
+        android:fillColor="#800b0b0f"
+        android:pathData="M5,0H15.4L24,8.6V19Z" />
     <path
         android:fillColor="@color/tushflix_accent"
-        android:pathData="M2,0H24V29.8L13,23.4L2,29.8Z" />
-    <path
-        android:pathData="M8,11.6L11.6,15.2L18.2,7.8"
-        android:strokeWidth="2.6"
-        android:strokeColor="@color/tushflix_brand_cream"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+        android:pathData="M6.2,0H14.2L24,9.8V17.8Z" />
 </vector>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Watched card (spec 07 R1.2b): the picture is dimmed, a small ribbon crosses the corner. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/tushflix_watched_dim" />
+    <item
+        android:width="24dp"
+        android:height="24dp"
+        android:drawable="@drawable/watched_ribbon"
+        android:gravity="top|end" />
+</layer-list>
