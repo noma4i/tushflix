@@ -74,100 +74,6 @@
                 android:textSize="@dimen/text_hero_meta"
                 android:visibility="gone" />
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_md"
-                android:orientation="horizontal">
-
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/chip_year"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:visibility="gone"
-                    app:cardBackgroundColor="@color/tushflix_chip_bg"
-                    app:cardCornerRadius="14dp"
-                    app:cardElevation="0dp">
-
-                    <TextView
-                        android:id="@+id/info_year"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:paddingStart="12dp"
-                        android:paddingTop="4dp"
-                        android:paddingEnd="12dp"
-                        android:paddingBottom="4dp"
-                        android:textColor="@color/tushflix_text"
-                        android:textSize="13sp" />
-                </com.google.android.material.card.MaterialCardView>
-
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/chip_kp"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:visibility="gone"
-                    app:cardBackgroundColor="@color/tushflix_chip_bg"
-                    app:cardCornerRadius="14dp"
-                    app:cardElevation="0dp">
-
-                    <TextView
-                        android:id="@+id/info_kp"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:paddingStart="12dp"
-                        android:paddingTop="4dp"
-                        android:paddingEnd="12dp"
-                        android:paddingBottom="4dp"
-                        android:textColor="@color/tushflix_text"
-                        android:textSize="13sp" />
-                </com.google.android.material.card.MaterialCardView>
-
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/chip_imdb"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:visibility="gone"
-                    app:cardBackgroundColor="@color/tushflix_chip_bg"
-                    app:cardCornerRadius="14dp"
-                    app:cardElevation="0dp">
-
-                    <TextView
-                        android:id="@+id/info_imdb"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:paddingStart="12dp"
-                        android:paddingTop="4dp"
-                        android:paddingEnd="12dp"
-                        android:paddingBottom="4dp"
-                        android:textColor="@color/tushflix_text"
-                        android:textSize="13sp" />
-                </com.google.android.material.card.MaterialCardView>
-
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/chip_quality"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:visibility="gone"
-                    app:cardBackgroundColor="@color/tushflix_chip_bg"
-                    app:cardCornerRadius="14dp"
-                    app:cardElevation="0dp">
-
-                    <TextView
-                        android:id="@+id/info_quality"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:paddingStart="12dp"
-                        android:paddingTop="4dp"
-                        android:paddingEnd="12dp"
-                        android:paddingBottom="4dp"
-                        android:textColor="@color/tushflix_text"
-                        android:textSize="13sp" />
-                </com.google.android.material.card.MaterialCardView>
-            </LinearLayout>
-
             <TextView
                 android:id="@+id/info_genres"
                 android:layout_width="match_parent"
@@ -385,5 +291,41 @@
             android:requiresFadingEdge="horizontal"
             android:visibility="gone" />
 
+    </LinearLayout>
+
+    <!-- Corner badges (R3.2a), in the order of metaBadges(); a gone badge keeps the row right-aligned. -->
+    <LinearLayout
+        android:id="@+id/info_badges"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="@dimen/screen_margin_v"
+        android:layout_marginEnd="@dimen/screen_margin_h"
+        android:orientation="horizontal">
+
+        <include
+            android:id="@+id/badge_year"
+            layout="@layout/component_meta_badge" />
+
+        <include
+            android:id="@+id/badge_kp"
+            layout="@layout/component_meta_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/meta_badge_height"
+            android:layout_marginStart="@dimen/space_sm" />
+
+        <include
+            android:id="@+id/badge_imdb"
+            layout="@layout/component_meta_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/meta_badge_height"
+            android:layout_marginStart="@dimen/space_sm" />
+
+        <include
+            android:id="@+id/badge_quality"
+            layout="@layout/component_meta_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/meta_badge_height"
+            android:layout_marginStart="@dimen/space_sm" />
     </LinearLayout>
 </FrameLayout>

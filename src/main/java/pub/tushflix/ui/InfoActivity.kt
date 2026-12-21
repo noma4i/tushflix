@@ -24,6 +24,7 @@ import pub.tushflix.TushflixApp
 import pub.tushflix.data.DblayerStore
 import pub.tushflix.data.Ttl
 import pub.tushflix.databinding.ActivityInfoBinding
+import pub.tushflix.databinding.ComponentMetaBadgeBinding
 import pub.tushflix.model.Folder
 import pub.tushflix.model.Item
 import pub.tushflix.ui.components.CardWidth
@@ -93,14 +94,16 @@ class InfoActivity : TushflixActivity() {
         binding.infoColumn.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitPlot() }
 
         // Content entrance: fade + rise once per open.
-        binding.infoContent.alpha = 0f
-        binding.infoContent.translationY = 48f
-        binding.infoContent.animate()
-            .alpha(1f)
-            .translationY(0f)
-            .setDuration(260)
-            .setInterpolator(android.view.animation.DecelerateInterpolator())
-            .start()
+        for (view in listOf(binding.infoContent, binding.infoBadges)) {
+            view.alpha = 0f
+            view.translationY = 48f
+            view.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(260)
+                .setInterpolator(android.view.animation.DecelerateInterpolator())
+                .start()
+        }
 
         binding.btnPlay.setOnClickListener {
             val id = currentItem?.id ?: 0
@@ -391,16 +394,9 @@ class InfoActivity : TushflixActivity() {
         binding.infoTitle.text = local
         binding.infoOriginal.text = original.orEmpty()
         binding.infoOriginal.visibility = if (original != null) View.VISIBLE else View.GONE
-        bindChip(binding.chipYear, binding.infoYear, item.year?.takeIf { it != 0 }?.toString())
-        bindChip(
-            binding.chipKp, binding.infoKp,
-            item.kinopoiskRating?.takeIf { it != 0.0 }?.let { "KP $it" }
-        )
-        bindChip(
-            binding.chipImdb, binding.infoImdb,
-            item.imdbRating?.takeIf { it != 0.0 }?.let { "IMDB $it" }
-        )
-        bindChip(binding.chipQuality, binding.infoQuality, item.quality)
+        listOf(binding.badgeYear, binding.badgeKp, binding.badgeImdb, binding.badgeQuality)
+            .zip(metaBadges(item))
+            .forEach { (view, badge) -> bindBadge(view, badge) }
         binding.infoGenres.text = item.genres?.joinToString(", ") { it.title ?: "" } ?: ""
         binding.infoPlot.maxLines = PLOT_MAX_LINES
         binding.infoPlot.text = item.plot ?: ""
@@ -436,13 +432,19 @@ class InfoActivity : TushflixActivity() {
         }
     }
 
-    private fun bindChip(chip: View, label: TextView, value: String?) {
-        if (value.isNullOrBlank()) {
-            chip.visibility = View.GONE
-        } else {
-            label.text = value
-            chip.visibility = View.VISIBLE
+    private fun bindBadge(view: ComponentMetaBadgeBinding, badge: MetaBadge?) {
+        view.root.isVisible = badge != null
+        if (badge == null) return
+        val tile = badge.mark.tile
+        view.badgeIcon.isVisible = tile == null
+        view.badgeMark.isVisible = tile != null
+        if (tile != null) {
+            view.badgeMark.setText(tile.label)
+            view.badgeMark.setTextColor(getColor(tile.text))
+            view.badgeMark.backgroundTintList = getColorStateList(tile.background)
         }
+        view.badgeValue.text = badge.value
+        view.root.contentDescription = getString(badge.mark.description, badge.value)
     }
 
     private fun splitNames(value: String?): List<String> =

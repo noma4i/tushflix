@@ -66,4 +66,4 @@ fun splitTitle(title: String?): Pair<String, String?> {
     return title.substring(0, cut) to original.takeIf { it.isNotBlank() }
 }
 
-private fun oneDecimal(value: Double): String = String.format(Locale.US, "%.1f", value)
+internal fun oneDecimal(value: Double): String = String.format(Locale.US, "%.1f", value)

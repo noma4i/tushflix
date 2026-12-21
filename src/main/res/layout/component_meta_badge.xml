@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One corner badge of the item screen: calendar icon or tile mark, then the value. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="@dimen/meta_badge_height"
+    android:background="@drawable/meta_badge_bg"
+    android:focusable="false"
+    android:gravity="center_vertical"
+    android:importantForAccessibility="yes"
+    android:orientation="horizontal"
+    android:paddingStart="@dimen/meta_badge_padding_start"
+    android:paddingEnd="@dimen/meta_badge_padding_end"
+    android:visibility="gone">
+
+    <ImageView
+        android:id="@+id/badge_icon"
+        android:layout_width="@dimen/meta_badge_icon"
+        android:layout_height="@dimen/meta_badge_icon"
+        android:importantForAccessibility="no"
+        android:src="@drawable/ic_calendar" />
+
+    <TextView
+        android:id="@+id/badge_mark"
+        android:layout_width="wrap_content"
+        android:layout_height="@dimen/meta_badge_mark_height"
+        android:background="@drawable/meta_badge_tile"
+        android:gravity="center"
+        android:importantForAccessibility="no"
+        android:includeFontPadding="false"
+        android:paddingStart="@dimen/meta_badge_tile_padding"
+        android:paddingEnd="@dimen/meta_badge_tile_padding"
+        android:textSize="@dimen/text_badge_mark"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/badge_value"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/meta_badge_value_gap"
+        android:importantForAccessibility="no"
+        android:textColor="@color/tushflix_text"
+        android:textSize="@dimen/text_badge_value"
+        android:textStyle="bold" />
+</LinearLayout>

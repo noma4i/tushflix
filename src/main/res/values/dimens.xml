@@ -49,6 +49,18 @@
     <dimen name="text_hero_meta">15sp</dimen>
     <dimen name="text_hero_plot">16sp</dimen>
 
+    <dimen name="meta_badge_height">32dp</dimen>
+    <dimen name="meta_badge_corner">16dp</dimen>
+    <dimen name="meta_badge_padding_start">6dp</dimen>
+    <dimen name="meta_badge_padding_end">12dp</dimen>
+    <dimen name="meta_badge_value_gap">6dp</dimen>
+    <dimen name="meta_badge_icon">18dp</dimen>
+    <dimen name="meta_badge_mark_height">20dp</dimen>
+    <dimen name="meta_badge_tile_corner">4dp</dimen>
+    <dimen name="meta_badge_tile_padding">4dp</dimen>
+    <dimen name="text_badge_mark">11sp</dimen>
+    <dimen name="text_badge_value">14sp</dimen>
+
     <dimen name="wide_tile_width">240dp</dimen>
     <dimen name="component_row_min_height">64dp</dimen>
     <dimen name="component_row_icon">24dp</dimen>
