@@ -15,13 +15,15 @@ const statusHint = document.getElementById('status-hint');
 const statusMark = document.getElementById('status-mark');
 const statusLoader = document.getElementById('status-loader');
 statusLoader.alt = t.loading;
-const picture = ['icons/qr-tv.svg', t.scanPicture];
+const tvWithCode = 'icons/qr-tv.svg';
+// Title, hint, picture. The title says what the picture shows, so the picture has no text of its own.
 const screens = {
-  scan: [t.scanTitle, '', ...picture],
-  off: [t.offTitle, t.offHint, ...picture],
-  lost: [t.lostTitle, t.lostHint, ...picture],
-  silent: [t.silentTitle, t.silentHint, ...picture],
-  connecting: ['', '', ...picture],
+  scan: [t.scanTitle, '', tvWithCode],
+  off: [t.offTitle, t.offHint, tvWithCode],
+  lost: [t.lostTitle, t.lostHint, 'icons/offline.svg'],
+  silent: [t.silentTitle, t.silentHint, 'icons/503.svg'],
+  denied: [t.deniedTitle, t.deniedHint, 'icons/403.svg'],
+  connecting: ['', '', tvWithCode],
 };
 
 let nav;
@@ -32,7 +34,7 @@ function showState(state) {
   status.hidden = ready;
   app.inert = !ready;
   if (!ready) {
-    [statusTitle.textContent, statusHint.textContent, statusMark.src, statusMark.alt] = screens[state];
+    [statusTitle.textContent, statusHint.textContent, statusMark.src] = screens[state];
     statusMark.hidden = state === 'connecting';
     statusLoader.hidden = state !== 'connecting';
     document.activeElement?.blur();

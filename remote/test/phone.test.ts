@@ -37,9 +37,9 @@ function byId(id: string) {
   return found;
 }
 
-const scanPicture = { src: "icons/qr-tv.svg", alt: t.scanPicture as string };
+const tv = "icons/qr-tv.svg";
 
-describe("phone page picture", () => {
+describe("phone page state screen", () => {
   beforeAll(async () => {
     vi.stubGlobal("document", { getElementById: byId, activeElement: null });
     vi.stubGlobal("localStorage", {});
@@ -50,17 +50,24 @@ describe("phone page picture", () => {
   });
 
   it("shows the TV with the QR code on the first scan screen", () => {
-    expect(byId("status-mark")).toMatchObject({ ...scanPicture, hidden: false });
+    expect(byId("status-mark")).toMatchObject({ src: tv, hidden: false });
   });
 
   it.each([
-    { state: "scan", hidden: false },
-    { state: "connecting", hidden: true },
-    { state: "off", hidden: false },
-    { state: "lost", hidden: false },
-    { state: "silent", hidden: false },
-  ])("state $state", ({ state, hidden }) => {
+    { state: "scan", src: tv, title: t.scanTitle, hint: "" },
+    { state: "off", src: tv, title: t.offTitle, hint: t.offHint },
+    { state: "lost", src: "icons/offline.svg", title: t.lostTitle, hint: t.lostHint },
+    { state: "silent", src: "icons/503.svg", title: t.silentTitle, hint: t.silentHint },
+    { state: "denied", src: "icons/403.svg", title: t.deniedTitle, hint: t.deniedHint },
+  ])("state $state", ({ state, src, title, hint }) => {
     page.show(state);
-    expect(byId("status-mark")).toMatchObject({ ...scanPicture, hidden });
+    expect(byId("status-mark")).toMatchObject({ src, alt: "", hidden: false });
+    expect([byId("status-title").textContent, byId("status-hint").textContent]).toEqual([title, hint]);
+  });
+
+  it("state connecting shows the loader and no picture", () => {
+    page.show("connecting");
+    expect([byId("status-mark").hidden, byId("status-loader").hidden]).toEqual([true, false]);
+    expect(byId("status-title").textContent).toBe("");
   });
 });

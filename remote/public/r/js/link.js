@@ -24,7 +24,8 @@ export class RemoteError extends Error {
 
 /**
  * Phone side of protocol v1. States: scan (no valid code), connecting, off (the server says the TV is absent),
- * lost (the socket did not open or closed), silent (the socket works, the TV gives no session or answer), ready.
+ * lost (the socket did not open or closed), silent (the socket works, the TV gives no session or answer),
+ * denied (the TV removed this phone; a reload starts as scan), ready.
  */
 export class Link {
   state = 'connecting';
@@ -186,11 +187,11 @@ export class Link {
     this.#retryTimer = setTimeout(() => this.#connect(), delay);
   }
 
-  #halt() {
+  #halt(state = 'scan') {
     this.#stopped = true;
     this.#disconnect();
     this.#reject();
-    this.#setState('scan');
+    this.#setState(state);
   }
 
   #visibilityChanged() {
@@ -232,7 +233,7 @@ export class Link {
       if (this.#code) return this.#heard();
       this.#deps.store.clear();
       this.#deps.onIdentity();
-      this.#halt();
+      this.#halt('denied');
     } else if (frame.h) {
       this.#beginSession(frame.h);
     } else if (frame.b && this.#sid) {

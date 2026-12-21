@@ -223,11 +223,11 @@ test('a socket that never opens means no connection, only the server says the TV
   await reach('off');
 });
 
-test('a phone the TV does not know is forgotten and sees the scan page', async (context) => {
+test('a phone the TV does not know is forgotten and told so', async (context) => {
   const { store, reach, socket } = await ready(context);
 
   socket().deliver({ e: 'unknown' });
-  await reach('scan');
+  await reach('denied');
   context.mock.timers.tick(60000);
 
   assert.equal(store.load(), null);

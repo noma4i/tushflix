@@ -73,7 +73,7 @@ describe("pairing of a phone that already has an identity", () => {
     createStore(storage).save(NEWER);
 
     old.receive({ e: "unknown" });
-    await vi.waitFor(() => expect(old.link.state).toBe("scan"));
+    await vi.waitFor(() => expect(old.link.state).toBe("denied"));
 
     expect(createStore(storage).load()).toEqual(NEWER);
   });

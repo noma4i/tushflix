@@ -268,8 +268,11 @@ describe("bookmark", () => {
     const page = await load(identityHash(HOME), storage);
     page.socket().open();
     page.socket().receive({ e: "unknown" });
-    await titled(page, t.scanTitle);
+    await titled(page, t.deniedTitle);
     expect(page.address()).toBe("");
     expect(storage.data.size).toBe(0);
+
+    const reloaded = await load(page.address(), storage);
+    expect(reloaded.title()).toBe(t.scanTitle);
   });
 });

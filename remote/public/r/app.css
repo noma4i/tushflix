@@ -7,7 +7,8 @@
   --muted: #9a9aa5;
   --gap: 12px;
   --scan-width: min(240px, 70vw);
-  --scan-height: calc(var(--scan-width) * 352 / 448);
+  /* One square box for every state picture, so the text stays in place. */
+  --scan-height: var(--scan-width);
   --edge-left: max(16px, env(safe-area-inset-left));
   --edge-right: max(16px, env(safe-area-inset-right));
 }
@@ -115,12 +116,11 @@ button:disabled { opacity: 0.6; }
   background: var(--bg);
   text-align: center;
 }
-.status-mark { width: var(--scan-width); height: var(--scan-height); }
-/* The loader takes the box of the scan picture and the empty title keeps 2 lines: scan -> connecting does not jump. */
+.status-mark { width: var(--scan-width); height: var(--scan-height); object-fit: contain; }
+/* The loader takes the box of the pictures; title and hint keep 2 lines each: a change of state does not jump. */
 .status-loader { width: 128px; height: var(--scan-height); object-fit: contain; }
-#status h1:empty { min-height: 2.8em; }
-#status h1 { max-width: 20ch; font-size: 22px; color: var(--cream); }
-#status p { max-width: 40ch; color: var(--muted); }
+#status h1 { min-height: 2.8em; max-width: 20ch; font-size: 22px; color: var(--cream); }
+#status p { min-height: 2.8em; max-width: 40ch; color: var(--muted); }
 
 #toast {
   position: fixed;
