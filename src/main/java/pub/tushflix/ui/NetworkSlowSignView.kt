@@ -24,7 +24,9 @@ internal fun Player.networkSlowSample(
     waitingForNetwork: Boolean,
     countdownActive: Boolean,
     epoch: Int,
+    tracksChangedAtMs: Long?,
 ) = NetworkSlowSample(
+    tracksChangedAtMs = tracksChangedAtMs,
     elapsedMs = elapsedMs,
     playbackState = playbackState,
     playWhenReady = playWhenReady,
@@ -39,8 +41,8 @@ internal fun Player.networkSlowSample(
 )
 
 /**
- * The slow network sign (W4.7.14). Between [start] and [stop] it reads one sample per second; a null
- * sample (no media) starts the measure anew. It fades itself; its child pulses while it is visible.
+ * The slow network sign (W4.7.14). Between [start] and [stop] it reads one sample per second and on
+ * [sampleNow]; a null sample (no media) starts the measure anew. It fades itself; its child pulses while it is visible.
  */
 class NetworkSlowSignView(context: Context, attrs: AttributeSet?) : FrameLayout(context, attrs) {
 
@@ -48,6 +50,7 @@ class NetworkSlowSignView(context: Context, attrs: AttributeSet?) : FrameLayout(
     private var read: () -> NetworkSlowSample? = { null }
     private var pulse: ObjectAnimator? = null
     private var shown = false
+    private var running = false
 
     private val tick = object : Runnable {
         override fun run() {
@@ -69,12 +72,20 @@ class NetworkSlowSignView(context: Context, attrs: AttributeSet?) : FrameLayout(
 
     internal fun start(read: () -> NetworkSlowSample?) {
         this.read = read
+        running = true
+        sampleNow()
+    }
+
+    /** A sample at this moment, the next one a second later: a stall does not wait for the tick. */
+    fun sampleNow() {
+        if (!running) return
         removeCallbacks(tick)
         tick.run()
     }
 
     /** A stopped screen: no samples, no sign, no animator. */
     fun stop() {
+        running = false
         removeCallbacks(tick)
         monitor.reset()
         shown = false

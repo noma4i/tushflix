@@ -17,6 +17,7 @@ private data class Second(
     val countdown: Boolean = false,
     val epoch: Int = 0,
     val position: Int = 100,
+    val tracksChangedAt: Int? = null,
 )
 
 /** '#' = the sign is up after that second, '.' = it is not. */
@@ -36,6 +37,7 @@ private fun signs(seconds: List<Second>): String {
             waitingForNetwork = s.notice,
             countdownActive = s.countdown,
             epoch = s.epoch,
+            tracksChangedAtMs = s.tracksChangedAt?.let { it * 1000L },
         )
         if (monitor.update(sample)) '#' else '.'
     }.joinToString("")
@@ -65,6 +67,10 @@ class NetworkSlowMonitorTest {
             Case("byte bound full, not loading", falling(25, 10).map { it.copy(loading = false) }, ".........."),
             Case("loading pauses break the fall", falling(25, 10).mapIndexed { n, s -> s.copy(loading = n % 4 != 3) }, ".........."),
             Case("waits for data 1 s after the first picture", waiting(3), ".##"),
+            Case("a stall is up at once", good(2) + waiting(2), "..##"),
+            Case("a wait after a seek is up after 1 s", good(2) + waiting(2).map { it.copy(epoch = 1) }, "...#"),
+            Case("a wait after a track change is up after 1 s", good(2) + waiting(2).map { it.copy(tracksChangedAt = 2) }, "...#"),
+            Case("a stall long after a track change is up at once", List(3) { Second(60, tracksChangedAt = 0) } + Second(0, state = Player.STATE_BUFFERING, tracksChangedAt = 0), "...#"),
             Case("waits before the first picture", waiting(5).map { it.copy(picture = false) }, "....."),
             Case("paused while waiting", waiting(5).map { it.copy(play = false) }, "....."),
             Case("pause hides at once", up + Second(0, play = false), ".#."),

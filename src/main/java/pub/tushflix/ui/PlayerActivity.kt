@@ -153,6 +153,7 @@ class PlayerActivity : TushflixActivity() {
 
     /** A new media or a seek: the slow network measure starts anew (W4.7.14). */
     private var mediaEpoch = 0
+    private var tracksChangedAtMs: Long? = null
 
     /** W4.7.13: the latest stored row of the item, the gate to the next episode and the picks it keeps. */
     private var loadedItem: Item? = null
@@ -527,14 +528,14 @@ class PlayerActivity : TushflixActivity() {
 
     /** Animates the loader only while the player buffers and the activity is started; else pauses it. */
     private fun syncLoader() {
-        val run = loaderRuns(player?.getPlayer()?.playbackState ?: Player.STATE_IDLE, !stopped)
+        val run = loaderRuns(player?.getPlayer()?.playbackState ?: Player.STATE_IDLE, !stopped, startOverlay.allowed())
         val can = loaderView.can
         if (!run) can.pauseAnimation() else if (!can.isAnimating) can.playAnimation()
     }
 
     /** Null while no media is open. */
     private fun slowSample(): NetworkSlowSample? = player?.getPlayer()?.takeIf { it.mediaItemCount > 0 }?.networkSlowSample(
-        SystemClock.elapsedRealtime(), startOverlay.allowed(), waitingForNetwork, countdown.active, mediaEpoch,
+        SystemClock.elapsedRealtime(), startOverlay.allowed(), waitingForNetwork, countdown.active, mediaEpoch, tracksChangedAtMs,
     )
 
     /** Small centered text shown while the player waits for the network; always on top of the video. */
@@ -795,6 +796,7 @@ class PlayerActivity : TushflixActivity() {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_READY) releaseOverlay()
                 syncLoader()
+                binding.networkSlowSign.sampleNow()
             }
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
                 if (reason == Player.DISCONTINUITY_REASON_SEEK) mediaEpoch++
@@ -803,7 +805,10 @@ class PlayerActivity : TushflixActivity() {
                 applyPicks(p)
                 refreshPills()
             }
-            override fun onTrackSelectionParametersChanged(parameters: androidx.media3.common.TrackSelectionParameters) = refreshPills()
+            override fun onTrackSelectionParametersChanged(parameters: androidx.media3.common.TrackSelectionParameters) {
+                tracksChangedAtMs = SystemClock.elapsedRealtime()
+                refreshPills()
+            }
         })
         refreshPills()
         syncLoader()

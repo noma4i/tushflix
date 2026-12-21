@@ -140,21 +140,35 @@ class PlayerLabelsTest {
     @Test
     fun loaderRunsOnlyWhileBufferingAndStarted() {
         val buffering = androidx.media3.common.Player.STATE_BUFFERING
-        assertEquals(true, loaderRuns(buffering, true))
-        assertEquals(false, loaderRuns(buffering, false))
-        assertEquals(false, loaderRuns(androidx.media3.common.Player.STATE_READY, true))
-        assertEquals(false, loaderRuns(androidx.media3.common.Player.STATE_IDLE, true))
+        assertEquals(true, loaderRuns(buffering, true, false))
+        assertEquals(false, loaderRuns(buffering, false, false))
+        assertEquals(false, loaderRuns(buffering, true, true))
+        assertEquals(false, loaderRuns(androidx.media3.common.Player.STATE_READY, true, false))
+        assertEquals(false, loaderRuns(androidx.media3.common.Player.STATE_IDLE, true, false))
     }
 
     @Test
-    fun loaderShowsAtOnceOnTheFirstStartAndLaterOnlyForALongWait() {
-        assertEquals(LoaderStep.SHOW_NOW, loaderStep(buffering = true, wasBuffering = false, playbackStarted = false))
-        // The delayed show is dropped by the hide that follows a short wait.
-        assertEquals(LoaderStep.SHOW_AFTER_DELAY, loaderStep(buffering = true, wasBuffering = false, playbackStarted = true))
-        assertEquals(LoaderStep.HIDE, loaderStep(buffering = false, wasBuffering = true, playbackStarted = true))
-        // Media3 repeats its request: the running delay is not restarted.
-        assertEquals(LoaderStep.KEEP, loaderStep(buffering = true, wasBuffering = true, playbackStarted = true))
-        assertEquals(LoaderStep.KEEP, loaderStep(buffering = false, wasBuffering = false, playbackStarted = false))
+    fun loaderShowsOnlyBeforeTheFirstPictureOfAMedia() {
+        // Buffering request of Media3 and the first picture, in order: start, stall, seek, next media.
+        val steps = listOf(
+            "start" to (true to false),
+            "request repeated" to (true to false),
+            "first picture" to (false to true),
+            "stall" to (true to true),
+            "stall over" to (false to true),
+            "seek" to (true to true),
+            "seek over" to (false to true),
+            "next media" to (true to false),
+            "picture before the request ends" to (true to true),
+        )
+        var shown = false
+        val actual = steps.map { (name, input) ->
+            val step = loaderStep(input.first, shown, input.second)
+            if (step != LoaderStep.KEEP) shown = step == LoaderStep.SHOW
+            "$name: $step"
+        }
+        val expected = listOf("SHOW", "KEEP", "HIDE", "KEEP", "KEEP", "KEEP", "KEEP", "SHOW", "HIDE")
+        assertEquals(steps.zip(expected) { (name, _), step -> "$name: $step" }, actual)
     }
 
     @Test

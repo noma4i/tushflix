@@ -69,25 +69,24 @@ internal fun remainingTime(positionMs: Long, durationMs: Long): String {
     }
 }
 
-/** The loader animates only while the player buffers and the activity is started. */
-internal fun loaderRuns(playbackState: Int, started: Boolean): Boolean =
-    started && playbackState == androidx.media3.common.Player.STATE_BUFFERING
-
-/** A wait shorter than this after playback has started shows no loader. */
-internal const val LOADER_DELAY_MS = 300L
+/** The loader animates only while it is up: buffering before the first picture, the activity started. */
+internal fun loaderRuns(playbackState: Int, started: Boolean, playbackStarted: Boolean): Boolean =
+    started && !playbackStarted && playbackState == androidx.media3.common.Player.STATE_BUFFERING
 
 /** What a buffering request of Media3 does to the loader. */
-internal enum class LoaderStep { KEEP, SHOW_NOW, SHOW_AFTER_DELAY, HIDE }
+internal enum class LoaderStep { KEEP, SHOW, HIDE }
 
 /**
- * W4.7.10: the first start of a media shows the loader at once; after playback has started the show waits
- * [LOADER_DELAY_MS], and a hide in that time cancels it. A repeated request changes nothing.
+ * W4.7.10: the loader shows only at the start of a media, before its first picture; a later wait shows
+ * nothing (the sign of W4.7.14 covers it). [shown] is what the loader does now.
  */
-internal fun loaderStep(buffering: Boolean, wasBuffering: Boolean, playbackStarted: Boolean): LoaderStep = when {
-    buffering == wasBuffering -> LoaderStep.KEEP
-    !buffering -> LoaderStep.HIDE
-    playbackStarted -> LoaderStep.SHOW_AFTER_DELAY
-    else -> LoaderStep.SHOW_NOW
+internal fun loaderStep(buffering: Boolean, shown: Boolean, playbackStarted: Boolean): LoaderStep {
+    val wanted = buffering && !playbackStarted
+    return when {
+        wanted == shown -> LoaderStep.KEEP
+        wanted -> LoaderStep.SHOW
+        else -> LoaderStep.HIDE
+    }
 }
 
 /** Shown on a track button while the tracks are not known, and while the duration is not known. */

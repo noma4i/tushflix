@@ -24,8 +24,7 @@ class PlayerLoaderView(context: Context, attrs: AttributeSet?) : FrameLayout(con
     lateinit var can: LottieAnimationView
         private set
     private lateinit var content: View
-    private var buffering = false
-    private val reveal = Runnable { content.fadeVisible(true, fullMs = LOADER_FADE_MS) }
+    private var shown = false
 
     override fun onFinishInflate() {
         super.onFinishInflate()
@@ -38,16 +37,10 @@ class PlayerLoaderView(context: Context, attrs: AttributeSet?) : FrameLayout(con
     }
 
     override fun setVisibility(visibility: Int) {
-        val wanted = visibility == VISIBLE
-        val step = loaderStep(wanted, buffering, playbackStarted())
-        buffering = wanted
+        val step = loaderStep(visibility == VISIBLE, shown, playbackStarted())
         if (step == LoaderStep.KEEP) return
-        removeCallbacks(reveal)
-        when (step) {
-            LoaderStep.SHOW_NOW -> reveal.run()
-            LoaderStep.SHOW_AFTER_DELAY -> postDelayed(reveal, LOADER_DELAY_MS)
-            else -> content.fadeVisible(false, fullMs = LOADER_FADE_MS)
-        }
+        shown = step == LoaderStep.SHOW
+        content.fadeVisible(shown, fullMs = LOADER_FADE_MS)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

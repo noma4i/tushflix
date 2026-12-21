@@ -6,8 +6,11 @@ import androidx.media3.common.Player
 private const val LOW_RESERVE_MS = 30_000L
 private const val FALLING_MS = 5_000L
 
-/** A wait for data this long after the first picture counts (W4.7.14 b). */
+/** A wait after a seek or a track change counts after this long; a stall counts at once (W4.7.14 b). */
 private const val WAITING_MS = 1_000L
+
+/** A wait that begins this soon after a track change belongs to the change, not to the network. */
+private const val TRACK_CHANGE_MS = 1_000L
 
 /** The sign stays this long after the last slow sample, so it does not flicker. */
 private const val HOLD_MS = 3_000L
@@ -17,7 +20,8 @@ private const val END_SLACK_MS = 1_000L
 
 /**
  * The player at one moment. [playbackState] is a `Player.STATE_*` value, [firstPictureShown] the first
- * READY of the media, [epoch] changes with every new media and every seek.
+ * READY of the media, [epoch] changes with every new media and every seek, [tracksChangedAtMs] is the
+ * time of the last track selection change.
  */
 internal data class NetworkSlowSample(
     val elapsedMs: Long,
@@ -31,13 +35,14 @@ internal data class NetworkSlowSample(
     val waitingForNetwork: Boolean,
     val countdownActive: Boolean,
     val epoch: Int,
+    val tracksChangedAtMs: Long?,
 ) {
     val reserveMs: Long get() = bufferedMs - positionMs
     val loadingWhilePlaying: Boolean get() = playbackState == Player.STATE_READY && isLoading
     val restLoaded: Boolean get() = durationMs > 0 && bufferedMs >= durationMs - END_SLACK_MS
 }
 
-/** W4.7.14: decides from one sample per second whether the slow network sign is up. */
+/** W4.7.14: decides from a sample per second and per state change whether the slow network sign is up. */
 internal class NetworkSlowMonitor {
     private var previous: NetworkSlowSample? = null
     private var fallingSinceMs: Long? = null
@@ -64,7 +69,15 @@ internal class NetworkSlowMonitor {
         val falling = before != null && before.loadingWhilePlaying && sample.loadingWhilePlaying &&
             sample.reserveMs < before.reserveMs
         fallingSinceMs = if (falling) fallingSinceMs ?: before?.elapsedMs else null
-        waitingSinceMs = if (sample.playbackState == Player.STATE_BUFFERING) waitingSinceMs ?: now else null
+        val changedAt = sample.tracksChangedAtMs
+        val trackChange = changedAt != null && now - changedAt <= TRACK_CHANGE_MS
+        val stall = before?.playbackState == Player.STATE_READY && !trackChange
+        // A stall has already lasted long enough.
+        waitingSinceMs = if (sample.playbackState == Player.STATE_BUFFERING) {
+            waitingSinceMs ?: if (stall) now - WAITING_MS else now
+        } else {
+            null
+        }
         previous = sample
 
         val runsOut = sample.reserveMs < LOW_RESERVE_MS && lasted(fallingSinceMs, now, FALLING_MS)
