@@ -10,12 +10,10 @@ import kotlinx.serialization.json.JsonElement
 import pub.tushflix.model.Item
 import pub.tushflix.model.MediaItem
 import pub.tushflix.model.Posters
-import pub.tushflix.ui.BadgeMark
 import pub.tushflix.ui.SERIAL_TYPES
 import pub.tushflix.ui.isWatched
 import pub.tushflix.ui.oneDecimal
 import pub.tushflix.ui.pickMedia
-import pub.tushflix.ui.qualityBadge
 import pub.tushflix.ui.splitTitle
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -183,12 +181,6 @@ internal fun itemInfo(item: Item): ItemInfo {
         y = card.y,
         kp = item.kinopoiskRating?.takeIf { it > 0.0 }?.let(::oneDecimal),
         imdb = item.imdbRating?.takeIf { it > 0.0 }?.let(::oneDecimal),
-        q = when (qualityBadge(item.quality)?.mark) {
-            BadgeMark.UHD -> "4K"
-            BadgeMark.HD -> "HD"
-            BadgeMark.SD -> "SD"
-            else -> null
-        },
         plot = item.plot.cut(MAX_PLOT),
         p = card.p,
         serial = card.serial,

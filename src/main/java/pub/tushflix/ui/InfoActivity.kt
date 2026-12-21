@@ -486,7 +486,7 @@ class InfoActivity : TushflixActivity() {
         binding.infoTitle.text = local
         binding.infoOriginal.text = original.orEmpty()
         binding.infoOriginal.visibility = if (original != null) View.VISIBLE else View.GONE
-        listOf(binding.badgeYear, binding.badgeKp, binding.badgeImdb, binding.badgeQuality)
+        listOf(binding.badgeYear, binding.badgeKp, binding.badgeImdb)
             .zip(metaBadges(item))
             .forEach { (view, badge) -> bindBadge(view, badge) }
         binding.infoGenres.text = item.genres?.joinToString(", ") { it.title ?: "" } ?: ""

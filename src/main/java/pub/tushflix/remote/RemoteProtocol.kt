@@ -71,7 +71,6 @@ data class ItemInfo(
     val y: Int? = null,
     val kp: String? = null,
     val imdb: String? = null,
-    val q: String? = null,
     val plot: String? = null,
     val p: String? = null,
     val serial: Boolean,

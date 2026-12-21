@@ -82,13 +82,9 @@
     <string name="info_director_label">Режиссёр</string>
     <string name="badge_kp">КП</string>
     <string name="badge_imdb">IMDb</string>
-    <string name="badge_4k">4K</string>
-    <string name="badge_hd">HD</string>
-    <string name="badge_sd">SD</string>
     <string name="badge_year_description">Год %1$s</string>
     <string name="badge_kp_description">Кинопоиск %1$s</string>
     <string name="badge_imdb_description">IMDb %1$s</string>
-    <string name="badge_quality_description">Качество %1$s</string>
 
     <!-- List screens -->
     <string name="search_action">Найти</string>

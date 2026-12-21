@@ -279,13 +279,6 @@
             android:layout_width="wrap_content"
             android:layout_height="@dimen/meta_badge_height"
             android:layout_marginStart="@dimen/space_sm" />
-
-        <include
-            android:id="@+id/badge_quality"
-            layout="@layout/component_meta_badge"
-            android:layout_width="wrap_content"
-            android:layout_height="@dimen/meta_badge_height"
-            android:layout_marginStart="@dimen/space_sm" />
     </LinearLayout>
 
         <LinearLayout

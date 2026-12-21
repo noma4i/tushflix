@@ -64,7 +64,7 @@ export function itemView(route, { link, nav }) {
     const info = el('div', 'hero-info');
     info.append(el('h1', 'title', item.t));
     if (item.o) info.append(el('p', 'original', item.o));
-    const facts = [item.y, item.kp && t.kp(item.kp), item.imdb && t.imdb(item.imdb), item.q];
+    const facts = [item.y, item.kp && t.kp(item.kp), item.imdb && t.imdb(item.imdb)];
     const meta = el('p', 'facts');
     meta.append(...facts.filter(Boolean).map((fact) => el('span', 'fact', fact)));
     const label = item.resume ? t.resume : t.play;

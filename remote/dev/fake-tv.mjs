@@ -39,7 +39,6 @@ const answers = {
       ...item,
       kp: '7.8',
       imdb: '7.4',
-      q: '4K',
       plot: 'A long plot of the sample title. '.repeat(8),
       ...(item.serial && {
         seasons: [2, 1].map((n) => ({ n, count: episodeCount(n) })),
