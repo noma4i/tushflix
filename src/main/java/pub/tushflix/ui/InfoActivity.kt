@@ -14,7 +14,12 @@ import pub.tushflix.ui.components.ChoiceDialog
 import androidx.core.view.children
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import pub.tushflix.media.PAGE_WARM_DELAY_MS
+import pub.tushflix.media.TILE_WARM_DELAY_MS
+import pub.tushflix.media.warmTarget
+import pub.tushflix.model.Episode
 import coil.load
 import com.noma4i.dblayer.eq
 import com.noma4i.dblayer.models.ListEntry
@@ -76,6 +81,8 @@ class InfoActivity : TushflixActivity() {
     private var currentItem: Item? = null
     private var detailShown = false
     private var detailFailed = false
+    private var detailFetchedAt: Long? = null
+    private var focusedEpisode: Episode? = null
     private lateinit var sections: ItemSections
     private var hasSimilar = false
     private var shownBackdropUrl: String? = null
@@ -199,7 +206,7 @@ class InfoActivity : TushflixActivity() {
             key = { it.key },
             onClick = { openItem(it.key as? Int ?: 0) },
         )
-        sections = ItemSections(binding.infoScroll, binding.itemSections, similarAdapter, ::dimBackdrop) { episode ->
+        sections = ItemSections(binding.infoScroll, binding.itemSections, similarAdapter, ::dimBackdrop, ::onEpisodeFocus) { episode ->
             playEpisode(this, currentItem?.id ?: 0, episode)
         }
         NavigationDim.attachRows(binding.itemSections)
@@ -314,10 +321,12 @@ class InfoActivity : TushflixActivity() {
         lifecycleScope.launch {
             DblayerStore.ready.await()
             bindFromListRow(itemId)
-            val synced = collectStoredItem(this, app.localCatalog, app.apiClient, itemId) { item ->
+            val synced = collectStoredRow(this, app.localCatalog, app.apiClient, itemId, Ttl.ITEM) { item, fetchedAt ->
                 currentItem = item
                 detailShown = true
+                detailFetchedAt = fetchedAt
                 bind(item)
+                warmPlaylists()
                 contentReady()
             }
             contentReady()
@@ -327,6 +336,22 @@ class InfoActivity : TushflixActivity() {
                 Toast.makeText(applicationContext, R.string.error_server, Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+    /** Spec M1.1b: the focused episode tile, else what "Watch" starts. A hidden page asks for nothing. */
+    private fun warmPlaylists() {
+        val item = currentItem ?: return
+        if (!detailShown || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        val focused = focusedEpisode
+        val target = warmTarget(item.id, focused ?: pickMedia(item, 0).media, detailFetchedAt, System.currentTimeMillis())
+        val delayMs = if (focused == null) PAGE_WARM_DELAY_MS else TILE_WARM_DELAY_MS
+        (application as TushflixApp).playlistWarmer.warm(target, delayMs)
+    }
+
+    /** An episode tile of the sections took the focus; null: it lost it. */
+    private fun onEpisodeFocus(episode: Episode?) {
+        focusedEpisode = episode
+        if (episode == null) (application as TushflixApp).playlistWarmer.dropPending() else warmPlaylists()
     }
 
     /** Refreshes the stored row when it is older than [ttlMs]; a stored change reaches [bind] through the stream. */

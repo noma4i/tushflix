@@ -4,6 +4,9 @@ import android.app.Application
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import pub.tushflix.media.PlaylistWarmer
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -58,6 +61,15 @@ class TushflixApp : Application() {
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val sessionStarted = AtomicBoolean(false)
+
+    /** Spec M1.1b. It outlives the screens: opening the player keeps a running warm-up. */
+    internal val playlistWarmer by lazy {
+        PlaylistWarmer(
+            scope = CoroutineScope(appScope.coroutineContext + Dispatchers.Main.immediate),
+            clock = SystemClock::elapsedRealtime,
+            log = { Log.d("PlaylistWarmer", it) },
+        )
+    }
 
     override fun onCreate() {
         super.onCreate()

@@ -11,7 +11,10 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import pub.tushflix.media.TILE_WARM_DELAY_MS
+import pub.tushflix.media.warmTarget
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -53,6 +56,7 @@ class SeasonActivity : TushflixActivity() {
     private lateinit var infoColumn: EpisodeInfoColumn
     private var episodeAdapter: EpisodeCardsAdapter? = null
     private var focusedEpisodeId: Int? = null
+    private var detailFetchedAt: Long? = null
     private val chipsLayout by lazy { LinearLayoutManager(this, RecyclerView.HORIZONTAL, false) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -95,7 +99,8 @@ class SeasonActivity : TushflixActivity() {
         val app = application as TushflixApp
         lifecycleScope.launch {
             var shown = false
-            val synced = collectStoredItem(this, app.localCatalog, app.apiClient, itemId) { item ->
+            val synced = collectStoredRow(this, app.localCatalog, app.apiClient, itemId, Ttl.ITEM) { item, fetchedAt ->
+                detailFetchedAt = fetchedAt
                 if (!shown) {
                     shown = bindFirst(item)
                 } else {
@@ -177,6 +182,15 @@ class SeasonActivity : TushflixActivity() {
         episodeAdapter?.submit(episodes)
         val focused = episodes.firstOrNull { it.id == focusedEpisodeId } ?: return
         infoColumn.bind(episodeInfo(next[selected].number ?: (selected + 1), focused))
+        // A refreshed row can bring valid stream URLs to the tile that already has the focus.
+        if (list.hasFocus()) warmPlaylists(focused)
+    }
+
+    /** Spec M1.1b: the episode of the focused tile. */
+    private fun warmPlaylists(episode: Episode) {
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        val target = warmTarget(itemId, episode, detailFetchedAt, System.currentTimeMillis())
+        (application as TushflixApp).playlistWarmer.warm(target, TILE_WARM_DELAY_MS)
     }
 
     private fun select(index: Int, focusEpisode: Int = -1) {
@@ -191,7 +205,9 @@ class SeasonActivity : TushflixActivity() {
             onFocus = { episode ->
                 focusedEpisodeId = episode.id
                 infoColumn.bind(episodeInfo(seasonNumber, episode))
+                warmPlaylists(episode)
             },
+            onBlur = { (application as TushflixApp).playlistWarmer.dropPending() },
             onClick = { episode -> playEpisode(this, itemId, episode) },
         )
         episodeAdapter = adapter
@@ -329,6 +345,7 @@ internal class EpisodeCardsAdapter(
     private var episodes: List<Episode>,
     private val cardWidthDp: Int = 0,
     private val onFocus: (Episode) -> Unit = {},
+    private val onBlur: () -> Unit = {},
     private val onClick: (Episode) -> Unit,
 ) : RecyclerView.Adapter<ComponentHolder>() {
 
@@ -352,7 +369,7 @@ internal class EpisodeCardsAdapter(
             val scale = view.onFocusChangeListener
             view.setOnFocusChangeListener { v, focused ->
                 scale?.onFocusChange(v, focused)
-                if (focused) holder.episodeOrNull()?.let(onFocus)
+                if (focused) holder.episodeOrNull()?.let(onFocus) else onBlur()
             }
             view.setOnClickListener { holder.episodeOrNull()?.let(onClick) }
         }

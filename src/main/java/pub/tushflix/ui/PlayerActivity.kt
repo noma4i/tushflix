@@ -37,6 +37,9 @@ import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.data.Ttl
 import pub.tushflix.data.isStale
+import pub.tushflix.media.COUNTDOWN_WARM_DELAY_MS
+import pub.tushflix.media.warmTarget
+import pub.tushflix.player.bestFileUrls
 import pub.tushflix.databinding.ActivityPlayerBinding
 import pub.tushflix.model.Episode
 import pub.tushflix.model.Item
@@ -150,6 +153,8 @@ class PlayerActivity : TushflixActivity() {
 
     /** W4.7.13: the latest stored row of the item, the gate to the next episode and the picks it keeps. */
     private var loadedItem: Item? = null
+    /** When the stream URLs of [loadedItem] were fetched; a progress mark later zeroes the row's time. */
+    private var urlsFetchedAt = 0L
     private val nextEpisode = NextEpisodeGate()
     private val playerPrefs by lazy { PlayerPrefs(this) }
     private var picks = ViewerPicks()
@@ -216,6 +221,7 @@ class PlayerActivity : TushflixActivity() {
         renderCountdown()
         releasePlayer()
         loadedItem = null
+        urlsFetchedAt = 0L
         picks = ViewerPicks()
         picksPending = false
         rememberedPositionMs = null
@@ -298,6 +304,7 @@ class PlayerActivity : TushflixActivity() {
             var started = false
             val synced = collectStoredRow(this, app.localCatalog, app.apiClient, itemId, Ttl.STREAM_URLS) { item, fetchedAt ->
                 loadedItem = item
+                if (fetchedAt != null && fetchedAt > 0) urlsFetchedAt = fetchedAt
                 if (shouldStartPlayback(started, item, fetchedAt, System.currentTimeMillis())) {
                     started = true
                     startPlayback(item)
@@ -337,8 +344,7 @@ class PlayerActivity : TushflixActivity() {
         val season = picked.season
         val media = picked.media
         showTitle(item)
-        val file =media?.files?.maxByOrNull { it.height ?: 0 }
-        val urls = file?.urls
+        val urls = bestFileUrls(media)
 
         if (media == null || urls == null) {
             android.util.Log.w(
@@ -375,6 +381,8 @@ class PlayerActivity : TushflixActivity() {
         holdOverlay()
         countdown.ended(next)
         renderCountdown()
+        val target = warmTarget(loadedItem?.id, next.media, urlsFetchedAt, System.currentTimeMillis())
+        (application as TushflixApp).playlistWarmer.warm(target, COUNTDOWN_WARM_DELAY_MS)
     }
 
     /**

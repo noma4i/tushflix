@@ -34,6 +34,7 @@ internal class ItemSections(
     private val container: LinearLayout,
     private val similarAdapter: RecyclerView.Adapter<*>,
     private val onMoved: () -> Unit,
+    private val onFocused: (Episode?) -> Unit,
     private val onPlay: (Episode) -> Unit,
 ) {
 
@@ -45,7 +46,13 @@ internal class ItemSections(
         private val episodes: EpisodeCardsAdapter? = if (section.kind == SectionKind.SIMILAR) {
             null
         } else {
-            EpisodeCardsAdapter(section.episodes, cardWidthDp = EPISODE_CARD_WIDTH_DP, onClick = onPlay)
+            EpisodeCardsAdapter(
+                section.episodes,
+                cardWidthDp = EPISODE_CARD_WIDTH_DP,
+                onFocus = onFocused,
+                onBlur = { onFocused(null) },
+                onClick = onPlay,
+            )
         }
         private val adapter: RecyclerView.Adapter<*> get() = episodes ?: similarAdapter
 
