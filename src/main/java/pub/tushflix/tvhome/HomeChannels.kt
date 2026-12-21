@@ -1,9 +1,8 @@
 package pub.tushflix.tvhome
 
-import android.content.ActivityNotFoundException
 import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
@@ -15,52 +14,142 @@ import androidx.tvprovider.media.tv.Channel
 import androidx.tvprovider.media.tv.ChannelLogoUtils
 import androidx.tvprovider.media.tv.PreviewProgram
 import androidx.tvprovider.media.tv.TvContractCompat
+import androidx.tvprovider.media.tv.TvContractCompat.PreviewPrograms
 import androidx.tvprovider.media.tv.TvContractCompat.WatchNextPrograms
 import androidx.tvprovider.media.tv.WatchNextProgram
 import com.noma4i.dblayer.eq
 import com.noma4i.dblayer.gte
+import com.noma4i.dblayer.models.CachedItem
 import com.noma4i.dblayer.models.HistoryEntry as DbHistoryEntry
 import com.noma4i.dblayer.models.ListEntry
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import pub.tushflix.R
 import pub.tushflix.data.DblayerStore
 import pub.tushflix.data.LocalCatalog
 import pub.tushflix.data.Prefetch
-import pub.tushflix.data.TokenStore
-import pub.tushflix.model.HistoryEntry
 import pub.tushflix.model.Item
+import pub.tushflix.ui.CatalogSource
+import pub.tushflix.ui.NEW_EPISODE_TABS
+import pub.tushflix.ui.ShortcutRow
+import pub.tushflix.ui.splitTitle
+
+/** The second source of the default channel; no screen row syncs it. */
+internal val POPULAR_SERIALS = CatalogSource(type = "serial", sort = null, shortcut = "popular")
+
+/** Stored list keys of one channel, spec 09 P4.2. */
+internal fun channelSources(channel: HomeChannel): List<String> = when (channel) {
+    HomeChannel.NEW -> listOf(ShortcutRow("popular", "movie").key, Prefetch.catalogKey(POPULAR_SERIALS))
+    HomeChannel.EPISODES -> listOf(Prefetch.catalogKey(NEW_EPISODE_TABS.first().second))
+    HomeChannel.HOT -> listOf(ShortcutRow("hot", "serial").key)
+    HomeChannel.FRESH -> listOf(ShortcutRow("fresh", "movie").key)
+}
 
 /**
- * Android TV home screen: Watch Next rows and the preview channel with fresh movies.
- * Programs carry the item id as provider id and open `tushflix://item/<id>`.
- * Both sections are built from the local store; the refresh of the stored lists is [HomeChannelsSync].
+ * Writer of the Android TV home screen: Play Next rows and the preview channels, built from the local
+ * store. Only rows that differ from the provider are written. The refresh of the stored lists is
+ * [HomeChannelsSync]. A missing or refusing provider throws; callers go through [guardProvider].
  */
 class HomeChannels(
     private val context: Context,
     private val localCatalog: LocalCatalog,
-    private val tokens: TokenStore,
+    private val signedIn: () -> Boolean,
 ) {
 
     private val resolver = context.contentResolver
-    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val state = HomeState(context)
 
-    /** Sync both sections. [requestBrowsable] only from a foreground start: the system shows a dialog. */
-    suspend fun sync(requestBrowsable: Boolean) {
+    suspend fun sync() {
         DblayerStore.ready.await()
-        syncLock.withLock {
-            syncWatchNext()
-            syncFresh(requestBrowsable)
+        lock.withLock {
+            if (!signedIn()) return
+            syncPlayNext()
+            ensureChannelsLocked(HomeChannel.entries).forEach { (channel, id) -> syncChannel(channel, id) }
         }
     }
 
-    /** Stored history rows, newest view first, as [selectWatchNext] input. */
-    private suspend fun storedHistoryEntries(): List<HistoryEntry> =
-        storedHistory(
-            DbHistoryEntry.where(DbHistoryEntry.time gte 0L).read().map {
-                StoredHistory(it.apiId, it.title, it.poster, it.time, it.duration, it.finished, it.lastSeen)
-            },
-        )
+    /** Provider ids of [channels], created on first use; an older unnamed channel becomes the default one. */
+    suspend fun ensureChannels(channels: List<HomeChannel> = HomeChannel.entries): Map<HomeChannel, Long> =
+        lock.withLock { ensureChannelsLocked(channels) }
+
+    /** Channels of this app by key with their `browsable` column; a visible one is remembered. */
+    fun visibility(): Map<HomeChannel, Boolean> = storedChannels().mapNotNull { stored ->
+        val channel = channelOf(stored) ?: return@mapNotNull null
+        if (stored.isBrowsable) state.markSeenVisible(channel)
+        channel to stored.isBrowsable
+    }.toMap()
+
+    /** The user removed a row on the home screen: delete it and remember the item. */
+    suspend fun remove(programId: Long, playNext: Boolean) {
+        lock.withLock {
+            val uri = if (playNext) {
+                TvContractCompat.buildWatchNextProgramUri(programId)
+            } else {
+                TvContractCompat.buildPreviewProgramUri(programId)
+            }
+            val projection = if (playNext) WatchNextProgram.PROJECTION else PreviewProgram.PROJECTION
+            val itemId = resolver.query(uri, projection, null, null, null)?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                val providerId = if (playNext) {
+                    WatchNextProgram.fromCursor(cursor).internalProviderId
+                } else {
+                    PreviewProgram.fromCursor(cursor).internalProviderId
+                }
+                providerId?.toIntOrNull()
+            } ?: return
+            val now = System.currentTimeMillis()
+            if (playNext) {
+                state.removedNext = addRemoved(state.removedNext, itemId, now)
+            } else {
+                state.removedPreview = addRemoved(state.removedPreview, itemId, now)
+            }
+            resolver.delete(uri, null, null)
+        }
+    }
+
+    /** Sign-out: programs go, channels stay. */
+    suspend fun clearPrograms() {
+        lock.withLock {
+            state.clearAccount()
+            existingPlayNext().forEach { resolver.delete(TvContractCompat.buildWatchNextProgramUri(it.programId), null, null) }
+            storedChannels().forEach { channel ->
+                existingPrograms(channel.id).forEach {
+                    resolver.delete(TvContractCompat.buildPreviewProgramUri(it.programId), null, null)
+                }
+            }
+        }
+    }
+
+    /** Items whose detail the periodic job keeps fresh: trailer programs and Play Next episodes. */
+    suspend fun detailIds(): List<Int> {
+        DblayerStore.ready.await()
+        val removed = state.removedPreview.keys
+        val trailers = HomeChannel.entries.flatMap { channel ->
+            channelItems(channelList(channel), removed).take(TRAILER_PROGRAMS).mapNotNull { it.id }
+        }
+        val episodes = viewRows().filter { it.isEpisode && isStarted(it) && !isFinished(it) }
+            .sortedByDescending { it.lastSeenSec }
+            .map { it.itemId }
+            .distinct()
+            .take(PLAY_NEXT_MAX)
+        return (episodes + trailers).distinct()
+    }
+
+    private suspend fun viewRows(): List<ViewRow> =
+        DbHistoryEntry.where(DbHistoryEntry.time gte 0L).read().map {
+            ViewRow(
+                itemId = it.apiId.toInt(),
+                title = it.title.orEmpty(),
+                mediaId = it.mediaId.toInt(),
+                season = it.season.toInt(),
+                episode = it.episode.toInt(),
+                timeSec = it.time,
+                durationSec = it.duration,
+                finished = it.finished,
+                lastSeenSec = it.lastSeen,
+            )
+        }
 
     /** Items of the stored list [key] in row order; a row that does not decode is skipped. */
     private suspend fun storedItems(key: String): List<Item> =
@@ -70,106 +159,238 @@ class HomeChannels(
                 .getOrNull()
         }
 
-    private suspend fun syncWatchNext() {
-        val wanted = selectWatchNext(storedHistoryEntries(), storedItems(Prefetch.watchingKey("serials")))
-        val wantedIds = wanted.map { it.itemId.toString() }.toSet()
-        val existing = existingWatchNext()
-        existing.filterKeys { it !in wantedIds }
-            .values.forEach { resolver.delete(TvContractCompat.buildWatchNextProgramUri(it), null, null) }
-        wanted.forEach { entry ->
-            val values = watchNextProgram(entry).toContentValues()
-            val programId = existing[entry.itemId.toString()]
-            if (programId == null) {
-                resolver.insert(WatchNextPrograms.CONTENT_URI, values)
-            } else {
-                resolver.update(TvContractCompat.buildWatchNextProgramUri(programId), values, null, null)
-            }
+    private suspend fun channelList(channel: HomeChannel): List<Item> =
+        channelSources(channel).map { storedItems(it) }.reduce { first, second -> interleave(first, second) }
+
+    /** The stored item detail with its fetch time. */
+    private suspend fun detail(itemId: Int): Pair<Item, Long>? {
+        val row = CachedItem.where(CachedItem.apiId eq itemId.toLong()).read().firstOrNull() ?: return null
+        val item = runCatching { localCatalog.decodeItem(row.payload) }.getOrNull() ?: return null
+        return item to row.fetchedAt
+    }
+
+    private suspend fun syncPlayNext() {
+        val serials = storedItems(Prefetch.watchingKey("serials")).map {
+            SerialNews(it.id ?: 0, it.title.orEmpty(), it.newItem ?: 0, (it.updatedAt ?: 0) * 1000L)
+        }
+        val counts = trackNewCounts(state.newCounts, serials, System.currentTimeMillis())
+        state.newCounts = counts
+        val rows = selectPlayNext(viewRows(), serials, counts, state.removedNext).map { nextRow(it) }
+        val plan = planRows(existingPlayNext(), rows) { it.itemId }
+        plan.delete.forEach { resolver.delete(TvContractCompat.buildWatchNextProgramUri(it), null, null) }
+        plan.insert.forEach { resolver.insert(WatchNextPrograms.CONTENT_URI, nextValues(it)) }
+        plan.update.forEach { (id, row) ->
+            resolver.update(TvContractCompat.buildWatchNextProgramUri(id), nextValues(row), null, null)
         }
     }
 
-    private suspend fun syncFresh(requestBrowsable: Boolean) {
-        val items = storedItems(FRESH_KEY)
-        val channelId = ensureChannel() ?: return
-        if (requestBrowsable) requestBrowsableOnce(channelId)
-        val wanted = selectFresh(items)
-        val wantedIds = wanted.map { it.id.toString() }.toSet()
-        val existing = existingPreview(channelId)
-        existing.filterKeys { it !in wantedIds }
-            .values.forEach { resolver.delete(TvContractCompat.buildPreviewProgramUri(it), null, null) }
-        wanted.forEach { item ->
-            val values = previewProgram(channelId, item).toContentValues()
-            val programId = existing[item.id.toString()]
-            if (programId == null) {
-                resolver.insert(TvContractCompat.PreviewPrograms.CONTENT_URI, values)
-            } else {
-                resolver.update(TvContractCompat.buildPreviewProgramUri(programId), values, null, null)
-            }
+    private suspend fun nextRow(entry: NextEntry): NextRow {
+        val item = detail(entry.itemId)?.first
+        val view = entry.view
+        val episodeTitle = view?.takeIf { it.isEpisode }?.let { seen ->
+            item?.seasons.orEmpty().firstOrNull { it.number == seen.season }
+                ?.episodes.orEmpty().firstOrNull { it.number == seen.episode }?.title
         }
+        return NextRow(
+            itemId = entry.itemId,
+            kind = entry.kind,
+            title = splitTitle(entry.title).first,
+            art = wideArt(entry.itemId, item?.posters?.wide),
+            engagedAtMs = entry.engagedAtMs,
+            isEpisode = view?.isEpisode == true,
+            season = view?.season ?: 0,
+            episode = view?.episode ?: 0,
+            episodeTitle = episodeTitle?.takeIf { it.isNotBlank() },
+            positionMs = (view?.timeSec ?: 0L) * 1000,
+            durationMs = (view?.durationSec ?: 0L) * 1000,
+            newCount = entry.newCount,
+            mediaId = view?.mediaId ?: 0,
+        )
     }
 
-    private fun watchNextProgram(entry: WatchNextEntry): WatchNextProgram {
+    private fun nextValues(row: NextRow): ContentValues {
         val builder = WatchNextProgram.Builder()
-            .setType(WatchNextPrograms.TYPE_MOVIE)
+            .setType(if (row.isEpisode) WatchNextPrograms.TYPE_TV_EPISODE else WatchNextPrograms.TYPE_MOVIE)
             .setWatchNextType(
-                when (entry.kind) {
-                    WatchNextKind.CONTINUE -> WatchNextPrograms.WATCH_NEXT_TYPE_CONTINUE
-                    WatchNextKind.NEW -> WatchNextPrograms.WATCH_NEXT_TYPE_NEW
+                when (row.kind) {
+                    NextKind.CONTINUE -> WatchNextPrograms.WATCH_NEXT_TYPE_CONTINUE
+                    NextKind.NEW -> WatchNextPrograms.WATCH_NEXT_TYPE_NEW
                 },
             )
-            .setLastEngagementTimeUtcMillis(System.currentTimeMillis())
-            .setTitle(entry.title)
-            .setInternalProviderId(entry.itemId.toString())
-            .setIntentUri(itemUri(entry.itemId))
-        entry.posterUrl?.let {
-            builder.setPosterArtUri(it.toUri())
-                .setPosterArtAspectRatio(
-                    if (entry.posterIsWide) WatchNextPrograms.ASPECT_RATIO_16_9 else WatchNextPrograms.ASPECT_RATIO_2_3,
-                )
-        }
-        when (entry.kind) {
-            WatchNextKind.CONTINUE -> {
-                builder.setLastPlaybackPositionMillis(entry.positionMs.toInt())
-                if (entry.durationMs > 0) builder.setDurationMillis(entry.durationMs.toInt())
+            .setLastEngagementTimeUtcMillis(row.engagedAtMs)
+            .setTitle(row.title)
+            .setPosterArtUri(row.art.toUri())
+            .setPosterArtAspectRatio(WatchNextPrograms.ASPECT_RATIO_16_9)
+            .setInternalProviderId(row.itemId.toString())
+            .setInternalProviderData(rowHash(row).toByteArray())
+        when (row.kind) {
+            NextKind.CONTINUE -> {
+                builder.setIntentUri(playUri(row.itemId, row.mediaId))
+                builder.setLastPlaybackPositionMillis(row.positionMs.toInt())
+                if (row.durationMs > 0) builder.setDurationMillis(row.durationMs.toInt())
             }
-            WatchNextKind.NEW ->
-                builder.setDescription(context.getString(R.string.tvhome_new_episodes, entry.newEpisodes))
+            NextKind.NEW -> {
+                builder.setIntentUri(itemUri(row.itemId))
+                builder.setDescription(context.getString(R.string.tvhome_new_episodes, row.newCount))
+            }
         }
-        return builder.build()
+        if (row.isEpisode) {
+            builder.setSeasonNumber(row.season).setEpisodeNumber(row.episode)
+            row.episodeTitle?.let { builder.setEpisodeTitle(it) }
+        }
+        return builder.build().toContentValues().clearAbsent(
+            WatchNextPrograms.COLUMN_LAST_PLAYBACK_POSITION_MILLIS,
+            WatchNextPrograms.COLUMN_DURATION_MILLIS,
+            WatchNextPrograms.COLUMN_SHORT_DESCRIPTION,
+            WatchNextPrograms.COLUMN_SEASON_DISPLAY_NUMBER,
+            WatchNextPrograms.COLUMN_EPISODE_DISPLAY_NUMBER,
+            WatchNextPrograms.COLUMN_EPISODE_TITLE,
+        )
     }
 
-    private fun previewProgram(channelId: Long, item: Item): PreviewProgram {
+    private suspend fun syncChannel(channel: HomeChannel, channelId: Long) {
+        val items = channelItems(channelList(channel), state.removedPreview.keys)
+        val now = System.currentTimeMillis()
+        val rows = items.mapIndexed { index, item -> cardRow(item, index, items.size, now) }
+        val plan = planRows(existingPrograms(channelId), rows) { it.itemId }
+        plan.delete.forEach { resolver.delete(TvContractCompat.buildPreviewProgramUri(it), null, null) }
+        plan.insert.forEach { resolver.insert(PreviewPrograms.CONTENT_URI, cardValues(channelId, it)) }
+        plan.update.forEach { (id, row) ->
+            resolver.update(TvContractCompat.buildPreviewProgramUri(id), cardValues(channelId, row), null, null)
+        }
+    }
+
+    private suspend fun cardRow(item: Item, index: Int, count: Int, now: Long): CardRow {
         val id = item.id ?: 0
+        val serial = isSerialType(item.type)
+        val stored = if (index < TRAILER_PROGRAMS) detail(id) else null
+        val seconds = if (serial) item.duration?.average?.toLong() ?: 0L else (item.duration?.total ?: 0).toLong()
+        return CardRow(
+            itemId = id,
+            isSeries = serial,
+            title = splitTitle(item.title).first,
+            plot = item.plot?.trim()?.takeIf { it.isNotEmpty() },
+            genres = item.genres.orEmpty().mapNotNull { it.title?.takeIf(String::isNotBlank) }
+                .joinToString(", ").takeIf { it.isNotEmpty() },
+            year = item.year ?: 0,
+            durationMs = seconds * 1000,
+            stars = stars(item.kinopoiskRating, item.imdbRating),
+            art = wideArt(id, item.posters?.wide),
+            trailer = stored?.let { (detail, fetchedAt) -> trailerUrl(detail.trailer?.url, fetchedAt, now) },
+            weight = count - index,
+        )
+    }
+
+    private fun cardValues(channelId: Long, row: CardRow): ContentValues {
         val builder = PreviewProgram.Builder()
             .setChannelId(channelId)
-            .setType(TvContractCompat.PreviewPrograms.TYPE_MOVIE)
-            .setTitle(item.title.orEmpty())
-            .setInternalProviderId(id.toString())
-            .setIntentUri(itemUri(id))
-        item.posters?.big?.takeIf { it.isNotBlank() }?.let {
-            builder.setPosterArtUri(it.toUri())
-                .setPosterArtAspectRatio(TvContractCompat.PreviewPrograms.ASPECT_RATIO_2_3)
+            .setWeight(row.weight)
+            .setType(if (row.isSeries) PreviewPrograms.TYPE_TV_SERIES else PreviewPrograms.TYPE_MOVIE)
+            .setTitle(row.title)
+            .setPosterArtUri(row.art.toUri())
+            .setPosterArtAspectRatio(PreviewPrograms.ASPECT_RATIO_16_9)
+            .setInternalProviderId(row.itemId.toString())
+            .setInternalProviderData(rowHash(row).toByteArray())
+            .setIntentUri(itemUri(row.itemId))
+        row.plot?.let { builder.setDescription(it) }
+        row.genres?.let { builder.setGenre(it) }
+        if (row.year > 0) builder.setReleaseDate(row.year.toString())
+        if (row.durationMs > 0) builder.setDurationMillis(row.durationMs.toInt())
+        row.stars?.let {
+            builder.setReviewRatingStyle(PreviewPrograms.REVIEW_RATING_STYLE_STARS).setReviewRating(it)
         }
-        return builder.build()
+        row.trailer?.let { builder.setPreviewVideoUri(it.toUri()) }
+        return builder.build().toContentValues().clearAbsent(
+            PreviewPrograms.COLUMN_SHORT_DESCRIPTION,
+            PreviewPrograms.COLUMN_GENRE,
+            PreviewPrograms.COLUMN_RELEASE_DATE,
+            PreviewPrograms.COLUMN_DURATION_MILLIS,
+            PreviewPrograms.COLUMN_REVIEW_RATING_STYLE,
+            PreviewPrograms.COLUMN_REVIEW_RATING,
+            PreviewPrograms.COLUMN_PREVIEW_VIDEO_URI,
+        )
     }
 
-    /** Provider channel id, created on first use or when the system dropped it. */
-    fun ensureChannel(): Long? {
-        val stored = prefs.getLong(KEY_CHANNEL_ID, NO_ID)
-        if (stored != NO_ID && channelExists(stored)) return stored
-        val builder = Channel.Builder()
-            .setType(TvContractCompat.Channels.TYPE_PREVIEW)
-            .setDisplayName(context.getString(R.string.tvhome_channel_name))
-        context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { builder.setAppLinkIntent(it) }
-        val uri = resolver.insert(TvContractCompat.Channels.CONTENT_URI, builder.build().toContentValues()) ?: return null
-        val id = ContentUris.parseId(uri)
-        prefs.edit().putLong(KEY_CHANNEL_ID, id).apply()
-        storeLogo(id)
-        return id
+    /** An update keeps a column that is not in the values: an absent optional one is written as null. */
+    private fun ContentValues.clearAbsent(vararg columns: String): ContentValues = apply {
+        columns.forEach { if (!containsKey(it)) putNull(it) }
     }
 
-    private fun channelExists(id: Long): Boolean =
-        resolver.query(TvContractCompat.buildChannelUri(id), arrayOf(TvContractCompat.Channels._ID), null, null, null)
-            ?.use { it.count > 0 } ?: false
+    private fun existingPlayNext(): List<StoredProgram> =
+        resolver.query(WatchNextPrograms.CONTENT_URI, WatchNextProgram.PROJECTION, null, null, null)
+            ?.use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) {
+                        val program = WatchNextProgram.fromCursor(cursor)
+                        val itemId = program.internalProviderId?.toIntOrNull() ?: continue
+                        add(
+                            StoredProgram(
+                                programId = program.id,
+                                itemId = itemId,
+                                hash = program.internalProviderDataByteArray?.decodeToString(),
+                                // "Add to Play Next" of the user is not ours to delete.
+                                keep = program.watchNextType == WatchNextPrograms.WATCH_NEXT_TYPE_WATCHLIST,
+                            ),
+                        )
+                    }
+                }
+            }.orEmpty()
+
+    private fun existingPrograms(channelId: Long): List<StoredProgram> =
+        resolver.query(
+            TvContractCompat.buildPreviewProgramsUriForChannel(channelId),
+            PreviewProgram.PROJECTION, null, null, null,
+        )?.use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    val program = PreviewProgram.fromCursor(cursor)
+                    val itemId = program.internalProviderId?.toIntOrNull() ?: continue
+                    add(StoredProgram(program.id, itemId, program.internalProviderDataByteArray?.decodeToString()))
+                }
+            }
+        }.orEmpty()
+
+    private fun storedChannels(): List<Channel> =
+        resolver.query(TvContractCompat.Channels.CONTENT_URI, Channel.PROJECTION, null, null, null)
+            ?.use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) add(Channel.fromCursor(cursor))
+                }
+            }.orEmpty()
+
+    /** A channel without a key is the single channel of an older version. */
+    private fun channelOf(channel: Channel): HomeChannel? {
+        val key = channel.internalProviderId ?: return HomeChannel.NEW
+        return HomeChannel.entries.firstOrNull { it.key == key }
+    }
+
+    /** Caller holds [lock]. Channels are updated, never deleted. */
+    private fun ensureChannelsLocked(channels: List<HomeChannel>): Map<HomeChannel, Long> {
+        val stored = storedChannels()
+        return channels.mapNotNull { channel ->
+            val current = stored.firstOrNull { it.internalProviderId == channel.key }
+                ?: stored.firstOrNull { channelOf(it) == channel }
+            val name = context.getString(channel.nameRes)
+            val builder = Channel.Builder()
+                .setType(TvContractCompat.Channels.TYPE_PREVIEW)
+                .setDisplayName(name)
+                .setInternalProviderId(channel.key)
+            context.packageManager.getLeanbackLaunchIntentForPackage(context.packageName)
+                ?.let { builder.setAppLinkIntent(it) }
+            val values = builder.build().toContentValues()
+            val id = when {
+                current == null -> resolver.insert(TvContractCompat.Channels.CONTENT_URI, values)
+                    ?.let { ContentUris.parseId(it) }
+                    ?.also { storeLogo(it) }
+                else -> current.id.also {
+                    if (current.displayName != name || current.internalProviderId != channel.key) {
+                        resolver.update(TvContractCompat.buildChannelUri(it), values, null, null)
+                    }
+                }
+            }
+            id?.let { channel to it }
+        }.toMap()
+    }
 
     /** brand_mark rendered centered into a square bitmap. */
     private fun storeLogo(channelId: Long) {
@@ -185,55 +406,25 @@ class HomeChannels(
         ChannelLogoUtils.storeChannelLogo(context, channelId, bitmap)
     }
 
-    /** One system dialog per install. The flag is set only when the dialog started. */
-    private fun requestBrowsableOnce(channelId: Long) {
-        if (tokens.getInt(KEY_BROWSABLE_REQUESTED, 0) == 1) return
-        val intent = Intent(TvContractCompat.ACTION_REQUEST_CHANNEL_BROWSABLE)
-            .putExtra(TvContractCompat.EXTRA_CHANNEL_ID, channelId)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        try {
-            context.startActivity(intent)
-            tokens.putInt(KEY_BROWSABLE_REQUESTED, 1)
-        } catch (e: ActivityNotFoundException) {
-            Log.i(TAG, "no browsable dialog on this device: ${e.message}")
-        }
-    }
-
-    /** Item id (provider id) -> program row id for Watch Next rows of this app. */
-    private fun existingWatchNext(): Map<String, Long> =
-        resolver.query(WatchNextPrograms.CONTENT_URI, WatchNextProgram.PROJECTION, null, null, null)
-            ?.use { cursor ->
-                buildMap {
-                    while (cursor.moveToNext()) {
-                        val program = WatchNextProgram.fromCursor(cursor)
-                        program.internalProviderId?.let { put(it, program.id) }
-                    }
-                }
-            }.orEmpty()
-
-    private fun existingPreview(channelId: Long): Map<String, Long> =
-        resolver.query(
-            TvContractCompat.buildPreviewProgramsUriForChannel(channelId),
-            PreviewProgram.PROJECTION, null, null, null,
-        )?.use { cursor ->
-            buildMap {
-                while (cursor.moveToNext()) {
-                    val program = PreviewProgram.fromCursor(cursor)
-                    program.internalProviderId?.let { put(it, program.id) }
-                }
-            }
-        }.orEmpty()
-
     companion object {
         private const val TAG = "HomeChannels"
-        const val FRESH_KEY = "shortcut:fresh:movie"
-        private val syncLock = Mutex()
-        private const val PREFS = "tushflix_tvhome"
-        private const val KEY_CHANNEL_ID = "channel_id"
-        private const val KEY_BROWSABLE_REQUESTED = "tvhome_browsable_requested"
-        private const val NO_ID = -1L
+        private val lock = Mutex()
         private const val LOGO_SIZE = 160
 
         fun itemUri(id: Int): Uri = "tushflix://item/$id".toUri()
+
+        /** Plays the media [mediaId] of the item at once. */
+        fun playUri(id: Int, mediaId: Int): Uri = "tushflix://item/$id?play=$mediaId".toUri()
+
+        /** Every provider call survives a refusing or missing provider, spec 09 P4.7. */
+        suspend fun <T> guardProvider(what: String, block: suspend () -> T): T? =
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "$what failed", e)
+                null
+            }
     }
 }
