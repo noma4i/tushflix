@@ -41,9 +41,49 @@ fun remoteTimeText(lastUsed: Long, now: Long, zone: TimeZone, words: RemoteTimeW
 
 /**
  * The phone row that takes the focus of the row [focused] when the list [before] becomes [after]: the
- * same phone, else the next one that stayed. Null = no phone row below it.
+ * same phone, else the next one that stayed, else the previous one. Null = none stayed.
  */
 fun remoteFocus(focused: String, before: List<String>, after: List<String>): String? {
     if (focused in after) return focused
-    return before.drop(before.indexOf(focused) + 1).firstOrNull { it in after }
+    val index = before.indexOf(focused)
+    return before.drop(index + 1).firstOrNull { it in after }
+        ?: before.take(index.coerceAtLeast(0)).lastOrNull { it in after }
 }
+
+/** One entry of the phones screen; [key] is unique and stays with the entry while the list changes. */
+sealed interface PhoneListItem {
+    val key: String
+
+    data object ForgetAll : PhoneListItem {
+        override val key = "forget"
+    }
+
+    /** The header of the connected phones or of the others. */
+    data class Group(val connected: Boolean) : PhoneListItem {
+        override val key = "group:$connected"
+    }
+
+    data class Phone(val row: RemotePhoneRow, val value: String) : PhoneListItem {
+        override val key = "phone:${row.phone.id}"
+    }
+}
+
+/**
+ * [rows] in their order as the screen shows them: "forget all", the connected phones, then the others,
+ * each group under its header and only when it has phones. No rows = no entries.
+ */
+fun phoneItems(rows: List<RemotePhoneRow>, value: (RemotePhoneInfo) -> String): List<PhoneListItem> {
+    if (rows.isEmpty()) return emptyList()
+    val (connected, others) = rows.partition { it.phone.connected }
+    return buildList {
+        add(PhoneListItem.ForgetAll)
+        for ((isConnected, group) in listOf(true to connected, false to others)) {
+            if (group.isEmpty()) continue
+            add(PhoneListItem.Group(isConnected))
+            group.forEach { add(PhoneListItem.Phone(it, value(it.phone))) }
+        }
+    }
+}
+
+/** The phone ids in the order of the screen. */
+fun List<PhoneListItem>.phoneIds(): List<String> = filterIsInstance<PhoneListItem.Phone>().map { it.row.phone.id }

@@ -48,13 +48,30 @@ class RemotePhonesTest {
     }
 
     @Test
-    fun `the focus stays on its phone or goes to the next row`() {
+    fun `the focus stays on its phone or goes to the next row, else to the previous one`() {
         val before = listOf("a", "b", "c")
 
         assertEquals("b", remoteFocus("b", before, listOf("b", "a", "c")))
         assertEquals("c", remoteFocus("b", before, listOf("a", "c")))
         assertEquals("b", remoteFocus("a", before, listOf("b", "c")))
-        assertNull(remoteFocus("c", before, listOf("a", "b")))
+        assertEquals("b", remoteFocus("c", before, listOf("a", "b")))
         assertNull(remoteFocus("a", listOf("a"), emptyList()))
+    }
+
+    @Test
+    fun `connected phones come first under their header and rows move as phones connect and leave`() {
+        fun screen(vararg connected: String): List<String> {
+            val phones = listOf("a" to 1L, "b" to 3L, "c" to 2L)
+                .map { (id, used) -> RemotePhoneInfo(id, id, used, id in connected) }
+            return phoneItems(remotePhoneRows(phones, "Phone")) { it.id }.map { it.key }
+        }
+
+        assertEquals(listOf("forget", "group:false", "phone:b", "phone:c", "phone:a"), screen())
+        assertEquals(
+            listOf("forget", "group:true", "phone:c", "phone:a", "group:false", "phone:b"),
+            screen("a", "c"),
+        )
+        assertEquals(listOf("forget", "group:true", "phone:b", "phone:c", "phone:a"), screen("a", "b", "c"))
+        assertEquals(emptyList<PhoneListItem>(), phoneItems(emptyList()) { it.id })
     }
 }
