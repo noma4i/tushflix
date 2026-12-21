@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Small outline tag: channel layout or subtitle language. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginEnd="@dimen/space_xs"
+    android:background="@drawable/outline_tag_bg"
+    android:includeFontPadding="false"
+    android:maxLines="1"
+    android:paddingStart="6dp"
+    android:paddingTop="3dp"
+    android:paddingEnd="6dp"
+    android:paddingBottom="3dp"
+    android:textColor="@color/tushflix_text"
+    android:textSize="12sp" />
