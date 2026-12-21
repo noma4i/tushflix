@@ -6,10 +6,12 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#e60b0b0f"
+    android:paddingVertical="40dp"
     android:visibility="gone">
 
+    <!-- U3a: up to 460 dp of the 540 dp screen (the padding above), as high as the notes need. -->
     <LinearLayout
-        android:layout_width="600dp"
+        android:layout_width="760dp"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
         android:background="@drawable/dialog_bg"
@@ -36,6 +38,29 @@
                 android:fontFamily="sans-serif-medium"
                 android:textColor="@color/tushflix_focused"
                 android:textSize="20sp" />
+
+            <!-- The only part that gives up height: title, size and buttons stay in place. -->
+            <ScrollView
+                android:id="@+id/update_scroll"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_sm"
+                android:layout_weight="1"
+                android:descendantFocusability="blocksDescendants"
+                android:fadeScrollbars="false"
+                android:scrollbarSize="3dp"
+                android:scrollbarThumbVertical="@color/tushflix_text_muted"
+                android:scrollbars="vertical">
+
+                <TextView
+                    android:id="@+id/update_notes"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:lineSpacingMultiplier="1.2"
+                    android:paddingEnd="@dimen/space_md"
+                    android:textColor="@color/tushflix_text"
+                    android:textSize="@dimen/text_body" />
+            </ScrollView>
 
             <TextView
                 android:id="@+id/update_message"

@@ -2,14 +2,20 @@ package pub.tushflix.ui
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.BulletSpan
+import android.text.style.StyleSpan
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
@@ -21,13 +27,22 @@ import kotlinx.coroutines.launch
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.media.formatSize
+import pub.tushflix.ui.components.FadeAxis
+import pub.tushflix.ui.components.applyEdgeFade
 import pub.tushflix.ui.components.fadeVisible
 import pub.tushflix.update.Failure
+import pub.tushflix.update.NoteGroup
+import pub.tushflix.update.NoteSection
 import pub.tushflix.update.UpdateEvent
+import pub.tushflix.update.UpdateInfo
 import pub.tushflix.update.UpdateState
 import pub.tushflix.update.WindowButton
 import pub.tushflix.update.focusAfter
 import pub.tushflix.update.hasPrimary
+import pub.tushflix.update.notesScroll
+
+/** Lines of the notes one press of UP or DOWN moves (U3a). */
+private const val SCROLL_LINES = 3
 
 /**
  * The window of a newer version over Home (spec 13 U3). It waits while [covered] (the phone remote
@@ -45,6 +60,8 @@ internal class UpdateWindow(
     private val window: View = activity.findViewById(R.id.update_window)
     private val title: TextView = activity.findViewById(R.id.update_title)
     private val message: TextView = activity.findViewById(R.id.update_message)
+    private val scroll: ScrollView = activity.findViewById(R.id.update_scroll)
+    private val notes: TextView = activity.findViewById(R.id.update_notes)
     private val size: TextView = activity.findViewById(R.id.update_size)
     private val progress: ProgressBar = activity.findViewById(R.id.update_progress)
     private val primary: Button = activity.findViewById(R.id.update_primary)
@@ -55,8 +72,12 @@ internal class UpdateWindow(
     private val open get() = shown is UpdateState.Shown
     private var railHadFocus = false
     private var focusable = emptyList<Int>()
+    private var notesOf: UpdateInfo? = null
 
     init {
+        // In code: the ScrollView constructor makes itself focusable over the XML.
+        scroll.isFocusable = false
+        scroll.applyEdgeFade(FadeAxis.Vertical)
         primary.setOnClickListener {
             if (updates.state.value is UpdateState.Permission) openPermissionSettings() else updates.start()
         }
@@ -79,14 +100,24 @@ internal class UpdateWindow(
             KeyEvent.KEYCODE_BACK -> if (!down) updates.send(UpdateEvent.Cancel)
             KeyEvent.KEYCODE_DPAD_LEFT -> if (down && primary.isVisible) primary.requestFocus()
             KeyEvent.KEYCODE_DPAD_RIGHT -> if (down) cancel.requestFocus()
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_SEARCH -> Unit
+            // A held key repeats the press, so the scroll goes on; eaten at the ends too.
+            KeyEvent.KEYCODE_DPAD_UP -> if (down) scrollNotes(-1)
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) scrollNotes(1)
+            KeyEvent.KEYCODE_SEARCH -> Unit
             else -> return false
         }
         return true
     }
 
+    private fun scrollNotes(direction: Int) {
+        val viewport = scroll.height - scroll.paddingTop - scroll.paddingBottom
+        val step = SCROLL_LINES * notes.lineHeight
+        scroll.smoothScrollTo(0, notesScroll(scroll.scrollY, direction, step, notes.height, viewport))
+    }
+
     private fun show(state: UpdateState.Shown) {
         if (!open) {
+            scroll.scrollTo(0, 0)
             railHadFocus = behind.last().hasFocus()
             focusable = behind.map { it.descendantFocusability }
             behind.forEach { it.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS }
@@ -118,18 +149,22 @@ internal class UpdateWindow(
     private fun bind(state: UpdateState.Shown) {
         val info = state.info
         title.text = activity.getString(R.string.update_title, info.version)
-        val text = when (state) {
-            is UpdateState.Offer -> info.notes.joinToString("\n") { note ->
-                val line = if (note.removed) activity.getString(R.string.update_note_removed, note.text) else note.text
-                "\u2022 $line"
-            }
-            is UpdateState.Downloading -> activity.getString(R.string.update_downloading)
-            is UpdateState.Permission -> activity.getString(R.string.update_permission)
-            is UpdateState.Installing -> activity.getString(R.string.update_installing)
-            is UpdateState.Failed -> activity.getString(failureText(state.failure))
+        // Built once per release: progress rebinds the window many times and must not move the scroll.
+        if (info != notesOf) {
+            notesOf = info
+            notes.text = notesText(info.notes)
         }
-        message.text = text
-        message.isVisible = text.isNotEmpty()
+        scroll.isVisible = info.notes.isNotEmpty()
+
+        val status = when (state) {
+            is UpdateState.Offer -> null
+            is UpdateState.Downloading -> R.string.update_downloading
+            is UpdateState.Permission -> R.string.update_permission
+            is UpdateState.Installing -> R.string.update_installing
+            is UpdateState.Failed -> failureText(state.failure)
+        }
+        status?.let(message::setText)
+        message.isVisible = status != null
 
         progress.isVisible = state is UpdateState.Downloading
         size.isVisible = state is UpdateState.Offer || state is UpdateState.Downloading
@@ -149,6 +184,32 @@ internal class UpdateWindow(
         }
         action?.let(primary::setText)
         primary.isVisible = hasPrimary(state)
+    }
+
+    /** The headings in bold, every note a paragraph with a hanging bullet. */
+    private fun notesText(groups: List<NoteGroup>): CharSequence {
+        val text = SpannableStringBuilder()
+        val gap = activity.resources.getDimensionPixelSize(R.dimen.space_sm)
+        fun line(value: String, span: Any) {
+            val start = text.length
+            text.append(value).append('\n')
+            text.setSpan(span, start, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        groups.forEach { group ->
+            group.section?.let { section ->
+                if (text.isNotEmpty()) text.append('\n')
+                line(activity.getString(sectionTitle(section)), StyleSpan(Typeface.BOLD))
+            }
+            group.notes.forEach { line(it, BulletSpan(gap)) }
+        }
+        return text.trimEnd()
+    }
+
+    private fun sectionTitle(section: NoteSection) = when (section) {
+        NoteSection.ADDED -> R.string.update_group_added
+        NoteSection.CHANGED -> R.string.update_group_changed
+        NoteSection.FIXED -> R.string.update_group_fixed
+        NoteSection.REMOVED -> R.string.update_group_removed
     }
 
     private fun failureText(failure: Failure) = when (failure) {

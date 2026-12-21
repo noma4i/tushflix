@@ -6,13 +6,13 @@ import pub.tushflix.media.reserveBytes
 
 /** Pure rules of the in-app update (spec 13). */
 
-private const val MAX_NOTE_LINES = 5
+private const val MAX_NOTE_LINES = 200
+private const val MAX_NOTE_CHARS = 20_000
 private const val DIGEST_PREFIX = "sha256:"
 
 private val TAG_PATTERN = Regex("""^(\d{1,4})\.(\d{1,2})\.(\d{1,2})$""")
 private val LIST_LINE = Regex("""^\s*(?:[-*+]|\d+\.)\s+(.+)$""")
 private val HEADING = Regex("""^\s*#{1,6}\s+(.+)$""")
-private const val REMOVED_HEADING = "Removed"
 private val LINK = Regex("""!?\[([^\]]*)]\([^)]*\)""")
 private val EMPHASIS = Regex("""\*\*|__|`""")
 
@@ -41,7 +41,7 @@ data class UpdateInfo(
     val url: String,
     val size: Long,
     val sha256: String,
-    val notes: List<Note>,
+    val notes: List<NoteGroup>,
 )
 
 /** `X.Y.Z` as major * 10000 + minor * 100 + patch; null = not such a tag. */
@@ -61,30 +61,44 @@ fun offerOf(release: Release, installedCode: Int, debug: Boolean): UpdateInfo? {
     return UpdateInfo(release.tag, code, asset.url, asset.size, sha256.lowercase(), notesLines(release.body))
 }
 
-/** A list line of the release notes; [removed] = it stands under the "Removed" heading. */
-data class Note(val text: String, val removed: Boolean = false)
+/** The known headings of the release notes, in the order the window shows them. */
+enum class NoteSection { ADDED, CHANGED, FIXED, REMOVED }
 
-/** U3: the first list lines of the release notes, without markdown. */
-fun notesLines(body: String?): List<Note> {
-    var removed = false
-    return body.orEmpty().lineSequence()
+/** List lines of the release notes under one heading; a null [section] = under no known heading. */
+data class NoteGroup(val section: NoteSection?, val notes: List<String>)
+
+/**
+ * U3a: all list lines of the release notes without markdown, grouped by heading, lines under no known
+ * heading first. Only the first [MAX_NOTE_CHARS] characters of the body and [MAX_NOTE_LINES] lines are
+ * read, so a broken release cannot hang the window.
+ */
+fun notesLines(body: String?): List<NoteGroup> {
+    var section: NoteSection? = null
+    return body.orEmpty().take(MAX_NOTE_CHARS).lineSequence()
         .mapNotNull { line ->
             val heading = HEADING.matchEntire(line.trimEnd())
             if (heading != null) {
-                removed = heading.groupValues[1].equals(REMOVED_HEADING, ignoreCase = true)
+                val name = heading.groupValues[1]
+                section = NoteSection.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
                 return@mapNotNull null
             }
             val item = LIST_LINE.matchEntire(line.trimEnd())?.groupValues?.get(1) ?: return@mapNotNull null
             val text = item.replace(LINK, "$1").replace(EMPHASIS, "").trim()
-            if (text.isEmpty()) null else Note(text, removed)
+            if (text.isEmpty()) null else section to text
         }
         .take(MAX_NOTE_LINES)
-        .toList()
+        .groupBy({ it.first }, { it.second })
+        .map { (section, notes) -> NoteGroup(section, notes) }
+        .sortedBy { it.section?.ordinal ?: -1 }
 }
 
 /** Spec 10 M3.10: under low space the downloaded file goes unless a download or an install needs it. */
 fun mayDropFile(state: UpdateState): Boolean =
     state !is UpdateState.Downloading && state !is UpdateState.Permission && state !is UpdateState.Installing
+
+/** U3a: the scroll position after one press of UP ([direction] -1) or DOWN (1); it stays at the ends. */
+fun notesScroll(current: Int, direction: Int, step: Int, content: Int, viewport: Int): Int =
+    (current + direction * step).coerceIn(0, (content - viewport).coerceAtLeast(0))
 
 /** U4: room for the file and the installer copy, above the cache reserve of spec 10. */
 fun hasSpace(freeBytes: Long, totalBytes: Long, size: Long): Boolean =

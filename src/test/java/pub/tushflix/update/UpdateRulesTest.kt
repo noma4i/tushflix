@@ -1,5 +1,6 @@
 package pub.tushflix.update
 
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -51,28 +52,57 @@ class UpdateRulesTest {
     fun notesBecomePlainLines() {
         val body = "### Changes\r\n\r\n- **Bold** and `code`\r\n* [link](https://x) here\r\nplain text\r\n" +
             "  + nested\r\n1. numbered\r\n- five\r\n- six\r\n"
-        val expected = listOf("Bold and code", "link here", "nested", "numbered", "five").map { Note(it) }
-        assertEquals(expected, notesLines(body))
-        assertEquals(emptyList<Note>(), notesLines(null))
+        val expected = listOf("Bold and code", "link here", "nested", "numbered", "five", "six")
+        assertEquals(listOf(NoteGroup(null, expected)), notesLines(body))
+        assertEquals(emptyList<NoteGroup>(), notesLines(null))
     }
 
     @Test
-    fun notesUnderRemovedAreMarked() {
-        val body = "- no heading\r\n### Added\r\n- added\r\n### Removed\r\n\r\n- gone\r\n### Fixed\r\n- fixed\r\n" +
-            "### removed \r\n- also gone\r\n### Other\r\n- sixth\r\n"
+    fun notesAreGroupedByHeading() {
+        val body = "- no heading\r\n### Removed\r\n- gone\r\n### Fixed\r\n- fixed\r\n### Changed\r\n\r\n" +
+            "### Added\r\n- added\r\n### removed \r\n- also gone\r\n### Other\r\n- unknown\r\n"
         val expected = listOf(
-            Note("no heading"),
-            Note("added"),
-            Note("gone", removed = true),
-            Note("fixed"),
-            Note("also gone", removed = true),
+            NoteGroup(null, listOf("no heading", "unknown")),
+            NoteGroup(NoteSection.ADDED, listOf("added")),
+            NoteGroup(NoteSection.FIXED, listOf("fixed")),
+            NoteGroup(NoteSection.REMOVED, listOf("gone", "also gone")),
         )
         assertEquals(expected, notesLines(body))
-        // An unknown heading ends the "Removed" part.
-        assertEquals(
-            listOf(Note("gone", removed = true), Note("other")),
-            notesLines("### Removed\n- gone\n### Other\n- other"),
-        )
+    }
+
+    @Test
+    fun notesOfRealReleasesKeepEveryLine() {
+        val changelog = File("CHANGELOG.md").readText()
+        listOf("1.3.0", "1.2.0").forEach { version ->
+            // The body of a release is its CHANGELOG section (scripts/release.sh).
+            val body = changelog.substringAfter("## $version - ").substringAfter('\n').substringBefore("\n## ")
+            val items = body.lines().count { it.startsWith("- ") }
+            assertTrue(version, items > 0)
+            assertEquals(version, items, notesLines(body).sumOf { it.notes.size })
+        }
+    }
+
+    @Test
+    fun notesOfABrokenReleaseAreCapped() {
+        assertEquals(200, notesLines("- a\n".repeat(1_000)).single().notes.size)
+        val long = notesLines("- " + "a".repeat(100_000) + "\n- b").single().notes
+        assertEquals(listOf(19_998), long.map { it.length })
+    }
+
+    @Test
+    fun notesScrollStepsAndStopsAtTheEnds() {
+        // current, direction, content height -> position; step 60, viewport 200.
+        listOf(
+            listOf(0, 1, 500, 60),
+            listOf(60, -1, 500, 0),
+            listOf(0, -1, 500, 0),
+            listOf(280, 1, 500, 300),
+            listOf(300, 1, 500, 300),
+            // Short notes do not scroll.
+            listOf(0, 1, 150, 0),
+        ).forEach { (current, direction, content, expected) ->
+            assertEquals("$current $direction $content", expected, notesScroll(current, direction, 60, content, 200))
+        }
     }
 
     @Test

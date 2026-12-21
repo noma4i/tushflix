@@ -46,7 +46,7 @@ class UpdateClientTest {
             ),
         )
         val result = client().check(10101, debug = false)
-        assertEquals(listOf(Note("one")), (result as CheckResult.Newer).info.notes)
+        assertEquals(listOf(NoteGroup(null, listOf("one"))), (result as CheckResult.Newer).info.notes)
         assertEquals("Tushflix", server.takeRequest().getHeader("User-Agent"))
     }
 
