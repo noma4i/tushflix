@@ -96,4 +96,25 @@ class MarkAllItemsStaleTest {
     }
 
     private val started = CompletableDeferred<Unit>()
+
+    @Test
+    fun marksFetchedListsAndLeavesStaleOnesUntouched() = runBlocking {
+        class Mark(override var fetchedAt: Long) : ListMark {
+            var writes = 0
+
+            override suspend fun touch(fetchedAt: Long) {
+                writes++
+                this.fetchedAt = fetchedAt
+            }
+        }
+        val marks = listOf(Mark(500L), Mark(0L))
+        val lists = object : ListMarkTable {
+            override suspend fun fetchedFrom(min: Long): List<ListMark> = marks.filter { it.fetchedAt >= min }
+        }
+
+        LocalCatalog(Json, items = table, lists = lists).markAllListsStale().getOrThrow()
+
+        assertEquals(listOf(0L, 0L), marks.map { it.fetchedAt })
+        assertEquals(listOf(1, 0), marks.map { it.writes })
+    }
 }

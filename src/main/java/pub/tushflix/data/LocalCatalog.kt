@@ -159,6 +159,32 @@ private class DbItemRow(private val row: CachedItem) : ItemRow {
     }
 }
 
+/** The freshness mark of one stored list, the part of [ListMeta] that a stale mark touches. */
+interface ListMark {
+    val fetchedAt: Long
+
+    suspend fun touch(fetchedAt: Long)
+}
+
+/** Stored list marks. The app uses DBlayer; a JVM test has no native store. */
+interface ListMarkTable {
+    /** Marks with [ListMark.fetchedAt] >= [min], one read. */
+    suspend fun fetchedFrom(min: Long): List<ListMark>
+}
+
+private object DbListMarkTable : ListMarkTable {
+    override suspend fun fetchedFrom(min: Long): List<ListMark> =
+        ListMeta.where(ListMeta.fetchedAt gte min).read().map(::DbListMark)
+}
+
+private class DbListMark(private val row: ListMeta) : ListMark {
+    override val fetchedAt get() = row.fetchedAt
+
+    override suspend fun touch(fetchedAt: Long) {
+        row.update(fetchedAt = fetchedAt)
+    }
+}
+
 /**
  * Local-first catalog on DBlayer, spec 08-local-first L2. Screens read through [listStream] and
  * [itemStream]; [syncList] and [syncItem] fetch from REST only when the stored data is stale and
@@ -168,6 +194,7 @@ class LocalCatalog(
     val json: Json,
     private val clock: () -> Long = System::currentTimeMillis,
     private val items: ItemTable = DbItemTable,
+    private val lists: ListMarkTable = DbListMarkTable,
 ) {
 
     private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -221,6 +248,11 @@ class LocalCatalog(
             staleMarks++
             items.fetchedFrom(1L).forEach { it.touch(0L) }
         }
+    }
+
+    /** Marks every stored list as never fetched: the rows show at once and are fetched again, spec 10 M3.11. */
+    suspend fun markAllListsStale(): Result<Unit> = attempt {
+        lists.fetchedFrom(1L).forEach { it.touch(0L) }
     }
 
     /**

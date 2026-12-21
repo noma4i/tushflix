@@ -34,6 +34,61 @@ class StreamCacheResetTest {
         assertEquals(listOf("failed", "clear", "mark"), calls)
     }
 
+    private class Stored(override var code: Int?) : VersionStore
+
+    private fun start(stored: VersionStore, firstInstall: Boolean, reset: suspend () -> Boolean) = runBlocking {
+        startReset(2, stored, { firstInstall }, reset, resume = { calls += "resume" })
+    }
+
+    @Test
+    fun aNewVersionResetsAndStoresItsCode() {
+        listOf(
+            // name, stored code, first install, expected calls
+            listOf("first install", null, true, emptyList<String>()),
+            listOf("same code", 2, false, listOf("resume")),
+            listOf("new code", 1, false, listOf("reset")),
+            listOf("update without a stored code", null, false, listOf("reset")),
+        ).forEach { (name, code, firstInstall, expected) ->
+            calls.clear()
+            val stored = Stored(code as Int?)
+            start(stored, firstInstall as Boolean) { calls += "reset"; true }
+            assertEquals("$name", expected, calls)
+            assertEquals("$name", 2, stored.code)
+        }
+    }
+
+    @Test
+    fun aFailedClearKeepsTheOldCode() = runBlocking {
+        val stored = Stored(1)
+        start(stored, firstInstall = false) {
+            runReset(flag, clearVideo = { error("core down") }, markItems = {}, onFailure = { calls += "failed" })
+        }
+
+        assertEquals(1, stored.code)
+        assertTrue(flag.pending)
+        assertEquals(listOf("failed"), calls)
+    }
+
+    @Test
+    fun aDeathBetweenTheClearAndTheStoreRunsTheResetAgain() {
+        var dies = true
+        val stored = object : VersionStore {
+            override var code: Int? = 1
+                set(value) {
+                    check(!dies) { "process death" }
+                    field = value
+                }
+        }
+        val reset = suspend { calls += "reset"; true }
+
+        assertTrue(runCatching { start(stored, false, reset) }.isFailure)
+        dies = false
+        start(stored, false, reset)
+
+        assertEquals(listOf("reset", "reset"), calls)
+        assertEquals(2, stored.code)
+    }
+
     @Test
     fun resetRunsOnlyAfterAStoredAnswerWithOtherValues() = runBlocking {
         listOf(

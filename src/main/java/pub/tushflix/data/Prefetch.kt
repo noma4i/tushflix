@@ -93,6 +93,8 @@ object Prefetch {
     fun start(app: TushflixApp) {
         scope.launch {
             DblayerStore.ready.await()
+            // Spec 10 M3.11: the reset of a new version marks the stored data before it is fetched again.
+            app.startReset.join()
             step("prune items") { app.localCatalog.pruneItems() }
             step("prune comments") { app.localCatalog.pruneLists("comments:", 0) }
             runAll(app)
