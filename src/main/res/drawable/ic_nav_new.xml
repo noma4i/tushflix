@@ -1,12 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Spec 07 W6.6a: the word NEW in a rounded badge frame with a spark at the top-right corner. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
+    <!-- Badge frame. -->
     <path
-        android:pathData="M10,3L11.8,9.2L18,11L11.8,12.8L10,19L8.2,12.8L2,11L8.2,9.2Z M19,2L19.8,4.2L22,5L19.8,5.8L19,8L18.2,5.8L16,5L18.2,4.2Z"
+        android:pathData="M4,6.5H20Q23,6.5 23,9.5V16.5Q23,19.5 20,19.5H4Q1,19.5 1,16.5V9.5Q1,6.5 4,6.5Z"
         android:strokeColor="#ffffff"
         android:strokeWidth="1.8"
         android:strokeLineJoin="round" />
+    <!-- N, E, W. -->
+    <path
+        android:pathData="M4.2,15.8V10.2L7,15.8V10.2 M12,10.2H9.4V15.8H12 M9.4,13H11.6 M14.1,10.2L15.4,15.8L17,11.6L18.6,15.8L19.9,10.2"
+        android:strokeColor="#ffffff"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Spark. -->
+    <path
+        android:fillColor="#ffffff"
+        android:pathData="M20.5,0.4L21.3,2.3L23.2,3L21.3,3.7L20.5,5.6L19.7,3.7L17.8,3L19.7,2.3Z" />
 </vector>
