@@ -42,6 +42,9 @@ import pub.tushflix.ui.components.PillStyle
 import pub.tushflix.ui.components.PosterCard
 import pub.tushflix.ui.components.PosterCardModel
 
+/** Item types with seasons. */
+internal val SERIAL_TYPES = setOf("serial", "docuserial", "tvshow")
+
 /**
  * Item details screen. Local-first: the stored row of the item renders at once,
  * then one sync refreshes it from api/v1/items/{id} and every stored change rebinds the screen.
@@ -53,7 +56,6 @@ import pub.tushflix.ui.components.PosterCardModel
 class InfoActivity : TushflixActivity() {
 
     private companion object {
-        val SERIAL_TYPES = setOf("serial", "docuserial", "tvshow")
         const val TAG = "TushflixInfo"
         const val MAX_CAST_CHIPS = 6
         const val PLOT_MAX_LINES = 6

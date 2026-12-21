@@ -47,7 +47,7 @@ fun metaBadges(item: Item): List<MetaBadge?> = listOf(
 private fun ratingBadge(mark: BadgeMark, rating: Double?): MetaBadge? =
     rating?.takeIf { it > 0.0 }?.let { MetaBadge(mark, oneDecimal(it)) }
 
-private fun qualityBadge(quality: String?): MetaBadge? {
+internal fun qualityBadge(quality: String?): MetaBadge? {
     val lines = quality?.toIntOrNull()?.takeIf { it > 0 } ?: return null
     val mark = when {
         lines >= UHD_LINES -> BadgeMark.UHD
