@@ -19,7 +19,17 @@ class SubscriptionNoticeTest {
             set(2026, Calendar.DECEMBER, day, hour, minute)
         }.timeInMillis
 
-    private fun notice(nowMs: Long, endMs: Long, zone: TimeZone = utc) = subscriptionNotice(endMs / 1000, nowMs, zone)
+    private fun notice(nowMs: Long, endMs: Long, zone: TimeZone = utc, limit: Int = REMIND_DAYS_DEFAULT) =
+        subscriptionNotice(endMs / 1000, nowMs, zone, limit)
+
+    @Test
+    fun shownUpToTheLimit() {
+        val now = at(utc, 1, 12)
+        for (limit in REMIND_DAYS) {
+            assertEquals(SubscriptionNotice.Left(limit), notice(now, at(utc, 1 + limit, 12), limit = limit))
+            assertNull(notice(now, at(utc, 2 + limit, 0), limit = limit))
+        }
+    }
 
     @Test
     fun daysAreCalendarDaysAcrossMidnight() {
@@ -45,8 +55,8 @@ class SubscriptionNoticeTest {
 
     @Test
     fun unknownEndGivesNothing() {
-        assertNull(subscriptionNotice(null, at(utc, 10, 0), utc))
-        assertNull(subscriptionNotice(0, at(utc, 10, 0), utc))
+        assertNull(subscriptionNotice(null, at(utc, 10, 0), utc, REMIND_DAYS_DEFAULT))
+        assertNull(subscriptionNotice(0, at(utc, 10, 0), utc, REMIND_DAYS_DEFAULT))
     }
 
     @Test

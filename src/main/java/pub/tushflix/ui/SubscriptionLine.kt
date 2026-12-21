@@ -21,6 +21,7 @@ private const val TAG = "TushflixSubscription"
 internal class SubscriptionLine(private val activity: FragmentActivity, private val view: TextView) {
 
     private val app = activity.application as TushflixApp
+    private val prefs = SubscriptionPrefs(activity)
     private var user: User? = null
 
     init {
@@ -56,7 +57,12 @@ internal class SubscriptionLine(private val activity: FragmentActivity, private 
     }
 
     private fun render() {
-        val notice = subscriptionNotice(user?.subscription?.endTime, System.currentTimeMillis(), TimeZone.getDefault())
+        val notice = subscriptionNotice(
+            user?.subscription?.endTime,
+            System.currentTimeMillis(),
+            TimeZone.getDefault(),
+            prefs.remindDays,
+        )
         view.isVisible = notice != null
         if (notice == null) return
         val days = (notice as? SubscriptionNotice.Left)?.days

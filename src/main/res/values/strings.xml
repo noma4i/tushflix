@@ -120,6 +120,8 @@
     <string name="subscription_days_many">Осталось %1$d дней</string>
     <string name="subscription_today">Подписка заканчивается сегодня</string>
     <string name="subscription_ended">Подписка закончилась</string>
+    <string name="settings_remind">Напоминать о подписке</string>
+    <string name="settings_remind_days">За %1$d дней</string>
     <string name="settings_version">Версия %1$s</string>
     <string name="settings_logout">Выйти из аккаунта</string>
     <string name="settings_on">Вкл</string>

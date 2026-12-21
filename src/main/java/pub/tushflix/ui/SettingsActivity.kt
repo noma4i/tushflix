@@ -134,7 +134,8 @@ class SettingsActivity : TushflixActivity() {
         findViewById<Button>(R.id.settings_logout).setOnClickListener { leaveToActivation() }
         findViewById<View>(R.id.settings_unlink).setOnClickListener { confirmUnlink() }
 
-        UpdateSettings(this, findViewById(R.id.settings_update_rows))
+        SubscriptionSettings(this, findViewById(R.id.settings_account_rows))
+        UpdateSettings(this,findViewById(R.id.settings_update_rows))
         PlayerSettings(this, findViewById(R.id.settings_player_rows))
         RemoteSettings(this, findViewById(R.id.settings_remote_rows))
         HomeScreenSettings(this, findViewById(R.id.settings_home_rows))

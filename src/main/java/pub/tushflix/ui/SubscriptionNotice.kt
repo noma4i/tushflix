@@ -12,13 +12,20 @@ internal sealed interface SubscriptionNotice {
     data object Ended : SubscriptionNotice
 }
 
-/** Calendar days of [zone] between [nowMs] and [endTimeSec]; an unknown end gives nothing. */
-internal fun subscriptionNotice(endTimeSec: Long?, nowMs: Long, zone: TimeZone): SubscriptionNotice? {
+/**
+ * Calendar days of [zone] between [nowMs] and [endTimeSec]. An unknown end, or more than [limitDays]
+ * days left, gives nothing.
+ */
+internal fun subscriptionNotice(endTimeSec: Long?, nowMs: Long, zone: TimeZone, limitDays: Int): SubscriptionNotice? {
     if (endTimeSec == null || endTimeSec <= 0) return null
     val endMs = endTimeSec * 1000
     if (endMs <= nowMs) return SubscriptionNotice.Ended
     val days = (epochDay(endMs, zone) - epochDay(nowMs, zone)).toInt()
-    return if (days == 0) SubscriptionNotice.Today else SubscriptionNotice.Left(days)
+    return when {
+        days > limitDays -> null
+        days == 0 -> SubscriptionNotice.Today
+        else -> SubscriptionNotice.Left(days)
+    }
 }
 
 private fun epochDay(ms: Long, zone: TimeZone): Long = (ms + zone.getOffset(ms)).floorDiv(DAY_MS)
