@@ -11,10 +11,12 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.annotation.DimenRes
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
@@ -74,6 +76,11 @@ class NavRail @JvmOverloads constructor(
     private val labels = mutableListOf<TextView>()
     private val headers = mutableListOf<TextView>()
     private val items = LinearLayout(context).apply { orientation = VERTICAL }
+    private val brandText = LinearLayout(context).apply {
+        orientation = VERTICAL
+        visibility = View.GONE
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
     private var homePill: View? = null
     private var badgePill: TextView? = null
     private var badgeDot: View? = null
@@ -104,7 +111,7 @@ class NavRail @JvmOverloads constructor(
         orientation = VERTICAL
         setBackgroundColor(ContextCompat.getColor(context, R.color.tushflix_nav_bg))
         clipChildren = true
-        addBrandMark()
+        addBrandRow()
         addScrollingItems()
     }
 
@@ -139,8 +146,11 @@ class NavRail @JvmOverloads constructor(
         items.addView(header)
     }
 
-    /** Brand mark at the rail top, centered in the collapsed width (stays put when the rail widens); not focusable. */
-    private fun addBrandMark() {
+    /**
+     * Brand row at the rail top; not focusable. The mark is centered in the collapsed width (stays put when the rail
+     * widens). Name and slogan start at the collapsed width and show with the labels.
+     */
+    private fun addBrandRow() {
         val size = resources.getDimensionPixelSize(R.dimen.nav_rail_mark)
         val gap = resources.getDimensionPixelSize(R.dimen.nav_rail_mark_gap)
         val mark = ImageView(context).apply {
@@ -150,11 +160,33 @@ class NavRail @JvmOverloads constructor(
             isFocusable = false
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        addView(mark, LayoutParams(LayoutParams.WRAP_CONTENT, size).apply {
-            gravity = Gravity.START
+        val row = FrameLayout(context)
+        row.addView(mark, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, size, Gravity.START).apply {
             marginStart = (collapsedWidth - size) / 2
+        })
+        // A fixed width: the drawables keep their size while the rail width animates and clips them.
+        val textWidth = expandedWidth - collapsedWidth
+        row.addView(brandText, FrameLayout.LayoutParams(textWidth, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL).apply {
+            marginStart = collapsedWidth
+        })
+        addBrandLine(R.drawable.brand_wordmark, R.dimen.nav_rail_wordmark, 0)
+        addBrandLine(R.drawable.brand_tagline, R.dimen.nav_rail_tagline, resources.getDimensionPixelSize(R.dimen.nav_rail_brand_gap))
+        addView(row, LayoutParams(LayoutParams.MATCH_PARENT, size).apply {
             topMargin = gap
             bottomMargin = gap
+        })
+    }
+
+    private fun addBrandLine(@DrawableRes drawable: Int, @DimenRes height: Int, top: Int) {
+        val line = ImageView(context).apply {
+            setImageResource(drawable)
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_START
+            isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        brandText.addView(line, LayoutParams(LayoutParams.WRAP_CONTENT, resources.getDimensionPixelSize(height)).apply {
+            topMargin = top
         })
     }
 
@@ -329,6 +361,7 @@ class NavRail @JvmOverloads constructor(
     private fun setExpanded(expanded: Boolean) {
         if (expanded == isExpanded) return
         isExpanded = expanded
+        brandText.visibility = if (expanded) View.VISIBLE else View.GONE
         labels.forEach { it.visibility = if (expanded) View.VISIBLE else View.GONE }
         headers.forEach { it.visibility = if (expanded) View.VISIBLE else View.GONE }
         applyBadge()
