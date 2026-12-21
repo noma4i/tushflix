@@ -9,6 +9,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -163,6 +164,8 @@ private class PhonesAdapter(private val onClick: (PhoneListItem) -> Unit) : Recy
         val resources = parent.resources
         // Shorter than a settings row: 7 and more rows stay on the screen.
         view.minimumHeight = resources.getDimensionPixelSize(R.dimen.phone_row_height)
+        // GapAbove owns the gaps: the own margin of a ListRow would stay below the last row.
+        view.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = 0 }
         val holder = ComponentHolder(view)
         view.setOnClickListener {
             holder.bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION }?.let { onClick(items[it]) }
