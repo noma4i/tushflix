@@ -31,6 +31,7 @@ import pub.tushflix.remote.RemoteLink
 import pub.tushflix.remote.startRemote
 import pub.tushflix.tvhome.HomeChannelsSync
 import pub.tushflix.tvhome.HomeChannelsWorker
+import pub.tushflix.update.Updates
 
 /**
  * Application singleton. Initializes the API client and the auth repository,
@@ -51,6 +52,9 @@ class TushflixApp : Application() {
     lateinit var remote: RemoteLink
         private set
 
+    /** In-app update from GitHub releases, spec 13. */
+    val updates: Updates by lazy { Updates(this) }
+
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val sessionStarted = AtomicBoolean(false)
 
@@ -68,6 +72,7 @@ class TushflixApp : Application() {
         if (authRepository.isTokenValid()) startSession()
         remote = startRemote(this)
         watchLeaving()
+        updates.open()
     }
 
     /** Registered for every process: the first sign-in does not pass [startSession]. */
