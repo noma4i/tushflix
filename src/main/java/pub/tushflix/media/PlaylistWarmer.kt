@@ -157,7 +157,8 @@ private suspend fun warmStart(target: WarmTarget) {
 
 /**
  * Master, then in parallel for the first video variant and the default audio rendition: the playlist and
- * its segment at [positionMs].
+ * its segment at [positionMs]. Then, one after another, the playlists of the other video variants, so a
+ * change of quality waits for none.
  */
 internal suspend fun warmStream(
     masterUrl: String,
@@ -181,6 +182,15 @@ internal suspend fun warmStream(
                 }
             }
         }.awaitAll()
+    }
+    for (reference in otherVariants(text)) {
+        try {
+            client.get(resolve(base, reference), PLAYLIST_TIMEOUT_SECONDS) { it.playlistText() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // What the player starts with is stored; this one it fetches itself.
+        }
     }
 }
 
@@ -245,6 +255,16 @@ internal fun segmentAt(playlist: String, positionMs: Long): String? {
         }
     }
     return picked
+}
+
+/** References of the video variants of a master playlist except the first, each once. */
+private fun otherVariants(text: String): List<String> {
+    val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+    val variants = lines.indices
+        .filter { lines[it].startsWith("#EXT-X-STREAM-INF:") }
+        .mapNotNull { at -> lines.drop(at + 1).firstOrNull { !it.startsWith("#") } }
+        .distinct()
+    return variants.drop(1)
 }
 
 /**

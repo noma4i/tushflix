@@ -30,6 +30,7 @@ class WarmStreamTest {
     private val segmentBodyStarted = CountDownLatch(1)
     private val segmentCancelled = CountDownLatch(1)
     private var muxed = false
+    private var otherVariants = emptyList<String>()
     private var segmentResponse = { MockResponse().setBody("bytes") }
 
     private val client = OkHttpClient.Builder()
@@ -54,6 +55,8 @@ class WarmStreamTest {
                     "/master.m3u8" -> MockResponse().setBody(master())
                     "/v.m3u8" -> MockResponse().setBody("#EXTM3U\n#EXTINF:10,\nv0.ts\n#EXTINF:10,\nv1.ts\n")
                     "/a.m3u8" -> MockResponse().setBody("#EXTM3U\n#EXTINF:10,\na0.ts\n#EXTINF:10,\na1.ts\n")
+                    "/gone.m3u8" -> MockResponse().setResponseCode(500)
+                    "/v2.m3u8", "/v3.m3u8" -> MockResponse().setBody("#EXTM3U\n#EXTINF:10,\nw0.ts\n")
                     else -> segmentResponse()
                 }
             }
@@ -66,7 +69,8 @@ class WarmStreamTest {
     private fun master(): String {
         val audio = "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aud\",DEFAULT=YES,URI=\"a.m3u8\"\n"
         val group = if (muxed) "" else ",AUDIO=\"aud\""
-        return "#EXTM3U\n${if (muxed) "" else audio}#EXT-X-STREAM-INF:BANDWIDTH=1$group\nv.m3u8\n"
+        val others = otherVariants.joinToString("") { "#EXT-X-STREAM-INF:BANDWIDTH=1$group\n$it\n" }
+        return "#EXTM3U\n${if (muxed) "" else audio}#EXT-X-STREAM-INF:BANDWIDTH=1$group\nv.m3u8\n$others"
     }
 
     private suspend fun warm(target: WarmTarget) = warmStream(
@@ -92,6 +96,21 @@ class WarmStreamTest {
         muxed = true
         withTimeout(10_000) { warm(target) }
         assertEquals(listOf("/master.m3u8", "/v.m3u8", "/v1.ts"), requested.toList())
+    }
+
+    @Test
+    fun otherVariantPlaylistsFollowTheSegmentsAndAFailureKeepsTheSuccess() = runBlocking {
+        muxed = true
+        otherVariants = listOf("gone.m3u8", "v2.m3u8", "v3.m3u8")
+        warmer.warm(target, 0L)
+        finishWarmUp()
+        warmer.warm(target, 0L)
+        finishWarmUp()
+        assertEquals(
+            listOf("/master.m3u8", "/v.m3u8", "/v1.ts", "/gone.m3u8", "/v2.m3u8", "/v3.m3u8"),
+            requested.toList(),
+        )
+        assertEquals(emptyList<String>(), logs.toList())
     }
 
     private val job = Job()
