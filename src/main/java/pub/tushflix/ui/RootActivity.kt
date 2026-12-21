@@ -34,7 +34,7 @@ class RootActivity : TushflixActivity() {
     private lateinit var heroMeta: TextView
     private lateinit var heroPlot: TextView
     private lateinit var rail: NavRail
-    private lateinit var remoteCorner: RemoteCorner
+    private lateinit var remoteOverlay: RemoteOverlay
 
     private var heroRequest: Disposable? = null
     private var shownItemId: Int? = null
@@ -58,7 +58,7 @@ class RootActivity : TushflixActivity() {
         heroPlot = findViewById(R.id.hero_plot)
         rail = findViewById(R.id.nav_rail)
         rail.bindOverlay(findViewById(R.id.nav_dim), findViewById(R.id.nav_shadow))
-        remoteCorner = RemoteCorner(this, ::rowsFragment)
+        remoteOverlay = RemoteOverlay(this, rail)
         if (savedInstanceState == null) {
             supportFragmentManager.beginTransaction()
                 .replace(R.id.rows_container, HomeRowsFragment())
@@ -154,10 +154,11 @@ class RootActivity : TushflixActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode in DPAD_KEYS) userMoved = true
         // First: the remote overlay keeps every key, search included, away from Home.
-        if (remoteCorner.handleKey(event)) return true
+        if (remoteOverlay.handleKey(event)) return true
         if (handleSearchKey(event)) return true
         if (event.action == KeyEvent.ACTION_DOWN) {
             val rows = rowsFragment()
+            if (homeKeyStays(event.keyCode, rows?.isOnFirstRow() == true)) return true
             when (event.keyCode) {
                 KeyEvent.KEYCODE_DPAD_LEFT ->
                     if (rows?.isOnFirstCard() == true && rail.focusHome()) return true

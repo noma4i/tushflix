@@ -27,13 +27,24 @@
         android:focusableInTouchMode="true"
         android:padding="6dp">
 
+        <!-- The plate is part of the picture: cream, rounded corners. -->
         <ImageView
             android:id="@+id/remote_overlay_qr"
             android:layout_width="380dp"
             android:layout_height="380dp"
-            android:background="@color/tushflix_brand_cream"
             android:contentDescription="@string/remote_qr_description"
             android:scaleType="center" />
+
+        <TextView
+            android:id="@+id/remote_overlay_waiting"
+            android:layout_width="380dp"
+            android:layout_height="380dp"
+            android:gravity="center"
+            android:padding="@dimen/space_md"
+            android:text="@string/remote_waiting"
+            android:textColor="@color/tushflix_text"
+            android:textSize="@dimen/text_body"
+            android:visibility="gone" />
     </FrameLayout>
 
     <com.google.android.material.button.MaterialButton

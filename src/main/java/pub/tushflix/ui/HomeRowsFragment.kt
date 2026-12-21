@@ -115,7 +115,7 @@ class HomeRowsFragment : RowsSupportFragment() {
     /** True when focus sits on the first card of a row: DPAD_LEFT leaves for the rail. */
     fun isOnFirstCard(): Boolean = view?.hasFocus() == true && selectedCard == 0
 
-    /** True when focus sits in the top row: DPAD_UP goes to the remote badge. */
+    /** True when focus sits in the top row: DPAD_UP stays there. */
     fun isOnFirstRow(): Boolean = view?.hasFocus() == true && verticalGridView?.selectedPosition == 0
 
     /** Returns focus to the last focused card (row remembers its own card position). */
