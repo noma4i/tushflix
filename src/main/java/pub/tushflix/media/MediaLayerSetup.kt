@@ -113,21 +113,30 @@ object MediaLayerSetup {
     }
 
     /** Limits for the saved choice and the storage of `filesDir` right now. */
-    fun currentLimits(context: Context): CacheLimits {
+    fun currentLimits(context: Context): CacheLimits = currentSpace(context).limits
+
+    /** The limits and the low space state of this moment, from one read of the storage. */
+    internal fun currentSpace(context: Context): SpaceReading {
         val stat = StatFs(context.filesDir.absolutePath)
         val saved = CacheSettings(context)
         val free = policyFreeBytes(stat.availableBytes, ownCacheBytes(context))
-        return effectiveLimits(saved.mode, saved.videoMb, saved.imagesMb, free, stat.totalBytes)
+        return SpaceReading(
+            limits = effectiveLimits(saved.mode, saved.videoMb, saved.imagesMb, free, stat.totalBytes),
+            low = usableBytes(free, stat.totalBytes) == 0L,
+        )
     }
 
     /** Bytes of the own MediaLayer cache dir; a missing dir is 0. */
     fun ownCacheBytes(context: Context): Long =
         File(context.cacheDir, "medialayer").walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
-    /** Gives the core the budget of the current limits; other limit fields stay as they are. */
-    suspend fun applyLimits(context: Context) {
+    /**
+     * Gives the core the budget of [limits]; other limit fields stay as they are. The only caller is
+     * [CacheKeeper], which remembers what the core took.
+     */
+    internal suspend fun applyLimits(limits: CacheLimits) {
         val layer = checkNotNull(media) { "MediaLayer core is down" }
-        val budgets = kindBudgets(currentLimits(context))
+        val budgets = kindBudgets(limits)
         layer.setLimits(
             layer.limits().copy(
                 budget = budgets.budget.toULong(),

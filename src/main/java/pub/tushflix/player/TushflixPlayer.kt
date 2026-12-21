@@ -190,6 +190,8 @@ class TushflixPlayer(
         }
 
         onStateChange?.invoke(State.LOADING)
+        // Spec M3.10: a film start is a moment of the cache limits; the start does not wait for it.
+        (context.applicationContext as TushflixApp).cacheKeeper.trigger()
         playJob?.cancel()
         playJob = scope.launch {
             val resolved = try {

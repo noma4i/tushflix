@@ -432,7 +432,7 @@ private class CacheSection(private val activity: FragmentActivity, private val c
     /** Gives the core the current limits, then reads storage and usage again. */
     fun sync() {
         activity.lifecycleScope.launch {
-            guarded { MediaLayerSetup.applyLimits(activity) }
+            guarded { (activity.application as TushflixApp).cacheKeeper.apply() }
             show()
         }
     }

@@ -115,6 +115,14 @@ class UpdateRulesTest {
     }
 
     @Test
+    fun theFileStaysWhileADownloadOrAnInstallNeedsIt() {
+        val kept = listOf(UpdateState.Downloading(info), UpdateState.Permission(info), UpdateState.Installing(info))
+        val dropped = listOf(UpdateState.Hidden, UpdateState.Offer(info), UpdateState.Failed(info, Failure.INSTALL))
+        kept.forEach { assertTrue("$it", !mayDropFile(it)) }
+        dropped.forEach { assertTrue("$it", mayDropFile(it)) }
+    }
+
+    @Test
     fun windowTransitions() {
         val offer = UpdateState.Offer(info)
         val loading = UpdateState.Downloading(info)

@@ -93,6 +93,16 @@ class Updates(private val app: Application) {
     /** Home is in front again: the permission screen may be done. */
     fun onReturn() = send(UpdateEvent.PermissionReturned(installer.mayInstall()))
 
+    /** Spec 10 M3.10, low space: the next download waits for the removal. */
+    fun dropFile() {
+        if (!mayDropFile(mutableState.value)) return
+        val previous = cleanJob
+        cleanJob = scope.launch(Dispatchers.IO) {
+            previous?.join()
+            dir.deleteRecursively()
+        }
+    }
+
     fun send(event: UpdateEvent) {
         val old = mutableState.value
         val new = reduce(old, event)

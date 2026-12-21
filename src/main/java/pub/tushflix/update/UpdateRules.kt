@@ -82,6 +82,10 @@ fun notesLines(body: String?): List<Note> {
         .toList()
 }
 
+/** Spec 10 M3.10: under low space the downloaded file goes unless a download or an install needs it. */
+fun mayDropFile(state: UpdateState): Boolean =
+    state !is UpdateState.Downloading && state !is UpdateState.Permission && state !is UpdateState.Installing
+
 /** U4: room for the file and the installer copy, above the cache reserve of spec 10. */
 fun hasSpace(freeBytes: Long, totalBytes: Long, size: Long): Boolean =
     freeBytes >= 2 * size + reserveBytes(totalBytes)

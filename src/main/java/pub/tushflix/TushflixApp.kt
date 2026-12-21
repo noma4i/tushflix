@@ -17,6 +17,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import pub.tushflix.media.CacheKeeper
 import okhttp3.OkHttpClient
 import pub.tushflix.api.ApiClient
 import pub.tushflix.auth.AuthRepository
@@ -71,6 +73,17 @@ class TushflixApp : Application() {
         )
     }
 
+    /** Spec M3.10: the one owner of the disk cache limits. */
+    internal val cacheKeeper by lazy {
+        CacheKeeper(
+            scope = CoroutineScope(appScope.coroutineContext + Dispatchers.IO),
+            read = { withContext(Dispatchers.IO) { MediaLayerSetup.currentSpace(this@TushflixApp) } },
+            give = MediaLayerSetup::applyLimits,
+            dropUpdateFile = { withContext(Dispatchers.Main.immediate) { updates.dropFile() } },
+            onFailure = { Log.w("CacheKeeper", "cache limits not applied", it) },
+        )
+    }
+
     override fun onCreate() {
         super.onCreate()
         // MediaLayer core first: images and cache budget depend on it.
@@ -87,14 +100,20 @@ class TushflixApp : Application() {
         apiClient.setSessionHandler(SessionGuard(authRepository, ::openActivation))
         if (authRepository.isTokenValid()) startSession()
         remote = startRemote(this)
-        watchLeaving()
+        watchForeground()
         updates.open()
+        cacheKeeper.trigger()
     }
 
     /** Registered for every process: the first sign-in does not pass [startSession]. */
-    private fun watchLeaving() {
+    private fun watchForeground() {
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) {
+                cacheKeeper.foreground()
+            }
+
             override fun onStop(owner: LifecycleOwner) {
+                cacheKeeper.background()
                 HomeChannelsSync.afterLeaving(this@TushflixApp)
             }
         })

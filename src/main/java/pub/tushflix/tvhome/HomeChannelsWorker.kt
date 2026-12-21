@@ -22,6 +22,8 @@ class HomeChannelsWorker(
 
     override suspend fun doWork(): Result {
         val app = applicationContext as TushflixApp
+        // Spec M3.10: the app may be closed for days; the job keeps the cache inside the free space.
+        app.cacheKeeper.check()
         // The worker renews the session like the app does, and never opens UI: it only fails or retries.
         return when (app.authRepository.ensureSession()) {
             SessionState.Valid -> {
