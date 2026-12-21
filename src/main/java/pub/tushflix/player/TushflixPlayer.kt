@@ -32,7 +32,6 @@ import pub.tushflix.media.isProxyUrl
 import pub.tushflix.model.StreamUrls
 import pub.tushflix.net.Network
 import pub.tushflix.ui.syncStoredItem
-import java.util.Locale
 import kotlin.math.abs
 
 /**
@@ -169,7 +168,7 @@ class TushflixPlayer(
     }
 
     fun play(metadata: PlaybackItem, streamUrls: StreamUrls, preferredType: String = "hls4", startPositionMs: Long? = null, playWhenReady: Boolean = true) {
-        val url = selectUrl(streamUrls, preferredType)
+        val url = selectStreamUrl(streamUrls, preferredType)
         if (url == null) {
             onError?.invoke(IllegalStateException("No available stream URLs for type $preferredType"))
             onStateChange?.invoke(State.ERROR)
@@ -197,17 +196,6 @@ class TushflixPlayer(
             player?.prepare()
             player?.playWhenReady = playWhenReady
             startReporting()
-        }
-    }
-
-    private fun selectUrl(streamUrls: StreamUrls, type: String): String? {
-        fun String?.nonEmpty(): String? = this?.takeIf { it.isNotEmpty() }
-        return when (type.lowercase(Locale.US)) {
-            "hls4" -> streamUrls.hls4.nonEmpty() ?: streamUrls.hls.nonEmpty()
-            "hls2" -> streamUrls.hls2.nonEmpty() ?: streamUrls.hls4.nonEmpty()
-            "hls" -> streamUrls.hls.nonEmpty()
-            "http" -> streamUrls.http.nonEmpty() ?: streamUrls.hls4.nonEmpty()
-            else -> streamUrls.hls4.nonEmpty() ?: streamUrls.hls.nonEmpty()
         }
     }
 
