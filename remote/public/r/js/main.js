@@ -2,6 +2,7 @@ import t from './config/locales/ru.js';
 import { Link } from './link.js';
 import { createNav } from './nav.js';
 import { createStore, parseCode } from './store.js';
+import { failure } from './views/dom.js';
 import { folderView } from './views/folder.js';
 import { homeView } from './views/home.js';
 import { itemView } from './views/item.js';
@@ -41,6 +42,43 @@ function showState(state) {
   }
 }
 
+/** A view that throws is reported and replaced by the failure block; its button builds the view again. */
+function guarded(factory) {
+  return (route, context) => {
+    const box = document.createElement('div');
+    let view;
+
+    function attempt(action) {
+      try {
+        action();
+      } catch (error) {
+        console.error(error);
+        const broken = view;
+        view = undefined;
+        box.replaceChildren(failure(() => {
+          build();
+          resume();
+        }));
+        broken?.destroy?.();
+      }
+    }
+
+    function build() {
+      attempt(() => {
+        view = factory(route, context);
+        box.replaceChildren(view.el);
+      });
+    }
+
+    function resume() {
+      attempt(() => view?.resume?.());
+    }
+
+    build();
+    return { el: box, resume, destroy: () => view?.destroy?.() };
+  };
+}
+
 const link = new Link({
   store: createStore(localStorage),
   name: /iPhone|iPad|Android/.exec(navigator.userAgent)?.[0] ?? 'Browser',
@@ -50,13 +88,17 @@ const link = new Link({
   onState: showState,
   onCodeUsed: () => history.replaceState(history.state, '', location.pathname),
 });
-nav = createNav(app, { home: homeView, search: searchView, folder: folderView, item: itemView }, { link });
+const views = { home: homeView, search: searchView, folder: folderView, item: itemView };
+nav = createNav(app, Object.fromEntries(Object.entries(views).map(([name, view]) => [name, guarded(view)])), { link });
 
 // A new scan in an open tab changes only the fragment, so the page does not reload.
 addEventListener('hashchange', () => {
   const code = parseCode(location.hash);
   if (code) link.start(code);
 });
+
+addEventListener('pagehide', () => link.suspend());
+addEventListener('pageshow', () => link.resume());
 
 showState(link.state);
 link.start(parseCode(location.hash));

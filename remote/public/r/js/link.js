@@ -3,9 +3,14 @@ import { open, seal } from './crypto.js';
 const REQUEST_TIMEOUT = 35000;
 const PAIR_TIMEOUT = 15000;
 const PING_EVERY = 25000;
-const PONG_WAIT = 5000;
-const BACKOFF = [1000, 2000, 4000, 8000, 16000, 30000];
+const PONG_WAIT = 3000;
+const SILENCE_LIMIT = 5000;
+const CONNECT_LIMIT = 6000;
+// Retries run only while the page is visible, so the pause stays short.
+const BACKOFF = [1000, 2000, 4000];
 const SOCKET_OPEN = 1;
+// These only read, so a new session may send them again. `play` is never sent twice.
+const REPEATABLE = new Set(['list', 'search', 'bookmarks', 'item', 'season']);
 
 export class RemoteError extends Error {
   constructor(code) {
@@ -36,6 +41,7 @@ export class Link {
   #pingTimer;
   #pongTimer;
   #pairTimer;
+  #limitTimer;
 
   constructor({ store, name, url, WebSocket, document, onState, onCodeUsed }) {
     this.#deps = { store, name, url, WebSocket, document, onState, onCodeUsed };
@@ -44,6 +50,7 @@ export class Link {
 
   start(code) {
     this.#disconnect();
+    this.#reject();
     this.#code = code;
     this.#attempt = 0;
     this.#stopped = false;
@@ -52,14 +59,36 @@ export class Link {
     this.#connect();
   }
 
+  /** The page goes away: a socket kept in the back-forward cache would be dead on return. */
+  suspend() {
+    if (this.#stopped) return;
+    this.#disconnect();
+    this.#setState('connecting');
+  }
+
+  /** The page is back: connects at once, or checks the socket that is still there. */
+  resume() {
+    if (this.#stopped) return;
+    if (this.#socket) return this.#ping();
+    this.#attempt = 0;
+    this.#connect();
+  }
+
   request(type, params = {}) {
     if (this.state !== 'ready') return Promise.reject(new RemoteError('offline'));
     const id = ++this.#lastRequest;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => this.#settle(id)?.reject(new RemoteError('timeout')), REQUEST_TIMEOUT);
-      this.#pending.set(id, { resolve, reject, timer });
-      this.#post({ m: type, r: id, ...params });
+      const request = { resolve, reject, timer, message: { m: type, r: id, ...params } };
+      this.#pending.set(id, request);
+      this.#send(request);
     });
+  }
+
+  #send(request) {
+    clearTimeout(request.check);
+    request.check = setTimeout(() => this.#ping(), SILENCE_LIMIT);
+    this.#post(request.message);
   }
 
   #credentials() {
@@ -69,7 +98,18 @@ export class Link {
   #setState(state) {
     if (this.state === state) return;
     this.state = state;
-    this.#deps.onState(state);
+    // A screen that throws must not stop the retry timer or the frame that changed the state.
+    try {
+      this.#deps.onState(state);
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
+  /** Waiting requests go out first: onState may add new ones, and those are already sent. */
+  #becomeReady() {
+    for (const request of this.#pending.values()) this.#send(request);
+    this.#setState('ready');
   }
 
   #connect() {
@@ -77,17 +117,31 @@ export class Link {
     const socket = new this.#deps.WebSocket(this.#deps.url(this.#credentials().room));
     this.#socket = socket;
     const queue = (task) => {
-      this.#incoming = this.#incoming.then(() => (socket === this.#socket ? task() : undefined));
+      this.#incoming = this.#incoming
+        .then(() => (socket === this.#socket ? task() : undefined))
+        .catch((error) => console.error(error));
     };
-    socket.onopen = () => queue(() => this.#ping());
+    socket.onopen = () => queue(() => {
+      // Open but still without a session: the server's hello is due now.
+      if (!this.#sid) this.#limit();
+      this.#ping();
+    });
     socket.onmessage = (event) => queue(() => this.#receive(socket, event.data));
     socket.onclose = () => queue(() => this.#lost());
+    this.#limit();
+  }
+
+  /** Time for the next step towards a session: the open socket, then `h` or the news that the TV is absent. */
+  #limit() {
+    clearTimeout(this.#limitTimer);
+    this.#limitTimer = setTimeout(() => this.#lost(), CONNECT_LIMIT);
   }
 
   #disconnect() {
     clearTimeout(this.#retryTimer);
     clearTimeout(this.#pingTimer);
     clearTimeout(this.#pongTimer);
+    clearTimeout(this.#limitTimer);
     this.#pongTimer = undefined;
     const socket = this.#socket;
     this.#socket = null;
@@ -95,10 +149,11 @@ export class Link {
     this.#endSession();
   }
 
-  #lost() {
+  #lost({ atOnce = false } = {}) {
     this.#disconnect();
     this.#setState('lost');
     if (this.#deps.document.hidden) return;
+    if (atOnce) return this.#connect();
     const delay = BACKOFF[Math.min(this.#attempt++, BACKOFF.length - 1)];
     this.#retryTimer = setTimeout(() => this.#connect(), delay);
   }
@@ -106,27 +161,21 @@ export class Link {
   #halt() {
     this.#stopped = true;
     this.#disconnect();
+    this.#reject();
     this.#setState('scan');
   }
 
   #visibilityChanged() {
-    if (this.#stopped) return;
-    if (this.#deps.document.hidden) {
-      clearTimeout(this.#retryTimer);
-      clearTimeout(this.#pingTimer);
-    } else if (!this.#socket) {
-      this.#attempt = 0;
-      this.#connect();
-    } else {
-      this.#ping();
-    }
+    if (!this.#deps.document.hidden) return this.resume();
+    clearTimeout(this.#retryTimer);
+    clearTimeout(this.#pingTimer);
   }
 
   #ping() {
     clearTimeout(this.#pingTimer);
     if (this.#socket?.readyState !== SOCKET_OPEN || this.#pongTimer !== undefined) return;
     this.#socket.send('ping');
-    this.#pongTimer = setTimeout(() => this.#lost(), PONG_WAIT);
+    this.#pongTimer = setTimeout(() => this.#lost({ atOnce: true }), PONG_WAIT);
   }
 
   async #receive(socket, data) {
@@ -145,10 +194,11 @@ export class Link {
     }
     if (frame.e === 'hello') {
       this.#attempt = 0;
-      this.#setState(frame.tv ? 'connecting' : 'off');
+      this.#awaitSession(frame.tv);
     } else if (frame.e === 'tv') {
       this.#endSession();
-      this.#setState(frame.on ? 'connecting' : 'off');
+      this.#reject();
+      this.#awaitSession(frame.on);
     } else if (frame.e === 'unknown') {
       if (this.#code) return;
       this.#deps.store.clear();
@@ -160,12 +210,19 @@ export class Link {
     }
   }
 
+  #awaitSession(tvPresent) {
+    if (tvPresent) this.#limit();
+    else clearTimeout(this.#limitTimer);
+    this.#setState(tvPresent ? 'connecting' : 'off');
+  }
+
   #beginSession(sid) {
+    clearTimeout(this.#limitTimer);
     this.#endSession();
     this.#sid = sid;
     this.#sent = 0;
     this.#received = 0;
-    if (!this.#code) return this.#setState('ready');
+    if (!this.#code) return this.#becomeReady();
     this.#setState('connecting');
     this.#post({ m: 'pair', name: this.#deps.name });
     this.#pairTimer = setTimeout(() => this.#pairingFailed(), PAIR_TIMEOUT);
@@ -174,7 +231,13 @@ export class Link {
   #endSession() {
     this.#sid = null;
     clearTimeout(this.#pairTimer);
-    for (const id of [...this.#pending.keys()]) this.#settle(id).reject(new RemoteError('offline'));
+    this.#reject((request) => !REPEATABLE.has(request.message.m));
+  }
+
+  #reject(which = () => true) {
+    for (const [id, request] of [...this.#pending]) {
+      if (which(request)) this.#settle(id).reject(new RemoteError('offline'));
+    }
   }
 
   #pairingFailed() {
@@ -191,11 +254,13 @@ export class Link {
     const room = (code ?? saved)?.room;
     if (!room) return;
     const payload = { s: sid, n: ++this.#sent, ...message };
-    this.#outgoing = this.#outgoing.then(async () => {
-      const box = await seal(code ? code.pairKey : saved.key, room, 'p2t', payload);
-      if (socket !== this.#socket || sid !== this.#sid || socket.readyState !== SOCKET_OPEN) return;
-      socket.send(JSON.stringify({ k: code ? 'p' : saved.id, b: box }));
-    });
+    this.#outgoing = this.#outgoing
+      .then(async () => {
+        const box = await seal(code ? code.pairKey : saved.key, room, 'p2t', payload);
+        if (socket !== this.#socket || sid !== this.#sid || socket.readyState !== SOCKET_OPEN) return;
+        socket.send(JSON.stringify({ k: code ? 'p' : saved.id, b: box }));
+      })
+      .catch((error) => console.error(error));
   }
 
   async #unseal(socket, box) {
@@ -210,7 +275,7 @@ export class Link {
       this.#deps.store.save({ room: this.#code.room, id: message.id, key: message.key, tv: message.tv });
       this.#code = null;
       this.#deps.onCodeUsed();
-      this.#setState('ready');
+      this.#becomeReady();
     } else if (message.m === 'ok') {
       this.#settle(message.r)?.resolve(message.d);
     } else if (message.m === 'err') {
@@ -222,6 +287,7 @@ export class Link {
     const request = this.#pending.get(id);
     if (request) {
       clearTimeout(request.timer);
+      clearTimeout(request.check);
       this.#pending.delete(id);
     }
     return request;
