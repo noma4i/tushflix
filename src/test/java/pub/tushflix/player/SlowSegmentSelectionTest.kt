@@ -25,7 +25,9 @@ class SlowSegmentSelectionTest {
         val cases = listOf(
             Case("slow, small buffer", setOf(0, 1)),
             Case("slow, stalled", setOf(0, 1), bufferedS = 0),
-            Case("stopped load", setOf(0, 1), speed = 0, bufferedS = 40),
+            Case("stopped load, 15 s ahead", setOf(0, 1), speed = 0, bufferedS = 15),
+            Case("stopped load, 60 s ahead", emptySet(), speed = 0, bufferedS = 60),
+            Case("trickle, 60 s ahead", emptySet(), speed = 100_000, bufferedS = 60),
             Case("middle speed keeps what it carries", setOf(0), speed = 2_500_000),
             Case("fast network", emptySet(), speed = 8_000_000),
             Case("slow, big buffer", emptySet(), bufferedS = 40),

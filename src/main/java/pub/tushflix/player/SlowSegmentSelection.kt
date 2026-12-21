@@ -14,6 +14,8 @@ import com.google.common.collect.ImmutableList
 private const val MEASURE_AFTER_MS = 4_000L
 private const val SPEED_WINDOW_MS = 2_000L
 private const val SAMPLE_GAP_MS = 100L
+/** With this much video ahead a gap of the network has time to pass. */
+private const val DROP_BELOW_BUFFERED_US = 20_000_000L
 private const val SLOW_EXCLUSION_MS = 60_000L
 private const val BITS_PER_BYTE = 8L
 private const val MS_PER_SECOND = 1_000L
@@ -35,6 +37,7 @@ internal fun variantsToDrop(
     val keep = emptySet<Int>()
     // A load without a byte is left alone, see NetworkRetryPolicy.
     if (loadedBytes <= 0 || bitrate <= 0 || durationUs <= 0) return keep
+    if (bufferedAheadUs >= DROP_BELOW_BUFFERED_US) return keep
     // A variant the network can carry is not excluded, so a drop would ask for it again.
     if (bitrate <= speed) return keep
     val restBytes = bitrate * durationUs / (BITS_PER_BYTE * US_PER_SECOND) - loadedBytes
