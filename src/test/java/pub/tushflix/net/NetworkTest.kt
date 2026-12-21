@@ -36,6 +36,20 @@ class NetworkTest {
     }
 
     @Test
+    fun chainAsksCloudflareThenSystem() {
+        val noSuchName = { CountingDns { throw UnknownHostException("no such name") } }
+        val cloudflare = CountingDns { listOf(primaryAddress) }
+        val system = CountingDns { listOf(fallbackAddress) }
+
+        val second = Network.dnsChain(noSuchName(), cloudflare, system).lookup("example.com")
+        assertEquals(listOf(primaryAddress), second)
+        assertEquals(0, system.calls)
+
+        val last = Network.dnsChain(noSuchName(), noSuchName(), system).lookup("example.com")
+        assertEquals(listOf(fallbackAddress), last)
+    }
+
+    @Test
     fun primarySuccessSkipsFallback() {
         val primary = CountingDns { listOf(primaryAddress) }
         val fallback = CountingDns { listOf(fallbackAddress) }
