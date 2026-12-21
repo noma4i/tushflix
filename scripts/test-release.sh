@@ -97,6 +97,9 @@ echo gradlew >> "$STATE/log"
 mkdir -p build/outputs/apk/release build/outputs/apk/debug
 echo release > build/outputs/apk/release/tushflix-release.apk
 echo debug > build/outputs/apk/debug/tushflix-debug.apk
+mkdir -p build/outputs/mapping/release
+printf 'androidx.work.ArrayCreatingInputMerger:\n    public void <init>()\n' > build/outputs/mapping/release/usage.txt
+[ ! -e "$STATE/merger-removed" ] || printf 'androidx.work.OverwritingInputMerger:\n    public void <init>()\n' >> build/outputs/mapping/release/usage.txt
 EOF
   git init -q -b master "$repo"
   git -C "$repo" add -A
@@ -153,6 +156,12 @@ refused 'lower version' 'not greater than the last tag' 1.1.0
 new_repo dirty
 echo x >> "$repo/CHANGELOG.md"
 refused 'dirty tree' 'not clean' 1.2.0
+
+new_repo merger
+: > "$STATE/merger-removed"
+! run release 1.2.0 --prepare || die 'removed merger constructor: accepted'
+says 'R8 removed the constructor' && [ ! -e "$repo/target/release-1.2.0" ] || die 'removed merger constructor: state'
+ok 'removed InputMerger constructor refused'
 
 new_repo rebuild
 : > "$STATE/build-fails"

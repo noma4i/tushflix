@@ -167,6 +167,12 @@ mkdir -p "$stage"
 done_ok=""
 trap '[ -n "$done_ok" ] || rm -rf "$stage"' EXIT
 "${BUILD_SLOT:-/Users/noma4i/.claude/bin/build-slot}" -- ./gradlew clean testDebugUnitTest assembleRelease assembleDebug
+
+# R8 must keep the constructor that WorkManager calls by reflection (proguard-rules.pro).
+usage_report=build/outputs/mapping/release/usage.txt
+[ -f "$usage_report" ] || fail "$usage_report is missing"
+awk '/^[^ ]/ {inside = $0 == "androidx.work.OverwritingInputMerger:"} inside && /public void <init>\(\)/ {found = 1} END {exit found}' "$usage_report" \
+  || fail 'R8 removed the constructor of androidx.work.OverwritingInputMerger'
 cp build/outputs/apk/release/tushflix-release.apk "$release_apk"
 cp build/outputs/apk/debug/tushflix-debug.apk "$debug_apk"
 
