@@ -1,7 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Tushflix</string>
-    <string name="tvhome_channel_name">Tushflix: Новинки</string>
+    <string name="tvhome_channel_new">Новинки</string>
+    <string name="tvhome_channel_episodes">Новые эпизоды</string>
+    <string name="tvhome_channel_hot">Горячие сериалы</string>
+    <string name="tvhome_channel_fresh">Свежие фильмы</string>
+    <string name="tvhome_section">Главный экран телевизора</string>
+    <string name="tvhome_shown">Показан</string>
+    <string name="tvhome_hidden">Скрыт</string>
+    <string name="tvhome_hint">Включите на главном экране: Настроить каналы, Tushflix</string>
     <string name="tvhome_new_episodes">Новые серии: %1$d</string>
     <string name="app_slogan">место, где тушат сериалы</string>
     <string name="browse_title">Каталог</string>
