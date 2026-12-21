@@ -15,6 +15,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Dispatcher
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -65,8 +66,12 @@ class HttpFetcher(client: OkHttpClient = Network.client) : Fetcher {
 
     private fun FetchRequest.toOkHttp(): Request {
         val builder = Request.Builder().url(url)
-        headers.forEach { (name, value) -> builder.header(name, value) }
         val start = rangeStart
+        // A whole playlist travels compressed: without this header OkHttp asks for gzip and unpacks the body.
+        val compressed = start == null && url.toHttpUrl().encodedPath.endsWith(".m3u8")
+        headers.forEach { (name, value) ->
+            if (!compressed || !name.equals("Accept-Encoding", ignoreCase = true)) builder.header(name, value)
+        }
         if (start != null) builder.header("Range", "bytes=$start-${rangeEnd ?: ""}")
         return builder.build()
     }

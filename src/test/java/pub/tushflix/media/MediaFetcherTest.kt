@@ -271,6 +271,65 @@ class MediaFetcherTest {
         assertEquals(70_000, bytes.size)
     }
 
+    private val playlist = "#EXTM3U\n" + "#EXTINF:10.0,\nsegment.ts\n".repeat(200)
+
+    /** Fetch with the headers of the core; returns the response headers (lower case names) and the body text. */
+    private suspend fun fetchAsCore(
+        path: String,
+        rangeStart: ULong? = null,
+        encodingName: String = "Accept-Encoding",
+    ): Pair<Map<String, String>, String> {
+        val headers = mapOf(encodingName to "identity", "User-Agent" to "core")
+        val response = withTimeout(5_000) {
+            HttpFetcher(client).fetch(FetchRequest(server.url(path).toString(), headers, rangeStart, null))
+        }
+        val body = withTimeout(5_000) { response.body.readAll() }.decodeToString()
+        response.body.release()
+        return response.headers.mapKeys { it.key.lowercase() } to body
+    }
+
+    @Test
+    fun gzipPlaylistArrivesAsPlainTextWithoutCompressionHeaders() = runBlocking {
+        val cases = listOf(
+            "/hls/index.m3u8" to "Accept-Encoding",
+            "/hls/index.m3u8?token=a.ts" to "accept-encoding",
+        )
+        cases.forEach { (path, encodingName) ->
+            server.enqueue(mockResponse("gzip", playlist.encodeToByteArray()))
+            val (headers, body) = fetchAsCore(path, encodingName = encodingName)
+            val sent = server.takeRequest(5, TimeUnit.SECONDS)!!
+            assertEquals(path, "gzip", sent.getHeader("Accept-Encoding"))
+            assertEquals(path, "core", sent.getHeader("User-Agent"))
+            assertEquals(path, playlist, body)
+            assertNull(path, headers["content-encoding"])
+            assertNull(path, headers["content-length"])
+        }
+    }
+
+    @Test
+    fun plainPlaylistFromAnOriginWithoutGzipStaysWhole() = runBlocking {
+        server.enqueue(MockResponse().setBody(playlist))
+        val (headers, body) = fetchAsCore("/index.m3u8")
+        assertEquals(playlist, body)
+        assertEquals(playlist.length.toString(), headers["content-length"])
+    }
+
+    @Test
+    fun otherRequestsKeepTheHeadersOfTheCore() = runBlocking {
+        val cases = listOf(
+            Triple("/segment.ts", null, null),
+            Triple("/poster.jpg?from=index.m3u8", null, null),
+            Triple("/index.m3u8", 10UL, "bytes=10-"),
+        )
+        cases.forEach { (path, rangeStart, range) ->
+            server.enqueue(MockResponse().setBody("a"))
+            fetchAsCore(path, rangeStart)
+            val sent = server.takeRequest(5, TimeUnit.SECONDS)!!
+            assertEquals(path, "identity", sent.getHeader("Accept-Encoding"))
+            assertEquals(path, range, sent.getHeader("Range"))
+        }
+    }
+
     @Test
     fun rangeHeaderSentWhenRangeStartSet() = runBlocking {
         server.enqueue(MockResponse().setBody("a"))
