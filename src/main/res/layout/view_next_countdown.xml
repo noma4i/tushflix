@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Countdown to the next episode (W4.7.13), inflated into NextCountdownView. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingHorizontal="48dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/next_header"
+            android:textColor="@color/tushflix_brand_cream"
+            android:textSize="20sp" />
+
+        <FrameLayout
+            android:id="@+id/next_ring_box"
+            android:layout_width="160dp"
+            android:layout_height="160dp"
+            android:layout_marginTop="24dp">
+
+            <pub.tushflix.ui.CountdownRing
+                android:id="@+id/next_ring"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <TextView
+                android:id="@+id/next_seconds"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:textColor="@color/tushflix_brand_cream"
+                android:textSize="56sp" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/next_stopped"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/next_stopped"
+            android:textColor="@color/tushflix_text_muted"
+            android:textSize="18sp" />
+
+        <TextView
+            android:id="@+id/next_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="2"
+            android:textColor="@color/tushflix_text"
+            android:textSize="28sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/next_episode"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/tushflix_text_muted"
+            android:textSize="18sp" />
+
+        <FrameLayout
+            android:id="@+id/next_button_box"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="32dp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/next_hint"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="48dp"
+        android:text="@string/next_hint"
+        android:textColor="@color/tushflix_text_muted"
+        android:textSize="16sp" />
+</merge>

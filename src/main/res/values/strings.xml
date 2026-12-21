@@ -242,6 +242,10 @@
     <string name="player_rewind">Назад на 15 секунд</string>
     <string name="player_forward">Вперёд на 15 секунд</string>
     <string name="player_seek_target">%1$s из %2$s</string>
+    <string name="next_header">Следующая серия</string>
+    <string name="next_stopped">Остановлено</string>
+    <string name="next_start">Включить серию %1$d</string>
+    <string name="next_hint">Нажми любую кнопку, чтобы остановить</string>
     <string name="filter_country_title">Страна</string>
     <string name="filter_subtitles_title">Субтитры</string>
     <string name="player_subtitle_forced">форсированные</string>
