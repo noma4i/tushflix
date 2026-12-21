@@ -221,7 +221,7 @@ class RemoteLink(
 
     private fun publish() {
         mutableState.value = RemoteState.Ready(
-            qrUrl = "$baseUrl/#$room.${RemoteCrypto.encode(pairKey)}",
+            qrUrl = "$baseUrl/r/#$room.${RemoteCrypto.encode(pairKey)}",
             phones = sessions.values.count { it.phoneId != null },
         )
     }

@@ -2,7 +2,6 @@ package pub.tushflix.remote
 
 import android.app.Activity
 import android.content.Intent
-import com.noma4i.dblayer.asc
 import com.noma4i.dblayer.eq
 import com.noma4i.dblayer.gte
 import com.noma4i.dblayer.models.CachedItem
@@ -137,7 +136,7 @@ class AppRemoteData(
                 itemCard(
                     Item(id = row.apiId.toInt(), title = row.title, year = row.year?.toInt(), type = row.itemType),
                     sub,
-                ).copy(p = row.poster.takeIf { it.startsWith("https://") }, serial = row.itemType in SERIAL_TYPES)
+                ).copy(p = row.poster?.takeIf { it.startsWith("https://") }, serial = row.itemType in SERIAL_TYPES)
             },
             more = rows.size > from + PAGE_SIZE,
         )

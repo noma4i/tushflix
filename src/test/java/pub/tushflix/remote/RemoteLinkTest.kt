@@ -1,0 +1,177 @@
+package pub.tushflix.remote
+
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.OkHttpClient
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+
+class RemoteLinkTest {
+
+    @Test
+    fun `box equals the test vector of the spec`() {
+        val key = ByteArray(16) { it.toByte() }
+        val iv = ByteArray(12) { it.toByte() }
+        val plain = """{"s":"x","n":1,"m":"pair"}"""
+        val box = RemoteCrypto.seal(key, "AAECAwQFBgcICQoLDA0ODw", Direction.PHONE_TO_TV, plain, iv)
+
+        assertEquals("AAECAwQFBgcICQoL6E7U7Fw5j3Zn8A-oDJJcKt4EIMQjjJSExFzS0eEmPYecBDCVKMFFUjH3", box)
+        assertEquals(plain, RemoteCrypto.open(key, "AAECAwQFBgcICQoLDA0ODw", Direction.PHONE_TO_TV, box))
+        assertNull(RemoteCrypto.open(key, "AAECAwQFBgcICQoLDA0ODw", Direction.TV_TO_PHONE, box))
+    }
+
+    @Test
+    fun `wrong key, sid or old counter is dropped`() {
+        val tv = Harness().start()
+        val (id, key, sid) = tv.pair(1)
+        val sent = tv.socket.sent.size
+
+        tv.send(1, id, ByteArray(16), """{"s":"$sid","n":2,"m":"bookmarks"}""")
+        tv.send(1, id, key, """{"s":"other","n":3,"m":"bookmarks"}""")
+        tv.send(1, id, key, """{"s":"$sid","n":1,"m":"bookmarks"}""")
+        assertEquals(sent, tv.socket.sent.size)
+
+        tv.send(1, id, key, """{"s":"$sid","n":4,"m":"bookmarks","r":7}""")
+        val answer = tv.answer(key)
+        assertEquals("ok", answer["m"]!!.jsonPrimitive.content)
+        assertEquals("7", answer["r"]!!.jsonPrimitive.content)
+        assertEquals("2", answer["n"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `pairing stores the phone and the ninth pushes out the oldest`() {
+        val tv = Harness().start()
+        assertTrue(tv.ready.qrUrl.startsWith("https://tushflix.noma4i.com/r/#${tv.room}."))
+        val first = tv.pair(1).first
+        assertEquals(listOf(first), tv.store.phones().map { it.id })
+        assertEquals(1, tv.ready.phones)
+        tv.socket.receive("""{"e":"close","c":1}""")
+        assertEquals(0, tv.ready.phones)
+
+        val rest = (2..9).map { tv.pair(it).first }
+
+        assertEquals(rest.toSet(), tv.store.phones().map { it.id }.toSet())
+    }
+
+    @Test
+    fun `an unknown phone gets the unknown answer`() {
+        val tv = Harness().start()
+        tv.openPhone(2)
+
+        tv.send(2, "nobody", ByteArray(16), "{}")
+
+        assertEquals(TvFrame(2, e = "unknown"), tv.socket.frames().last())
+        assertEquals(0, tv.ready.phones)
+    }
+
+    @Test
+    fun `disable wipes and never reconnects, enable makes a new room`() {
+        val tv = Harness().start()
+        tv.pair(1)
+        val room = tv.room
+
+        tv.link.disable()
+        tv.link.refresh()
+        tv.link.setForeground(true)
+        tv.scheduler.advance(3_600_000)
+
+        assertTrue(tv.socket.closed)
+        assertEquals(1, tv.sockets.size)
+        assertEquals(RemoteState.Off, tv.link.state.value)
+        assertEquals(setOf("enabled"), tv.storage.values.keys)
+
+        tv.link.enable()
+        assertEquals(2, tv.sockets.size)
+        assertNotEquals(room, tv.room)
+    }
+
+    @Test
+    fun `a lost socket is opened again after a growing delay, never in the background`() {
+        val tv = Harness().start()
+        tv.socket.listener.onFailure(tv.socket, RuntimeException(), null)
+        tv.scheduler.advance(999)
+        assertEquals(1, tv.sockets.size)
+        tv.scheduler.advance(1)
+        assertEquals(2, tv.sockets.size)
+
+        tv.socket.listener.onFailure(tv.socket, RuntimeException(), null)
+        tv.scheduler.advance(1_999)
+        assertEquals(2, tv.sockets.size)
+        tv.scheduler.advance(1)
+        assertEquals(3, tv.sockets.size)
+
+        tv.link.setForeground(false)
+        tv.scheduler.advance(3_600_000)
+        assertTrue(tv.socket.closed)
+        assertEquals(3, tv.sockets.size)
+    }
+
+    @Test
+    fun `a ping without a pong drops the socket`() {
+        val tv = Harness().start()
+        tv.scheduler.advance(30_000)
+        assertEquals("ping", tv.socket.sent.last())
+        tv.socket.receive("pong")
+        tv.scheduler.advance(30_000)
+        assertFalse(tv.socket.closed)
+
+        tv.scheduler.advance(30_000)
+
+        assertTrue(tv.sockets.first().closed)
+    }
+
+    @Test
+    fun `connects over a real socket with the token in the header`() {
+        val received = LinkedBlockingQueue<String>()
+        val server = MockWebServer()
+        server.enqueue(
+            MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) {
+                    webSocket.send("""{"e":"open","c":5}""")
+                }
+
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    received.add(text)
+                    webSocket.close(1000, null)
+                }
+            }),
+        )
+        server.start()
+        val storage = MapStorage()
+        val store = RemoteStore(storage)
+        val client = OkHttpClient()
+        val link = RemoteLink(
+            store = store,
+            requests = RemoteRequests(FakeData()),
+            tvName = "TV",
+            sessionValid = { true },
+            connector = client::newWebSocket,
+            control = { it.run() },
+            scheduler = FakeScheduler(),
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            baseUrl = server.url("/").toString().trimEnd('/'),
+        )
+
+        link.setForeground(true)
+        val frame = received.poll(5, TimeUnit.SECONDS)!!
+        val request = server.takeRequest()
+        link.setForeground(false)
+        server.shutdown()
+
+        assertEquals(5, RemoteJson.decodeFromString(TvFrame.serializer(), frame).c)
+        assertEquals("/api/ws/${store.room().id}?r=tv", request.path)
+        assertEquals("Bearer ${store.room().tvToken}", request.getHeader("Authorization"))
+    }
+}
