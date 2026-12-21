@@ -1,40 +1,43 @@
 package pub.tushflix.tvhome
 
-import android.util.Log
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import pub.tushflix.TushflixApp
 import pub.tushflix.data.DblayerStore
 import pub.tushflix.data.Prefetch
-import pub.tushflix.data.TokenStore
 import pub.tushflix.data.Ttl
 import pub.tushflix.data.homeFeeds
 import pub.tushflix.data.syncHomeFeed
+import pub.tushflix.ui.NEW_EPISODE_TABS
+import pub.tushflix.ui.syncStoredItem
 
 /**
- * Triggers of the home screen sync. The channels read the local store only; the lists in it are
+ * Triggers of the home screen sync. The rows read the local store only; the lists in it are
  * refreshed here by the owners in [Prefetch], then [HomeChannels.sync] publishes them.
  */
 object HomeChannelsSync {
-    private const val TAG = "HomeChannelsSync"
+    private const val PARALLEL_DETAILS = 2
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
     private var lastRunAt: Long? = null
 
+    /** A player screen is visible: no detail fetches then. */
+    @Volatile
+    var videoOnScreen = false
+
+    fun channels(app: TushflixApp) =
+        HomeChannels(app, app.localCatalog) { app.authRepository.getRefreshToken() != null }
+
     /** Publishes the stored lists now. A failure is logged, never thrown. */
-    suspend fun publish(app: TushflixApp, requestBrowsable: Boolean = false) {
+    suspend fun publish(app: TushflixApp) {
         synchronized(lock) { lastRunAt = System.currentTimeMillis() }
-        try {
-            HomeChannels(app, app.localCatalog, TokenStore(app)).sync(requestBrowsable)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "home channels sync failed", e)
-        }
+        HomeChannels.guardProvider("home sync") { channels(app).sync() }
     }
 
     /**
@@ -55,13 +58,36 @@ object HomeChannelsSync {
         }
     }
 
-    /** Periodic run: refresh the three source lists by ttl, then publish. */
+    fun afterSignIn(app: TushflixApp) {
+        HomeChannelsWorker.schedule(app)
+        scope.launch { refreshAndPublish(app) }
+    }
+
+    fun afterSignOut(app: TushflixApp) {
+        scope.launch { HomeChannels.guardProvider("home sign-out") { channels(app).clearPrograms() } }
+    }
+
+    /** Refreshes the source lists by ttl, then publishes. */
     suspend fun refreshAndPublish(app: TushflixApp) {
         DblayerStore.ready.await()
         Prefetch.syncHistoryFirstPage(app, Ttl.HISTORY)
         Prefetch.syncWatching(app, "serials", Ttl.WATCHING)
-        homeFeeds { app.apiClient.catalog }.firstOrNull { it.key == HomeChannels.FRESH_KEY }
-            ?.let { app.localCatalog.syncHomeFeed(it) }
+        val keys = HomeChannel.entries.flatMap(::channelSources).toSet()
+        homeFeeds { app.apiClient.catalog }.filter { it.key in keys }.forEach { app.localCatalog.syncHomeFeed(it) }
+        Prefetch.syncCatalog(app, POPULAR_SERIALS, Ttl.CATALOG)
+        Prefetch.syncCatalog(app, NEW_EPISODE_TABS.first().second, Ttl.CATALOG)
+        publish(app)
+    }
+
+    /** The periodic job only: fetches the item details for trailers and episode titles, then publishes. */
+    suspend fun refreshDetails(app: TushflixApp) {
+        val ids = HomeChannels.guardProvider("detail ids") { channels(app).detailIds() }.orEmpty()
+        for (batch in ids.chunked(PARALLEL_DETAILS)) {
+            if (videoOnScreen) break
+            coroutineScope {
+                batch.map { async { syncStoredItem(app.localCatalog, app.apiClient, it, Ttl.TRAILER) } }.awaitAll()
+            }
+        }
         publish(app)
     }
 }
