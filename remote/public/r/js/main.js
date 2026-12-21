@@ -19,6 +19,7 @@ const screens = {
   scan: [t.scanTitle, ''],
   off: [t.offTitle, t.offHint],
   lost: [t.lostTitle, t.lostHint],
+  silent: [t.silentTitle, t.silentHint],
   connecting: ['', ''],
 };
 

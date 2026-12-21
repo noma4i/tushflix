@@ -161,7 +161,7 @@ test('frames with a wrong direction, session, key or an old number are dropped',
 });
 
 test('a request fails on a TV error, after 35 s of silence and when the TV leaves', async (context) => {
-  const { link, socket } = await ready(context);
+  const { link, reach, socket } = await ready(context);
 
   const refused = link.request('item', { id: 9 });
   const { r } = await open(PHONE_KEY, ROOM, 'p2t', (await socket().next()).b);
@@ -175,6 +175,8 @@ test('a request fails on a TV error, after 35 s of silence and when the TV leave
   context.mock.timers.tick(30000);
   await assert.rejects(silent, { code: 'timeout' });
 
+  greet(socket(), 'sid2');
+  await reach('ready');
   const interrupted = link.request('item', { id: 9 });
   socket().deliver({ e: 'tv', on: false });
   await assert.rejects(interrupted, { code: 'offline' });
@@ -278,9 +280,9 @@ test('a socket that does not open is dropped at 6 s, the pause stops at 4 s and 
   await reach('ready');
 });
 
-test('a TV announced without a session drops the socket at 6 s', async (context) => {
+test('a TV announced without a session is silent at 6 s, and stays so over the next attempts', async (context) => {
   context.mock.timers.enable({ apis: ['setTimeout'] });
-  const { link, socket } = setup(PAIRING);
+  const { link, reach, socket } = setup(PAIRING);
   link.start(null);
   socket().deliver({ e: 'hello', c: 1, tv: true });
   await flush();
@@ -288,8 +290,88 @@ test('a TV announced without a session drops the socket at 6 s', async (context)
   context.mock.timers.tick(5999);
   assert.equal(link.state, 'connecting');
   context.mock.timers.tick(1);
+  assert.equal(link.state, 'silent');
 
-  assert.equal(link.state, 'lost');
+  context.mock.timers.tick(1000);
+  assert.equal(MockSocket.all.length, 2);
+  socket().deliver({ e: 'hello', c: 2, tv: true });
+  await flush();
+  assert.equal(link.state, 'silent');
+  socket().deliver({ h: 'sid1' });
+  await reach('ready');
+});
+
+test('12 s without a TV frame shows a silent TV, and a returned TV gets the list request again', async (context) => {
+  const { link, reach, socket } = await ready(context);
+  const list = link.request('list', { src: 'hot', page: 1 });
+  const { r } = await sentBy(socket());
+  context.mock.timers.tick(5000);
+  socket().onmessage({ data: 'pong' });
+  await flush();
+
+  context.mock.timers.tick(6999);
+  assert.equal(link.state, 'ready');
+  context.mock.timers.tick(1);
+  assert.equal(link.state, 'silent');
+
+  socket().deliver({ e: 'tv', on: true });
+  socket().deliver({ h: 'sid2' });
+  await reach('ready');
+  assert.deepEqual(await sentBy(socket()), { s: 'sid2', n: 1, m: 'list', r, src: 'hot', page: 1 });
+  await fromTv(socket(), PHONE_KEY, { s: 'sid2', n: 1, m: 'ok', r, d: 'back' });
+  assert.equal(await list, 'back');
+  assert.equal(MockSocket.all.length, 1);
+});
+
+test('every TV frame restarts the 12 s, and an answer in time changes no state', async (context) => {
+  const { link, hooks, socket } = await ready(context);
+  const states = [];
+  hooks.onState = (state) => states.push(state);
+  const first = link.request('item', { id: 9 });
+  const { r } = await sentBy(socket());
+  const second = link.request('item', { id: 10 });
+  const next = await sentBy(socket());
+
+  context.mock.timers.tick(5000);
+  socket().onmessage({ data: 'pong' });
+  await flush();
+  context.mock.timers.tick(4000);
+  await fromTv(socket(), PHONE_KEY, { s: 'sid1', n: 1, m: 'ok', r, d: 'one' });
+  assert.equal(await first, 'one');
+  context.mock.timers.tick(11000);
+  await fromTv(socket(), PHONE_KEY, { s: 'sid1', n: 2, m: 'ok', r: next.r, d: 'two' });
+  assert.equal(await second, 'two');
+  context.mock.timers.tick(9000);
+
+  assert.deepEqual(states, []);
+});
+
+test('a late answer ends the silent state, a TV silent for 30 s gets a new socket', async (context) => {
+  const { link, reach, socket } = await ready(context);
+  const slow = link.request('item', { id: 9 });
+  const { r } = await sentBy(socket());
+  context.mock.timers.tick(5000);
+  socket().onmessage({ data: 'pong' });
+  await flush();
+  context.mock.timers.tick(7000);
+  assert.equal(link.state, 'silent');
+  await fromTv(socket(), PHONE_KEY, { s: 'sid1', n: 1, m: 'ok', r, d: 'late' });
+  assert.equal(await slow, 'late');
+  assert.equal(link.state, 'ready');
+
+  link.request('bookmarks').catch(() => {});
+  await sentBy(socket());
+  context.mock.timers.tick(5000);
+  socket().onmessage({ data: 'pong' });
+  await flush();
+  context.mock.timers.tick(7000);
+  assert.equal(link.state, 'silent');
+  context.mock.timers.tick(17999);
+  assert.equal(MockSocket.all.length, 1);
+  context.mock.timers.tick(1);
+  assert.deepEqual([link.state, MockSocket.all.length], ['silent', 2]);
+  socket().deliver({ e: 'hello', c: 2, tv: false });
+  await reach('off');
 });
 
 test('a silent request on a dead socket pings, reconnects and is sent again, play is not', async (context) => {

@@ -6,6 +6,9 @@ const PING_EVERY = 25000;
 const PONG_WAIT = 3000;
 const SILENCE_LIMIT = 5000;
 const CONNECT_LIMIT = 6000;
+const TV_SILENCE = 12000;
+// The TV answers within 30 s (P5): until then a silent session is kept for a late answer.
+const TV_ANSWER_LIMIT = 30000;
 // Retries run only while the page is visible, so the pause stays short.
 const BACKOFF = [1000, 2000, 4000];
 const SOCKET_OPEN = 1;
@@ -21,7 +24,7 @@ export class RemoteError extends Error {
 
 /**
  * Phone side of protocol v1. States: scan (no valid code), connecting, off (the server says the TV is absent),
- * lost (the socket did not open or closed), ready.
+ * lost (the socket did not open or closed), silent (the socket works, the TV gives no session or answer), ready.
  */
 export class Link {
   state = 'connecting';
@@ -42,6 +45,7 @@ export class Link {
   #pongTimer;
   #pairTimer;
   #limitTimer;
+  #silenceTimer;
 
   constructor({ store, name, url, WebSocket, document, onState, onCodeUsed }) {
     this.#deps = { store, name, url, WebSocket, document, onState, onCodeUsed };
@@ -88,7 +92,31 @@ export class Link {
   #send(request) {
     clearTimeout(request.check);
     request.check = setTimeout(() => this.#ping(), SILENCE_LIMIT);
+    if (this.#silenceTimer === undefined) this.#watch();
     this.#post(request.message);
+  }
+
+  /** While a request waits, the TV has 12 s to send its next frame. */
+  #watch() {
+    clearTimeout(this.#silenceTimer);
+    this.#silenceTimer = undefined;
+    if (this.#sid && this.#pending.size) this.#silenceTimer = setTimeout(() => this.#tvSilent(), TV_SILENCE);
+  }
+
+  /** The session stays for a late answer; after that a new socket asks the server about the TV. */
+  #tvSilent() {
+    this.#silenceTimer = undefined;
+    this.#setState('silent');
+    this.#limit(() => this.#lost({ atOnce: true, state: 'silent' }), TV_ANSWER_LIMIT - TV_SILENCE);
+  }
+
+  /** Any frame of the TV shows that it lives. */
+  #heard() {
+    if (!this.#sid) return;
+    this.#watch();
+    if (this.state !== 'silent') return;
+    clearTimeout(this.#limitTimer);
+    this.#setState('ready');
   }
 
   #credentials() {
@@ -132,9 +160,9 @@ export class Link {
   }
 
   /** Time for the next step towards a session: the open socket, then `h` or the news that the TV is absent. */
-  #limit() {
+  #limit(expired = () => this.#lost(), wait = CONNECT_LIMIT) {
     clearTimeout(this.#limitTimer);
-    this.#limitTimer = setTimeout(() => this.#lost(), CONNECT_LIMIT);
+    this.#limitTimer = setTimeout(expired, wait);
   }
 
   #disconnect() {
@@ -149,9 +177,9 @@ export class Link {
     this.#endSession();
   }
 
-  #lost({ atOnce = false } = {}) {
+  #lost({ atOnce = false, state = 'lost' } = {}) {
     this.#disconnect();
-    this.#setState('lost');
+    this.#setState(state);
     if (this.#deps.document.hidden) return;
     if (atOnce) return this.#connect();
     const delay = BACKOFF[Math.min(this.#attempt++, BACKOFF.length - 1)];
@@ -196,24 +224,30 @@ export class Link {
       this.#attempt = 0;
       this.#awaitSession(frame.tv);
     } else if (frame.e === 'tv') {
+      // A TV that left fails every request; one that came back gets the repeatable ones again.
       this.#endSession();
-      this.#reject();
+      if (!frame.on) this.#reject();
       this.#awaitSession(frame.on);
     } else if (frame.e === 'unknown') {
-      if (this.#code) return;
+      if (this.#code) return this.#heard();
       this.#deps.store.clear();
       this.#halt();
     } else if (frame.h) {
       this.#beginSession(frame.h);
     } else if (frame.b && this.#sid) {
+      this.#heard();
       await this.#unseal(socket, frame.b);
     }
   }
 
+  /** A silent TV stays silent until its session comes. */
   #awaitSession(tvPresent) {
-    if (tvPresent) this.#limit();
-    else clearTimeout(this.#limitTimer);
-    this.#setState(tvPresent ? 'connecting' : 'off');
+    if (!tvPresent) {
+      clearTimeout(this.#limitTimer);
+      return this.#setState('off');
+    }
+    this.#limit(() => this.#lost({ state: 'silent' }));
+    if (this.state !== 'silent') this.#setState('connecting');
   }
 
   #beginSession(sid) {
@@ -232,6 +266,7 @@ export class Link {
     this.#sid = null;
     clearTimeout(this.#pairTimer);
     this.#reject((request) => !REPEATABLE.has(request.message.m));
+    this.#watch();
   }
 
   #reject(which = () => true) {
@@ -289,6 +324,7 @@ export class Link {
       clearTimeout(request.timer);
       clearTimeout(request.check);
       this.#pending.delete(id);
+      if (!this.#pending.size) this.#watch();
     }
     return request;
   }
