@@ -98,6 +98,19 @@ class RemoteLinkTest {
     }
 
     @Test
+    fun `settings see the switch and the count of remembered phones`() {
+        val tv = Harness().start()
+        tv.pair(1)
+        assertEquals(true to 1, tv.link.enabled.value to tv.link.storedPhones.value)
+
+        tv.link.forgetPhones()
+        assertEquals(true to 0, tv.link.enabled.value to tv.link.storedPhones.value)
+
+        tv.link.disable()
+        assertEquals(false to 0, tv.link.enabled.value to tv.link.storedPhones.value)
+    }
+
+    @Test
     fun `a lost socket is opened again after a growing delay, never in the background`() {
         val tv = Harness().start()
         tv.socket.listener.onFailure(tv.socket, RuntimeException(), null)

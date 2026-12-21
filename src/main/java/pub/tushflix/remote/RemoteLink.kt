@@ -67,6 +67,12 @@ class RemoteLink(
     private val pairKey = RemoteCrypto.bytes(RemoteCrypto.KEY_BYTES)
     private val mutableState = MutableStateFlow<RemoteState>(RemoteState.Off)
     val state: StateFlow<RemoteState> = mutableState.asStateFlow()
+    private val mutableEnabled = MutableStateFlow(true)
+    private val mutableStoredPhones = MutableStateFlow(0)
+
+    /** The stored on/off switch and count of remembered phones, for Settings. */
+    val enabled: StateFlow<Boolean> = mutableEnabled.asStateFlow()
+    val storedPhones: StateFlow<Int> = mutableStoredPhones.asStateFlow()
 
     @Volatile
     private var foreground = false
@@ -119,6 +125,8 @@ class RemoteLink(
     }
 
     private fun reconcile() {
+        mutableEnabled.value = store.enabled
+        mutableStoredPhones.value = store.phones().size
         if (!foreground || !store.enabled || !sessionValid()) {
             drop()
             mutableState.value = RemoteState.Off
@@ -278,6 +286,7 @@ class RemoteLink(
 
     private fun pair(cid: Int, session: Session, name: String) {
         val phone = store.addPhone(name)
+        mutableStoredPhones.value = store.phones().size
         session.phoneId = phone.id
         sendBox(cid, session, pairKey, "paired") {
             put("id", phone.id)

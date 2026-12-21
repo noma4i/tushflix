@@ -2,9 +2,11 @@ package pub.tushflix.ui
 
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
@@ -58,6 +60,8 @@ internal class RemoteCorner(
     init {
         listOf(smallFrame, phone).forEach { view ->
             view.setOnClickListener { open() }
+            // A click listener alone makes a view focusable.
+            view.isFocusable = false
             view.setOnFocusChangeListener { _, focused -> if (!focused) view.isFocusable = false }
         }
         button.setOnClickListener { disconnect() }
@@ -207,7 +211,10 @@ internal class RemoteCorner(
         val view = pill.create(parent)
         val label = activity.getString(R.string.remote_phone_description)
         pill.bind(view, PillModel("remote", R.drawable.ic_remote_phone, label, style = PillStyle.ICON))
-        view.updateLayoutParams<ViewGroup.MarginLayoutParams> { marginEnd = 0 }
+        view.updateLayoutParams<FrameLayout.LayoutParams> {
+            marginEnd = 0
+            gravity = Gravity.END
+        }
         view.isFocusable = false
         view.isFocusableInTouchMode = false
         view.visibility = View.INVISIBLE
