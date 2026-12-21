@@ -76,6 +76,22 @@
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_lg"
+        android:layout_marginBottom="@dimen/space_sm"
+        android:text="@string/update_section"
+        android:textColor="@color/tushflix_text"
+        android:textSize="@dimen/text_row_header"
+        android:textStyle="bold" />
+
+    <LinearLayout
+        android:id="@+id/settings_update_rows"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+
     <LinearLayout
         android:id="@+id/settings_device_rows"
         android:layout_width="match_parent"

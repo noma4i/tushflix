@@ -17,6 +17,8 @@ import com.airbnb.lottie.LottieAnimationView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,7 +50,15 @@ internal class RemoteOverlay(
     private var largeJob: Job? = null
     private var closeJob: Job? = null
     private var confirm: AlertDialog? = null
-    private var overlayOpen = false
+    private val opened = MutableStateFlow(false)
+
+    /** True while the large QR covers Home. */
+    val isOpen: StateFlow<Boolean> get() = opened
+    private var overlayOpen: Boolean
+        get() = opened.value
+        set(value) {
+            opened.value = value
+        }
 
     /** Null until the open overlay sees a connection. */
     private var fewestPhones: Int? = null

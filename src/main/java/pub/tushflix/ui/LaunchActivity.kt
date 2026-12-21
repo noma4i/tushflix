@@ -66,6 +66,7 @@ class LaunchActivity : androidx.appcompat.app.AppCompatActivity() {
                 // so BACK from the player is the item page.
                 val stack = mutableListOf(root, Intent(this, InfoActivity::class.java).putExtra("item_id", link.itemId))
                 link.playMediaId?.let { mediaId ->
+                    root.putExtra(RootActivity.EXTRA_CHECK_UPDATE, false)
                     stack += Intent(this, PlayerActivity::class.java)
                         .putExtra("item_id", link.itemId)
                         .putExtra("video_id", mediaId)

@@ -132,6 +132,7 @@ class SettingsActivity : TushflixActivity() {
         findViewById<Button>(R.id.settings_logout).setOnClickListener { leaveToActivation() }
         findViewById<View>(R.id.settings_unlink).setOnClickListener { confirmUnlink() }
 
+        UpdateSettings(this, findViewById(R.id.settings_update_rows))
         RemoteSettings(this, findViewById(R.id.settings_remote_rows))
         HomeScreenSettings(this, findViewById(R.id.settings_home_rows))
         cache = CacheSection(this,findViewById(R.id.settings_cache_rows)).also { it.build() }

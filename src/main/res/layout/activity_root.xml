@@ -146,4 +146,6 @@
         android:layout_gravity="start" />
 
     <include layout="@layout/remote_overlay" />
+
+    <include layout="@layout/update_window" />
 </FrameLayout>

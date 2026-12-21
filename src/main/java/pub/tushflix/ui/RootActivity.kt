@@ -36,6 +36,7 @@ class RootActivity : TushflixActivity() {
     private lateinit var heroPlot: TextView
     private lateinit var rail: NavRail
     private lateinit var remoteOverlay: RemoteOverlay
+    private lateinit var updateWindow: UpdateWindow
 
     private lateinit var channelVisibility: ChannelVisibility
 
@@ -62,6 +63,14 @@ class RootActivity : TushflixActivity() {
         rail = findViewById(R.id.nav_rail)
         rail.bindOverlay(findViewById(R.id.nav_dim), findViewById(R.id.nav_shadow))
         remoteOverlay = RemoteOverlay(this, rail)
+        // The rail is last: the window asks it whether it had the focus.
+        updateWindow = UpdateWindow(this, remoteOverlay.isOpen, listOf(findViewById(R.id.rows_container), rail)) { railHadFocus ->
+            if (railHadFocus) rail.focusHome() else rowsFragment()?.restoreFocus()
+        }
+        // U1: once per start of Home, after its own start work; a play link asks for no check.
+        if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_CHECK_UPDATE, true)) {
+            (application as TushflixApp).updates.onHomeStart()
+        }
         channelVisibility = ChannelVisibility(this)
         if (savedInstanceState == null) {
             supportFragmentManager.beginTransaction()
@@ -79,6 +88,7 @@ class RootActivity : TushflixActivity() {
         super.onResume()
         rail.settle()
         refreshWatchingBadge()
+        (application as TushflixApp).updates.onReturn()
     }
 
     /** Sums the `new` counters of the subscribed serials into the rail badge; a failed request keeps the last value. */
@@ -164,6 +174,7 @@ class RootActivity : TushflixActivity() {
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode in DPAD_KEYS) userMoved = true
         // First: the remote overlay keeps every key, search included, away from Home.
         if (remoteOverlay.handleKey(event)) return true
+        if (updateWindow.handleKey(event)) return true
         if (handleSearchKey(event)) return true
         if (event.action == KeyEvent.ACTION_DOWN) {
             val rows = rowsFragment()
@@ -181,7 +192,9 @@ class RootActivity : TushflixActivity() {
         return super.dispatchKeyEvent(event)
     }
 
-    private companion object {
+    internal companion object {
+        /** Intent extra of the launcher: false = the app was opened to play, no update check. */
+        const val EXTRA_CHECK_UPDATE = "check_update"
         const val TAG = "TushflixRoot"
         const val HERO_DEBOUNCE_MS = 500L
         const val BACKDROP_FADE_MS = 300
