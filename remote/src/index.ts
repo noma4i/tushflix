@@ -1,4 +1,5 @@
 import type { Room } from "./room";
+import { stars } from "./stars";
 
 export { Room } from "./room";
 
@@ -15,6 +16,7 @@ const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname === "/api/stars") return stars(request);
     const room = SOCKET_PATH.exec(url.pathname)?.[1];
     const role = url.searchParams.get("r");
     if (!room || (role !== "tv" && role !== "phone")) return new Response(null, { status: 404 });
