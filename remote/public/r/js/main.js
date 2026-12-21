@@ -1,7 +1,7 @@
 import t from './config/locales/ru.js';
 import { Link } from './link.js';
 import { createNav } from './nav.js';
-import { createStore, parseCode } from './store.js';
+import { createStore, deviceName, identityHash, parseCode, parseIdentity, startRule } from './store.js';
 import { failure } from './views/dom.js';
 import { folderView } from './views/folder.js';
 import { homeView } from './views/home.js';
@@ -82,26 +82,56 @@ function guarded(factory) {
   };
 }
 
+/** A browser that blocks the storage of the site throws on the first touch of it. */
+function siteStorage() {
+  try {
+    return localStorage;
+  } catch {
+    return null;
+  }
+}
+
+const store = createStore(siteStorage());
+
+/** The address carries the identity of this phone, so a bookmark or a home screen icon connects by itself. */
+function writeAddress() {
+  const identity = store.load();
+  history.replaceState(history.state, '', location.pathname + (identity ? identityHash(identity) : ''));
+}
+
+function follow({ code, identity }) {
+  if (identity) {
+    store.save(identity);
+    writeAddress();
+  }
+  link.start(code ?? null);
+}
+
 const link = new Link({
-  store: createStore(localStorage),
-  name: /iPhone|iPad|Android/.exec(navigator.userAgent)?.[0] ?? 'Browser',
+  store,
+  name: deviceName(navigator.userAgent),
   url: (room) => `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/ws/${room}?r=phone`,
   WebSocket,
   document,
   onState: showState,
-  onCodeUsed: () => history.replaceState(history.state, '', location.pathname),
+  onIdentity: writeAddress,
 });
 const views = { home: homeView, search: searchView, folder: folderView, item: itemView };
 nav = createNav(app, Object.fromEntries(Object.entries(views).map(([name, view]) => [name, guarded(view)])), { link });
 
-// A new scan in an open tab changes only the fragment, so the page does not reload.
+// A new scan or a bookmark opened in this tab changes only the fragment, so the page does not reload.
 addEventListener('hashchange', () => {
+  // Back and forward reach entries of this page, which may hold an older address: the current one stays.
+  if (history.state?.i !== undefined) return writeAddress();
+  nav.adopt();
   const code = parseCode(location.hash);
-  if (code) link.start(code);
+  const identity = parseIdentity(location.hash);
+  if (code || identity) follow({ code, identity });
+  else writeAddress();
 });
 
 addEventListener('pagehide', () => link.suspend());
 addEventListener('pageshow', () => link.resume());
 
 showState(link.state);
-link.start(parseCode(location.hash));
+follow(startRule(location.hash, store));

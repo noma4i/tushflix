@@ -2,8 +2,13 @@
 export function createNav(container, factories, context) {
   const views = new Map();
   let current;
+  let shown;
 
   const nav = {
+    /** A new address typed or scanned into the open tab makes an entry without a route: it takes the shown one. */
+    adopt() {
+      if (shown && history.state?.i === undefined) history.replaceState(shown, '');
+    },
     go(route) {
       const i = history.state.i + 1;
       for (const [index, view] of views) {
@@ -39,6 +44,7 @@ export function createNav(container, factories, context) {
 
   function show() {
     const route = history.state;
+    shown = route;
     if (current) current.scroll = scrollY;
     let view = views.get(route.i);
     if (view && (view.name !== route.v || view.id !== route.id)) {

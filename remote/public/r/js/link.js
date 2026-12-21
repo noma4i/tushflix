@@ -47,8 +47,8 @@ export class Link {
   #limitTimer;
   #silenceTimer;
 
-  constructor({ store, name, url, WebSocket, document, onState, onCodeUsed }) {
-    this.#deps = { store, name, url, WebSocket, document, onState, onCodeUsed };
+  constructor({ store, name, url, WebSocket, document, onState, onIdentity }) {
+    this.#deps = { store, name, url, WebSocket, document, onState, onIdentity };
     document.addEventListener('visibilitychange', () => this.#visibilityChanged());
   }
 
@@ -231,6 +231,7 @@ export class Link {
     } else if (frame.e === 'unknown') {
       if (this.#code) return this.#heard();
       this.#deps.store.clear();
+      this.#deps.onIdentity();
       this.#halt();
     } else if (frame.h) {
       this.#beginSession(frame.h);
@@ -277,7 +278,7 @@ export class Link {
 
   #pairingFailed() {
     if (!this.#deps.store.load()) return this.#halt();
-    this.#deps.onCodeUsed();
+    this.#deps.onIdentity();
     this.start(null);
   }
 
@@ -309,7 +310,7 @@ export class Link {
       clearTimeout(this.#pairTimer);
       this.#deps.store.save({ room: this.#code.room, id: message.id, key: message.key, tv: message.tv });
       this.#code = null;
-      this.#deps.onCodeUsed();
+      this.#deps.onIdentity();
       this.#becomeReady();
     } else if (message.m === 'ok') {
       this.#settle(message.r)?.resolve(message.d);
