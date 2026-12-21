@@ -32,9 +32,32 @@ code { font-size: 0.9em; }
 section.wrap { padding-top: 5rem; }
 
 .hero { display: grid; gap: 2.5rem; align-items: center; padding-top: 2.5rem; }
-.can { width: 8rem; height: 7.7rem; object-fit: contain; }
-h1 { margin-top: 1rem; }
-.wordmark { width: min(24rem, 100%); }
+.hero > div:first-child { container-type: inline-size; }
+
+/*
+  Lockup: the can left of the name. --h = letter height, --u = one unit of the 200x192 can canvas.
+  The drawn body (x 64..136, y 75..140) is 1.5 letters high; its margin box is what gets centered.
+  The box cuts the empty canvas around the drawing (x 64..145, y 35..141).
+*/
+.lockup {
+  --h: min(14.5cqi, 4rem);
+  --u: calc(var(--h) * 1.5 / 65);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--h) * 0.35);
+  padding-top: calc(38 * var(--u));
+  margin-bottom: calc(var(--h) * 0.5);
+}
+.can-box {
+  flex: none;
+  width: calc(81 * var(--u));
+  height: calc(106 * var(--u));
+  margin: calc(-39 * var(--u)) calc(-9 * var(--u)) calc(-1 * var(--u)) 0;
+  overflow: hidden;
+}
+.can { width: calc(200 * var(--u)); height: calc(192 * var(--u)); max-width: none; margin: calc(-35 * var(--u)) 0 0 calc(-64 * var(--u)); }
+h1 { margin: 0; }
+.wordmark { height: var(--h); width: auto; max-width: none; }
 .slogan { color: var(--cream); font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.2; }
 .lead { max-width: 30rem; }
 .note, footer { color: var(--muted); font-size: 0.95rem; }
@@ -52,8 +75,8 @@ h1 { margin-top: 1rem; }
 .button:hover { border-color: var(--cream); }
 .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 
-/* Out of the flow, so the hero keeps its place; the left edge stays clear of the 8rem can. */
-.corner { position: absolute; top: 0.25rem; right: 0.75rem; left: 9.5rem; display: grid; justify-items: end; gap: 0.25rem; }
+/* Out of the flow, so the hero keeps its place. */
+.corner { position: absolute; top: 0.25rem; right: 0.75rem; display: grid; justify-items: end; gap: 0.25rem; }
 .repo { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0.75rem; font-size: 0.875rem; }
 .guide { display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: 0.25em; margin: 0; color: var(--muted); font-size: 0.6875rem; line-height: 1.3; }
 .guide span { white-space: nowrap; }
@@ -102,6 +125,11 @@ footer a { display: inline-block; padding-block: 0.25rem; }
   .feature:nth-of-type(even) .feature-text { order: 2; }
   .remote-screens { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3rem; }
   .steps { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+}
+
+/* The still picture is the icon (viewBox 285 26 423 552): same body height and center. */
+@media (prefers-reduced-motion: reduce) {
+  .can { width: calc(78.1 * var(--u)); height: calc(101.9 * var(--u)); margin: calc(5.1 * var(--u)) 0 0; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
