@@ -54,7 +54,6 @@
     <string name="back">Назад</string>
     <string name="play">Смотреть</string>
     <string name="pause">Пауза</string>
-    <string name="next_episode">Следующий эпизод</string>
     <string name="trailer_button">Трейлер</string>
     <string name="watchlist_add">Буду смотреть</string>
     <string name="watchlist_remove">Не смотреть</string>
@@ -188,6 +187,8 @@
     <string name="update_download_failed">Не удалось скачать</string>
     <string name="update_corrupt">Файл обновления повреждён</string>
     <string name="update_install_failed">Не удалось установить</string>
+    <string name="settings_player">Плеер</string>
+    <string name="settings_next_episode">Включать следующую серию</string>
     <string name="update_section">Обновления</string>
     <string name="update_check_on_start">Проверять при запуске</string>
     <string name="update_check_now">Проверить сейчас</string>

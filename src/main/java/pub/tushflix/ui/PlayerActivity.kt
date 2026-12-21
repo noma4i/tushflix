@@ -147,6 +147,13 @@ class PlayerActivity : TushflixActivity() {
     private var panelPage = PanelPage.AUDIO
     private var controllerShown = false
     private val startOverlay = StartOverlay()
+
+    /** W4.7.13: the latest stored row of the item, the gate to the next episode and the picks it keeps. */
+    private var loadedItem: Item? = null
+    private val nextEpisode = NextEpisodeGate()
+    private val playerPrefs by lazy { PlayerPrefs(this) }
+    private var picks = ViewerPicks()
+    private var picksPending = false
     private var audioButton: View? = null
     private var subtitlesButton: View? = null
     private var qualityButton: View? = null
@@ -197,6 +204,9 @@ class PlayerActivity : TushflixActivity() {
         setIntent(intent)
         player?.pause()
         releasePlayer()
+        loadedItem = null
+        picks = ViewerPicks()
+        picksPending = false
         rememberedPositionMs = null
         playWhenReadyAtStop = null
         waitingForNetwork = false
@@ -227,6 +237,7 @@ class PlayerActivity : TushflixActivity() {
                     waitingForNetwork = false
                 }
             }
+            onPlaybackComplete = ::playNextEpisode
             initialize()
         }
         binding.playerView.player = player?.getPlayer()
@@ -275,6 +286,7 @@ class PlayerActivity : TushflixActivity() {
         loadJob = lifecycleScope.launch {
             var started = false
             val synced = collectStoredRow(this, app.localCatalog, app.apiClient, itemId, Ttl.STREAM_URLS) { item, fetchedAt ->
+                loadedItem = item
                 if (shouldStartPlayback(started, item, fetchedAt, System.currentTimeMillis())) {
                     started = true
                     startPlayback(item)
@@ -328,6 +340,7 @@ class PlayerActivity : TushflixActivity() {
         }
 
         holdOverlay()
+        nextEpisode.started(media.id)
         player?.play(
             TushflixPlayer.PlaybackItem(
                 itemId = item.id ?: 0,
@@ -339,6 +352,56 @@ class PlayerActivity : TushflixActivity() {
             startPositionMs = resumePositionMs(takeRememberedPosition(), media.watching?.time, media.duration),
             playWhenReady = shouldResumeAfterStop(playWhenReadyAtStop),
         )
+    }
+
+    /**
+     * W4.7.13: STATE_ENDED of an episode starts the next one in the same player. The ended one has already
+     * reported its position. The new video_id goes into the intent, so a later re-create continues with it.
+     */
+    private fun playNextEpisode() {
+        val next = nextEpisode.ended(loadedItem, playerPrefs.nextEpisode, stopped) ?: return
+        val videoId = next.media?.id ?: return
+        intent.putExtra("video_id", videoId)
+        rememberedPositionMs = null
+        playWhenReadyAtStop = null
+        closeTrackPanel()
+        holdOverlay()
+        player?.unload()
+        player?.getPlayer()?.let { p ->
+            p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().clearOverrides().build()
+        }
+        picksPending = true
+        episodeLine(next.season?.number, next.media.number, null) { season, number ->
+            getString(R.string.episode_info_label, season, number)
+        }?.let(::showNotice)
+        loadAndPlay(intent.getIntExtra("item_id", 0))
+    }
+
+    /** The picks of the viewer, applied once to the tracks of the next episode. */
+    private fun applyPicks(p: Player) {
+        if (!picksPending || p.currentTracks.groups.isEmpty()) return
+        picksPending = false
+        val options = readTrackOptions(p)
+        fun apply(pick: TrackTag, rows: List<LabeledOption>, tag: (LabeledOption) -> TrackTag) {
+            val row = matchTrack(pick, rows.map(tag))?.let(rows::get) ?: return
+            overrideTrack(p, row.group, row.index)
+        }
+        picks.audio?.let { apply(it, options.audio, ::audioTag) }
+        picks.text?.let { pick ->
+            if (pick.label == null) disableSubtitles(p) else apply(TrackTag(pick.label), options.text) { TrackTag(it.label) }
+        }
+        picks.quality?.let { apply(TrackTag(it), options.video) { row -> TrackTag(qualityClass(row.label)) } }
+    }
+
+    private fun audioTag(option: LabeledOption): TrackTag {
+        val format = option.group.getTrackFormat(option.index)
+        return TrackTag(option.label, format.language, format.channelCount)
+    }
+
+    private fun disableSubtitles(p: Player) {
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+            .build()
     }
 
     /** W4.7.9: before the first READY of a media only the loader shows; Media3 must not auto-show the controller. */
@@ -468,6 +531,8 @@ class PlayerActivity : TushflixActivity() {
         HomeChannelsSync.videoOnScreen = false
         syncLoader()
         unregisterNetworkCallback()
+        // The next episode has not reached the player yet: a stopped screen starts nothing, onStart builds anew.
+        val betweenEpisodes = nextEpisode.advanced && player?.getPlayer()?.mediaItemCount == 0
         player?.let { current ->
             rememberedPositionMs = current.getPlayer()?.currentPosition ?: rememberedPositionMs
             playWhenReadyAtStop = current.getPlayer()?.playWhenReady ?: playWhenReadyAtStop
@@ -484,6 +549,11 @@ class PlayerActivity : TushflixActivity() {
                 }
             }
         }
+        if (betweenEpisodes) {
+            rememberedPositionMs = null
+            playWhenReadyAtStop = null
+            releasePlayer()
+        }
         super.onStop()
     }
 
@@ -494,6 +564,7 @@ class PlayerActivity : TushflixActivity() {
         closeTrackPanel()
         player?.release()
         player = null
+        nextEpisode.reset()
         binding.playerView.player = null
         syncLoader()
     }
@@ -609,7 +680,10 @@ class PlayerActivity : TushflixActivity() {
                 if (playbackState == Player.STATE_READY) releaseOverlay()
                 syncLoader()
             }
-            override fun onTracksChanged(tracks: Tracks) = refreshPills()
+            override fun onTracksChanged(tracks: Tracks) {
+                applyPicks(p)
+                refreshPills()
+            }
             override fun onTrackSelectionParametersChanged(parameters: androidx.media3.common.TrackSelectionParameters) = refreshPills()
         })
         refreshPills()
@@ -856,26 +930,35 @@ class PlayerActivity : TushflixActivity() {
 
         when (panelPage) {
             PanelPage.AUDIO -> options.audio.forEach { option ->
-                addRow(TrackKind.AUDIO, option.label, option.selected) { overrideTrack(p, option.group, option.index) }
+                addRow(TrackKind.AUDIO, option.label, option.selected) {
+                    picks = picks.copy(audio = audioTag(option))
+                    overrideTrack(p, option.group, option.index)
+                }
             }
             PanelPage.SUBTITLES -> {
                 addRow(TrackKind.TEXT, getString(R.string.settings_off), options.textOff) {
-                    p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
-                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                        .build()
+                    picks = picks.copy(text = TextPick(null))
+                    disableSubtitles(p)
                 }
                 options.text.forEach { option ->
-                    addRow(TrackKind.TEXT, option.label, option.selected) { overrideTrack(p, option.group, option.index) }
+                    addRow(TrackKind.TEXT, option.label, option.selected) {
+                        picks = picks.copy(text = TextPick(option.label))
+                        overrideTrack(p, option.group, option.index)
+                    }
                 }
             }
             PanelPage.QUALITY -> {
                 addRow(TrackKind.VIDEO, getString(R.string.player_auto), !options.videoOverridden) {
+                    picks = picks.copy(quality = null)
                     p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                         .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
                         .build()
                 }
                 options.video.forEach { option ->
-                    addRow(TrackKind.VIDEO, option.label, option.selected) { overrideTrack(p, option.group, option.index) }
+                    addRow(TrackKind.VIDEO, option.label, option.selected) {
+                        picks = picks.copy(quality = qualityClass(option.label))
+                        overrideTrack(p, option.group, option.index)
+                    }
                 }
             }
         }

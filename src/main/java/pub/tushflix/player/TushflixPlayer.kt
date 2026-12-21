@@ -167,9 +167,6 @@ class TushflixPlayer(
     }
 
     fun play(metadata: PlaybackItem, streamUrls: StreamUrls, preferredType: String = "hls4", startPositionMs: Long? = null, playWhenReady: Boolean = true) {
-        currentItem = metadata
-        lastReportedPosition = 0L
-
         val url = selectUrl(streamUrls, preferredType)
         if (url == null) {
             onError?.invoke(IllegalStateException("No available stream URLs for type $preferredType"))
@@ -191,6 +188,9 @@ class TushflixPlayer(
                 return@launch
             }
             android.util.Log.i(TAG, "stream route: proxy=${isProxyUrl(resolved)}")
+            // Named only with its media in the player, so no report pairs these ids with another position.
+            currentItem = metadata
+            lastReportedPosition = 0L
             player?.setMediaItem(MediaItem.fromUri(resolved), startPositionFor(startPositionMs))
             player?.prepare()
             player?.playWhenReady = playWhenReady
@@ -207,6 +207,17 @@ class TushflixPlayer(
             "http" -> streamUrls.http.nonEmpty() ?: streamUrls.hls4.nonEmpty()
             else -> streamUrls.hls4.nonEmpty() ?: streamUrls.hls.nonEmpty()
         }
+    }
+
+    /** Drops the ended media before the next one: nothing more is reported for it and its position is gone. */
+    fun unload() {
+        playJob?.cancel()
+        playJob = null
+        reportingJob?.cancel()
+        reportingJob = null
+        currentItem = null
+        player?.stop()
+        player?.clearMediaItems()
     }
 
     fun pause() {
