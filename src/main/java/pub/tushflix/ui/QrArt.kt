@@ -7,13 +7,11 @@ import android.graphics.Paint
 import android.graphics.RectF
 import androidx.core.content.ContextCompat
 import pub.tushflix.R
+import kotlin.math.roundToInt
 
 private const val PLATE_CORNER_DP = 16f
 private const val FINDER_CORNER_MODULES = 2f
 private const val FINDER_CENTER_CORNER_MODULES = 1f
-
-/** Height of the brand mark in pad sides: its diagonal then stays inside the round pad. */
-private const val MARK_HEIGHT = 0.78f
 
 /**
  * The branded QR of [text] (spec 12 P3) on a cream plate of [side] pixels, whole pixels per module;
@@ -57,19 +55,20 @@ internal fun qrBitmap(context: Context, text: String, side: Int): Bitmap? {
         val center = RectF(left + 2, top + 2, left + finder.side - 2, top + finder.side - 2)
         canvas.drawRoundRect(center, FINDER_CENTER_CORNER_MODULES, FINDER_CENTER_CORNER_MODULES, paint)
     }
-    val middle = qr.size / 2f
-    // Dark pad with a cream rim: the steam and the lid of the mark are cream.
+    // Dark tile like the app icon: the steam and the lid of the mark are cream.
     color(R.color.tushflix_background)
-    canvas.drawCircle(middle, middle, qr.pad.side / 2f - 0.5f, paint)
+    val tile = qr.tile
+    val tileRect = RectF(tile.left.toFloat(), tile.top.toFloat(), (tile.left + tile.side).toFloat(), (tile.top + tile.side).toFloat())
+    canvas.drawRoundRect(tileRect, tile.side * QR_TILE_CORNER, tile.side * QR_TILE_CORNER, paint)
 
     // The mark is drawn in pixels: a vector drawable takes integer bounds.
     canvas.setMatrix(null)
-    ContextCompat.getDrawable(context, R.drawable.brand_mark)?.let { mark ->
-        val height = (qr.pad.side * scale * MARK_HEIGHT).toInt()
-        val width = height * mark.intrinsicWidth / mark.intrinsicHeight
-        val center = origin + qr.size * scale / 2
-        mark.setBounds(center - width / 2, center - height / 2, center + width / 2, center + height / 2)
-        mark.draw(canvas)
+    ContextCompat.getDrawable(context, R.drawable.brand_mark)?.let { drawable ->
+        val mark = qrMark((tile.side * scale).toFloat())
+        val left = origin + tile.left * scale + mark.left
+        val top = origin + tile.top * scale + mark.top
+        drawable.setBounds(left.roundToInt(), top.roundToInt(), (left + mark.width).roundToInt(), (top + mark.height).roundToInt())
+        drawable.draw(canvas)
     }
     return bitmap
 }

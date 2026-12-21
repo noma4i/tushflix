@@ -39,6 +39,24 @@ class RemoteQrTest {
     }
 
     @Test
+    fun `the tile keeps one module of cream and the drawn mark its margins`() {
+        val qr = qrGeometry(url)
+        assertEquals(QrArea(qr.pad.left + 1, qr.pad.top + 1, qr.pad.side - 2), qr.tile)
+        val side = 100f
+        val mark = qrMark(side)
+        val unit = mark.width / 423f
+        // Bounds of the paths of brand_mark in its 423 x 552 viewport.
+        val left = mark.left + 10.17f * unit
+        val top = mark.top + 12f * unit
+        val right = mark.left + 407.16f * unit
+        val bottom = mark.top + 540.75f * unit
+        assertTrue(right - left <= side * 0.66f + 0.01f && bottom - top <= side * 0.66f + 0.01f)
+        assertTrue(minOf(left, top, side - right, side - bottom) >= side * 0.15f)
+        assertEquals(side / 2, (left + right) / 2, 0.01f)
+        assertEquals(side / 2, (top + bottom) / 2, 0.01f)
+    }
+
+    @Test
     fun `the drawn code still reads with the pad modules flipped`() {
         val qr = qrGeometry(url)
         // Full size on the 380 dp plate at 320 dpi, and about a third of it.
