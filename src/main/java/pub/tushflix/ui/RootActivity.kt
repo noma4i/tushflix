@@ -6,6 +6,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import coil.load
@@ -125,8 +126,23 @@ class RootActivity : TushflixActivity() {
             heroMeta.text = heroMetaLine(item)
             heroMeta.isVisible = heroMeta.text.isNotEmpty()
             heroPlot.text = item.plot?.trim().orEmpty()
+            heroBlock.doOnPreDraw { fitHeroPlot() }
             heroBlock.animate().alpha(1f).setDuration(TEXT_FADE_MS).start()
         }.start()
+    }
+
+    /** The plot takes the whole lines left under the title block; the title line count is known after layout. */
+    private fun fitHeroPlot() {
+        val density = resources.displayMetrics.density
+        val lines = HomeLayout.heroPlotLines(
+            heroHeightDp = (resources.getDimension(R.dimen.hero_height) / density).toInt(),
+            heroTopDp = (resources.getDimension(R.dimen.hero_top) / density).toInt(),
+            titleLines = heroTitle.lineCount.coerceAtLeast(1),
+            hasOriginal = heroOriginal.isVisible,
+            hasMeta = heroMeta.isVisible,
+        )
+        if (lines > 0) heroPlot.maxLines = lines
+        heroPlot.isVisible = lines > 0
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
