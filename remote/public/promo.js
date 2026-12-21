@@ -1,13 +1,14 @@
 // Star count in the corner link. Without it the link just shows no number.
 const link = document.querySelector(".repo");
-const count = link.querySelector(".count");
+const group = link.querySelector(".stars");
+const count = group.querySelector(".count");
 
 try {
   const response = await fetch("/api/stars");
   const { stars } = response.ok ? await response.json() : {};
-  if (Number.isInteger(stars) && stars > 0) {
+  if (Number.isInteger(stars) && stars >= 0) {
     count.textContent = short(stars);
-    count.hidden = false;
+    group.hidden = false;
     link.setAttribute("aria-label", link.dataset.starsLabel + count.textContent);
   }
 } catch {

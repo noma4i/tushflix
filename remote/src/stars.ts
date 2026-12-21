@@ -17,7 +17,7 @@ export async function stars(request: Request): Promise<Response> {
   if (cached) return forBrowser(cached);
   const count = await askGitHub();
   const fresh = Response.json(
-    { stars: count ?? 0 },
+    { stars: count ?? null },
     { headers: { "Cache-Control": `max-age=${count === undefined ? EDGE_ERROR_SECONDS : EDGE_SECONDS}` } },
   );
   await caches.default.put(key, fresh.clone());

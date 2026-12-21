@@ -18,7 +18,7 @@ function github(answer: () => Promise<Response>) {
   return vi.spyOn(globalThis, "fetch").mockImplementation(answer);
 }
 
-async function expectStars(response: Response, stars: number): Promise<void> {
+async function expectStars(response: Response, stars: number | null): Promise<void> {
   expect(response.status).toBe(200);
   expect(response.headers.get("Cache-Control")).toBe("max-age=600");
   expect(await response.json()).toEqual({ stars });
@@ -37,16 +37,21 @@ describe("/api/stars", () => {
     expect(new Headers(init?.headers).get("User-Agent")).toBe("tushflix-site");
   });
 
-  it("gives 0 for a private repository", async () => {
-    github(async () => Response.json({ message: "Not Found" }, { status: 404 }));
+  it("gives 0 for a repository without stars", async () => {
+    github(async () => Response.json({ stargazers_count: 0 }));
     await expectStars(await ask(newSite()), 0);
   });
 
-  it("gives 0 on a network error", async () => {
+  it("gives no number for a private repository", async () => {
+    github(async () => Response.json({ message: "Not Found" }, { status: 404 }));
+    await expectStars(await ask(newSite()), null);
+  });
+
+  it("gives no number on a network error", async () => {
     github(async () => {
       throw new TypeError("network");
     });
-    await expectStars(await ask(newSite()), 0);
+    await expectStars(await ask(newSite()), null);
   });
 
   it("gives up after 5 s", async () => {
@@ -59,7 +64,7 @@ describe("/api/stars", () => {
           signal.addEventListener("abort", () => reject(signal.reason));
         }),
     );
-    await expectStars(await ask(newSite()), 0);
+    await expectStars(await ask(newSite()), null);
     expect(timeout).toHaveBeenCalledWith(5_000);
   });
 
@@ -74,8 +79,8 @@ describe("/api/stars", () => {
   it("keeps an error too", async () => {
     const calls = github(async () => new Response(null, { status: 500 }));
     const site = newSite();
-    await expectStars(await ask(site), 0);
-    await expectStars(await ask(site), 0);
+    await expectStars(await ask(site), null);
+    await expectStars(await ask(site), null);
     expect(calls).toHaveBeenCalledTimes(1);
   });
 
