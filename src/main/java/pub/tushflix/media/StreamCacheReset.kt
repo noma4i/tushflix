@@ -72,7 +72,11 @@ internal suspend fun <S, V> changeStreamSettings(
 suspend fun resetStreamCache(app: TushflixApp) = withContext(Dispatchers.IO) {
     runReset(
         PrefsPendingReset(app),
-        clearVideo = { MediaLayerSetup.clear(Kind.VIDEO) },
+        clearVideo = {
+            MediaLayerSetup.clear(Kind.VIDEO)
+            // Chunks of a separate sound track: the core files them by their audio content type.
+            MediaLayerSetup.clear(Kind.AUDIO)
+        },
         markItems = { app.localCatalog.markAllItemsStale().getOrThrow() },
         onFailure = { Log.e("StreamCacheReset", "stream cache reset failed", it) },
     )
