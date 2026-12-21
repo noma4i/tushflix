@@ -5,7 +5,10 @@ import android.util.AttributeSet
 import android.widget.FrameLayout
 import pub.tushflix.R
 
-/** FrameLayout whose height follows its width by `app:ratio="W:H"` (for example "2:3" or "16:9"). */
+/**
+ * FrameLayout whose height follows its width by `app:ratio="W:H"` (for example "2:3" or "16:9").
+ * Its children are clipped to the outline of the background, so the corners of the background are the corners of the tile.
+ */
 class RatioFrameLayout @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -17,6 +20,8 @@ class RatioFrameLayout @JvmOverloads constructor(
         val array = context.obtainStyledAttributes(attrs, R.styleable.RatioFrameLayout)
         heightPerWidth = parseHeightPerWidth(array.getString(R.styleable.RatioFrameLayout_ratio))
         array.recycle()
+        // In code: the android:clipToOutline XML attribute is read only from API 31.
+        clipToOutline = true
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

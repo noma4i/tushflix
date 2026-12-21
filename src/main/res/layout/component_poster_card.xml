@@ -15,7 +15,6 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@drawable/card_poster_bg"
-        android:clipToOutline="true"
         android:duplicateParentState="true"
         app:ratio="2:3">
 
