@@ -31,5 +31,5 @@ confetti.json
   "Confetti 2" by Tom Fabre.
   Source: https://lottiefiles.com/free-animation/confetti-2-bxMb8xMEda
   License: Lottie Simple License (FL 9.13.21), https://lottiefiles.com/page/license
-  Changed by dev/confetti.mjs: burst only (no falling pieces), brand colors, piece sizes and positions,
-  1.5 s timing with a fade at the end.
+  Changed by dev/confetti.mjs: burst only (no falling pieces), every piece doubled on the opposite side,
+  brand colors, piece sizes and positions, 1.5 s timing with a fade at the end.

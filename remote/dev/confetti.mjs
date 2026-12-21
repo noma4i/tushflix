@@ -18,6 +18,8 @@ const RIBBON_BURST = [1704, 1382];
 const REACH = 450;
 const PIECE_BOOST = 1.2; // the pieces stay readable after the whole burst is scaled down
 const RIBBON_SHRINK = 0.7; // a ribbon is long, this keeps its far end inside the canvas
+// The 3 ribbons in source order: degrees around the center and a pull to it. They fly down, up-right and up-left.
+const RIBBONS = [{ turn: 42, pull: 0.75 }, { turn: -22, pull: 1 }, { turn: 10, pull: 1 }];
 // Source color (2 decimals) -> brand color. Green and violet are spread over the three.
 const BRAND = ["d92b17", "fff5d9", "e84a10"];
 const COLORS = {
@@ -53,14 +55,15 @@ const zoom = REACH / reach;
 const place = (vector) => [...vector.map((c) => num(SIDE / 2 + c * zoom)), 0];
 
 let spread = 0;
-function recolor(items) {
+function recolor(items, shift) {
   for (const item of items) {
-    if (item.ty === "gr") recolor(item.it);
+    if (item.ty === "gr") recolor(item.it, shift);
     if (item.ty !== "fl" && item.ty !== "st") continue;
     const key = item.c.k.slice(0, 3).map((c) => Math.round(c * 100) / 100).join();
     const color = SPREAD.has(key) ? BRAND[spread++ % BRAND.length] : COLORS[key];
     assert.ok(color, `unknown color ${key}`);
-    item.c.k = [...[0, 2, 4].map((i) => channel(parseInt(color.slice(i, i + 2), 16))), 1];
+    const own = BRAND[(BRAND.indexOf(color) + shift) % BRAND.length];
+    item.c.k = [...[0, 2, 4].map((i) => channel(parseInt(own.slice(i, i + 2), 16))), 1];
   }
 }
 
@@ -71,14 +74,19 @@ function retime(node, start) {
   else for (const child of Object.values(node)) retime(child, start);
 }
 
-for (const [index, layer] of pieces.entries()) {
+// The source leans to one side: every piece gets a twin on the opposite side of the center.
+const twins = structuredClone(pieces);
+const burst = [...pieces, ...twins];
+for (const [index, layer] of burst.entries()) {
   const path = layer.ks.p.k;
   // A piece that waits in the source starts at once.
   const start = path[0].t;
-  const own = 0.55 + (0.45 * ((index * 11) % pieces.length)) / pieces.length;
+  // A twin has its own radius (and its own color below), so a pair does not look mirrored.
+  const own = 0.55 + (0.45 * ((index * 11) % burst.length)) / burst.length;
+  const turn = index < pieces.length ? 1 : -1;
   for (const key of path) {
     const vector = fromBurst(key.s);
-    const round = (radius(vector) / (Math.hypot(...vector) || 1)) * own;
+    const round = (radius(vector) / (Math.hypot(...vector) || 1)) * own * turn;
     key.s = place(vector.map((c) => c * round));
     if (key.to) for (const side of ["to", "ti"]) key[side] = [...key[side].slice(0, 2).map((c) => num(c * round * zoom)), 0];
   }
@@ -89,15 +97,19 @@ for (const [index, layer] of pieces.entries()) {
   // Visible from the first frame, full size in 0.2 s.
   layer.ks.s = animated([0, [num(size * 0.5), num(size * 0.5), 100]], [12, [size, size, 100]]);
 }
-for (const layer of ribbons) {
-  layer.ks.p.k = place(layer.ks.p.k.slice(0, 2).map((c, i) => c - RIBBON_BURST[i]));
-  layer.ks.s.k = [...layer.ks.s.k.slice(0, 2).map((percent) => num(percent * zoom * RIBBON_SHRINK)), 100];
+for (const [index, layer] of ribbons.entries()) {
+  const { turn, pull } = RIBBONS[index];
+  const angle = (turn * Math.PI) / 180;
+  const [x, y] = layer.ks.p.k.slice(0, 2).map((c, i) => c - RIBBON_BURST[i]);
+  layer.ks.p.k = place([x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle)].map((c) => c * pull));
+  layer.ks.r.k += turn;
+  layer.ks.s.k = [...layer.ks.s.k.slice(0, 2).map((percent) => num(percent * zoom * RIBBON_SHRINK * pull)), 100];
   retime(layer.shapes, 0);
 }
 
-const layers = [...ribbons, ...pieces];
+const layers = [...ribbons, ...burst];
 for (const layer of layers) {
-  recolor(layer.shapes);
+  recolor(layer.shapes, twins.includes(layer) ? 1 : 0);
   Object.assign(layer, { ip: 0, op: LAST_FRAME, st: 0 });
   layer.ks.o = fade();
 }
