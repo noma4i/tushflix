@@ -1,0 +1,329 @@
+package pub.tushflix.remote
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import java.util.concurrent.Executor
+
+sealed interface RemoteState {
+    data object Off : RemoteState
+    data object Connecting : RemoteState
+
+    /** Connected: [qrUrl] pairs a phone, [phones] is the count of phones that proved a key. */
+    data class Ready(val qrUrl: String, val phones: Int) : RemoteState
+}
+
+/** Runs [task] after [delayMs]; the returned function cancels it. */
+fun interface RemoteScheduler {
+    fun schedule(delayMs: Long, task: () -> Unit): () -> Unit
+}
+
+private const val MIN_DELAY_MS = 1_000L
+private const val MAX_DELAY_MS = 60_000L
+private const val MAX_DOUBLINGS = 6
+private const val STABLE_MS = 10_000L
+private const val HEARTBEAT_MS = 30_000L
+private const val MAX_SESSIONS = 16
+private const val MAX_FRAME_CHARS = 64 * 1024
+private const val SID_BYTES = 16
+private const val PAIR = "p"
+
+/**
+ * The socket of the TV to the relay (spec 12 P2, P3, P5). It is open only while the app is in the
+ * foreground, the session exists and the remote is on. Control calls run on [control], socket events
+ * on the OkHttp reader; one lock guards all state. Nothing thrown here reaches the app, nothing is logged.
+ */
+class RemoteLink(
+    private val store: RemoteStore,
+    private val requests: RemoteRequests,
+    private val tvName: String,
+    private val sessionValid: () -> Boolean,
+    private val connector: (Request, WebSocketListener) -> WebSocket,
+    private val control: Executor,
+    private val scheduler: RemoteScheduler,
+    private val scope: CoroutineScope,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val jitter: () -> Double = Math::random,
+    private val baseUrl: String = "https://tushflix.noma4i.com",
+) {
+
+    private class Session(val sid: String) {
+        var received = 0L
+        var sent = 0L
+        var phoneId: String? = null
+    }
+
+    private val lock = Any()
+    private val pairKey = RemoteCrypto.bytes(RemoteCrypto.KEY_BYTES)
+    private val mutableState = MutableStateFlow<RemoteState>(RemoteState.Off)
+    val state: StateFlow<RemoteState> = mutableState.asStateFlow()
+
+    @Volatile
+    private var foreground = false
+
+    /** Events of a socket older than [generation] are ignored. */
+    private var generation = 0
+    private var socket: WebSocket? = null
+    private var room: String = ""
+    private var openedAt: Long? = null
+    private var attempt = 0
+    private var cancelRetry: (() -> Unit)? = null
+    private var cancelHeartbeat: (() -> Unit)? = null
+    private var awaitingPong = false
+    private var requestJob = Job()
+    private val sessions = HashMap<Int, Session>()
+
+    fun setForeground(value: Boolean) {
+        foreground = value
+        refresh()
+    }
+
+    /** Call after anything that can change the session. */
+    fun refresh() = post { reconcile() }
+
+    fun disable() = post {
+        drop()
+        store.disable()
+        reconcile()
+    }
+
+    fun enable() = post {
+        drop()
+        store.enable()
+        reconcile()
+    }
+
+    /** New room without phones; the remote stays on. */
+    fun forgetPhones() = post {
+        drop()
+        store.reset()
+        reconcile()
+    }
+
+    private fun post(block: () -> Unit) {
+        runCatching { control.execute { guarded(block) } }
+    }
+
+    private fun guarded(block: () -> Unit) {
+        synchronized(lock) { runCatching(block) }
+    }
+
+    private fun reconcile() {
+        if (!foreground || !store.enabled || !sessionValid()) {
+            drop()
+            mutableState.value = RemoteState.Off
+        } else if (socket == null && cancelRetry == null) {
+            connect()
+        }
+    }
+
+    private fun connect() {
+        val current = ++generation
+        mutableState.value = RemoteState.Connecting
+        runCatching {
+            val stored = store.room()
+            room = stored.id
+            val request = Request.Builder()
+                .url("$baseUrl/api/ws/${stored.id}?r=tv")
+                .header("Authorization", "Bearer ${stored.tvToken}")
+                .build()
+            socket = connector(request, listener(current))
+        }.onFailure { retry() }
+    }
+
+    private fun drop() {
+        generation++
+        cancelRetry?.invoke()
+        cancelRetry = null
+        attempt = 0
+        val open = socket
+        clearConnection()
+        open?.close(1000, null)
+    }
+
+    private fun clearConnection() {
+        socket = null
+        openedAt = null
+        cancelHeartbeat?.invoke()
+        cancelHeartbeat = null
+        requestJob.cancel()
+        requestJob = Job()
+        sessions.clear()
+    }
+
+    /** The socket of the current generation is gone: connect again after a growing delay. */
+    private fun lost() {
+        generation++
+        if (openedAt?.let { clock() - it >= STABLE_MS } == true) attempt = 0
+        val dead = socket
+        clearConnection()
+        dead?.cancel()
+        mutableState.value = RemoteState.Connecting
+        retry()
+    }
+
+    private fun retry() {
+        val base = (MIN_DELAY_MS shl attempt.coerceAtMost(MAX_DOUBLINGS)).coerceAtMost(MAX_DELAY_MS)
+        attempt++
+        val delay = (base * (0.8 + 0.4 * jitter())).toLong().coerceIn(MIN_DELAY_MS, MAX_DELAY_MS)
+        cancelRetry = scheduler.schedule(delay) {
+            guarded {
+                cancelRetry = null
+                reconcile()
+            }
+        }
+    }
+
+    /** `ping` text each [HEARTBEAT_MS]; a socket that did not answer the last one is dead. */
+    private fun heartbeat(current: Int) {
+        cancelHeartbeat = scheduler.schedule(HEARTBEAT_MS) {
+            guarded {
+                if (current != generation) return@guarded
+                if (awaitingPong) {
+                    lost()
+                } else {
+                    awaitingPong = true
+                    socket?.send(PING)
+                    heartbeat(current)
+                }
+            }
+        }
+    }
+
+    private fun listener(current: Int) = object : WebSocketListener() {
+        private fun ifCurrent(block: () -> Unit) = guarded { if (current == generation) block() }
+
+        override fun onOpen(webSocket: WebSocket, response: Response) = ifCurrent {
+            openedAt = clock()
+            awaitingPong = false
+            heartbeat(current)
+            publish()
+        }
+
+        override fun onMessage(webSocket: WebSocket, text: String) = ifCurrent { receive(text) }
+
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) = ifCurrent { lost() }
+
+        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = ifCurrent { lost() }
+
+        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = ifCurrent { lost() }
+    }
+
+    private fun publish() {
+        mutableState.value = RemoteState.Ready(
+            qrUrl = "$baseUrl/#$room.${RemoteCrypto.encode(pairKey)}",
+            phones = sessions.values.count { it.phoneId != null },
+        )
+    }
+
+    private fun receive(text: String) {
+        if (text == PONG) {
+            awaitingPong = false
+            return
+        }
+        if (text.length > MAX_FRAME_CHARS) return
+        val frame = RemoteJson.decodeFromString(ServerFrame.serializer(), text)
+        val cid = frame.c ?: return
+        when (frame.e) {
+            "open" -> {
+                if (sessions.size >= MAX_SESSIONS && cid !in sessions) return
+                val session = Session(RemoteCrypto.randomId(SID_BYTES))
+                sessions[cid] = session
+                send(TvFrame(cid, h = session.sid))
+                publish()
+            }
+            "close" -> {
+                sessions.remove(cid)
+                publish()
+            }
+            null -> receiveBox(cid, frame.k ?: return, frame.b ?: return)
+        }
+    }
+
+    private fun receiveBox(cid: Int, keyId: String, box: String) {
+        val session = sessions[cid] ?: return
+        val key = if (keyId == PAIR) {
+            pairKey
+        } else {
+            val phone = store.phones().firstOrNull { it.id == keyId }
+            if (phone == null) {
+                send(TvFrame(cid, e = "unknown"))
+                return
+            }
+            RemoteCrypto.decode(phone.key) ?: return
+        }
+        val plain = RemoteCrypto.open(key, room, Direction.PHONE_TO_TV, box) ?: return
+        val message = RemoteJson.decodeFromString(PhoneMessage.serializer(), plain)
+        if (message.s != session.sid || message.n <= session.received) return
+        session.received = message.n
+        if (keyId == PAIR) {
+            if (message.m == "pair" && session.phoneId == null) pair(cid, session, message.name.orEmpty())
+            return
+        }
+        session.phoneId = keyId
+        store.touch(keyId)
+        publish()
+        if (message.m != "pair") answer(cid, session, key, message)
+    }
+
+    private fun pair(cid: Int, session: Session, name: String) {
+        val phone = store.addPhone(name)
+        session.phoneId = phone.id
+        sendBox(cid, session, pairKey, "paired") {
+            put("id", phone.id)
+            put("key", phone.key)
+            put("tv", tvName)
+        }
+        publish()
+    }
+
+    private fun answer(cid: Int, session: Session, key: ByteArray, message: PhoneMessage) {
+        val current = generation
+        scope.launch(requestJob) {
+            val answer = requests.answer(message)
+            guarded {
+                if (current != generation || sessions[cid] !== session) return@guarded
+                when (answer) {
+                    is Answer.Ok -> sendBox(cid, session, key, "ok") {
+                        message.r?.let { put("r", it) }
+                        answer.data?.let { put("d", it) }
+                    }
+                    is Answer.Err -> sendBox(cid, session, key, "err") {
+                        message.r?.let { put("r", it) }
+                        put("code", answer.code)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun sendBox(
+        cid: Int,
+        session: Session,
+        key: ByteArray,
+        type: String,
+        body: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit,
+    ) {
+        val plain: JsonElement = buildJsonObject {
+            put("s", session.sid)
+            put("n", ++session.sent)
+            put("m", type)
+            body()
+        }
+        send(TvFrame(cid, b = RemoteCrypto.seal(key, room, Direction.TV_TO_PHONE, plain.toString())))
+    }
+
+    private fun send(frame: TvFrame) {
+        socket?.send(RemoteJson.encodeToString(TvFrame.serializer(), frame))
+    }
+}
