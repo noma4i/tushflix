@@ -26,7 +26,11 @@ item="$(op item get "$op_item" --account "$op_account" --format json)" || fail '
 # printf is a builtin and the pipe is in memory: the values never reach a file or an argument list.
 field() { printf '%s' "$item" | jq -r --arg id "$1" '.fields[] | select(.id == $id) | .value // empty'; }
 api_key="$(field credential)"
-email="$(field notesPlain)"
+notes="$(field notesPlain)"
+# The field holds other text around the e-mail: take the first address.
+email_pattern='[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+[A-Za-z0-9]'
+email=""
+[[ "$notes" =~ $email_pattern ]] && email="${BASH_REMATCH[0]}"
 [ -n "$api_key" ] && [ -n "$email" ] || fail '1Password item has no credential or e-mail'
 
 mask() {

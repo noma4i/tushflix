@@ -10,7 +10,7 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid
 export STATE="$tmp/state" BIN="$tmp/bin" ANDROID_HOME="$tmp/sdk" BUILD_SLOT="$tmp/bin/build-slot"
 export PATH="$BIN:$PATH"
-secret_key=stub-key-0f9a secret_email=owner@example.invalid
+secret_key=stub-key-0f9a secret_email=user@example.com
 
 passed=0
 ok() { passed=$((passed + 1)); printf 'ok %s\n' "$1"; }
@@ -53,7 +53,7 @@ esac
 EOF
 stub "$BIN/op" <<EOF
 #!/usr/bin/env bash
-echo '{"fields":[{"id":"credential","value":"$secret_key"},{"id":"notesPlain","value":"$secret_email"}]}'
+echo '{"fields":[{"id":"credential","value":"$secret_key"},{"id":"notesPlain","value":"'"\${OP_NOTES-login: $secret_email, note}"'"}]}'
 EOF
 stub "$BIN/npm" <<'EOF'
 #!/usr/bin/env bash
@@ -64,6 +64,7 @@ stub "$BIN/npx" <<'EOF'
 #!/usr/bin/env bash
 echo "wrangler $3 metrics=$WRANGLER_SEND_METRICS account=$CLOUDFLARE_ACCOUNT_ID" >> "$STATE/log"
 echo "auth $CLOUDFLARE_EMAIL $CLOUDFLARE_API_KEY" >&2
+printf '%s' "$CLOUDFLARE_EMAIL" > "$STATE/email"
 printf 'key %s' "$CLOUDFLARE_API_KEY"
 [ ! -e "$STATE/deploy-fails" ] || exit 1
 cp public/index.html "$STATE/live.html"
@@ -188,6 +189,8 @@ run release 1.2.0 --publish || die 'publish rerun'
 [ "$(logged 'push refs/tags')" = 1 ] && [ "$(logged 'push refs/heads')" = 1 ] && [ "$(logged 'gh create')" = 1 ] || die 'rerun repeated a step'
 [ "$(logged 'wrangler deploy')" = 2 ] && says 'published release 1.2.0' || die 'rerun did not deploy'
 ok 'publish rerun after a failed deploy does not tag twice'
+[ "$(cat "$STATE/email")" = "$secret_email" ] || die "wrangler got CLOUDFLARE_EMAIL: $(cat "$STATE/email")"
+ok 'wrangler gets only the address from the notes field'
 ! says "$secret_key" && ! says "$secret_email" && says 'auth *** ***' || die 'secrets not masked'
 ! grep -rFq -e "$secret_key" -e "$secret_email" "$repo" || die 'secrets written to a file'
 ok 'key and e-mail absent from the output'
@@ -199,6 +202,10 @@ run release 1.2.0 --publish || die 'finish assets'
 ok 'publish rerun uploads only a missing file and skips the live site'
 
 : > "$STATE/log"
+! OP_NOTES='no address here' run site || die 'site: notes without e-mail accepted'
+says 'no credential or e-mail' && [ ! -s "$STATE/log" ] || die 'site: notes without e-mail'
+ok 'site refuses notes without an e-mail'
+
 echo x >> "$repo/remote/public/index.html"
 ! run site || die 'site: dirty remote accepted'
 says 'remote/ is not clean' && [ ! -s "$STATE/log" ] || die 'site: dirty remote'
