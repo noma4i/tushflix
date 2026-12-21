@@ -25,7 +25,7 @@ h2 { color: var(--cream); font-size: clamp(2rem, 5vw, 3rem); margin-bottom: 2.5r
 h3 { font-size: 1.4rem; }
 a { color: var(--cream); text-underline-offset: 0.2em; }
 a:hover { color: var(--text); }
-a:focus-visible { outline: 3px solid var(--cream); outline-offset: 3px; }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--cream); outline-offset: 3px; }
 code { font-size: 0.9em; }
 
 .wrap { max-width: 75rem; margin: 0 auto; padding-inline: 1.25rem; }
@@ -102,6 +102,24 @@ h1 { margin: 0; }
 }
 .tv img { width: 100%; border-radius: 0.5rem; }
 
+/* The picture and the prompt under it are one hero column. */
+.screen { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.prompt { padding: 0.75rem 1rem 1rem; border-radius: 0.75rem; background: var(--panel); color: var(--muted); font-size: 1rem; line-height: 1.4; }
+.prompt:has(.copy:not([hidden])) { cursor: pointer; }
+.prompt-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem 1rem; margin-bottom: 0.5rem; }
+.prompt h2 { margin: 0; font-size: 1.1rem; }
+.copy { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.25rem 0.9rem; background: none; font: inherit; font-size: 0.875rem; font-weight: 700; cursor: pointer; }
+.copy[hidden] { display: none; }
+.prompt pre { margin: 0; padding: 0.75rem; border-radius: 0.5rem; background: var(--bg); font: 0.85rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Without scripts there is no button, so the text stays open. */
+@media (scripting: enabled) {
+  .prompt:not(.open) .prompt-head { margin-bottom: 0.5rem; }
+  .prompt:not(.open) > p { margin-bottom: 0; }
+  .prompt:not(.open) pre, .prompt:not(.open) .copy svg { display: none; }
+}
+
 .feature { display: grid; gap: 1.25rem; align-items: center; margin-bottom: 4rem; }
 .feature > img, .more img { width: 100%; border-radius: 0.75rem; border: 1px solid var(--panel); }
 
@@ -134,7 +152,8 @@ footer a { display: inline-block; padding-block: 0.25rem; }
 }
 
 @media (min-width: 62rem) {
-  .hero { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  /* Columns start at the top, so nothing jumps when the prompt opens. The top padding clears the corner link. */
+  .hero { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; padding-top: 4rem; }
   .feature { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 3rem; }
   .feature:nth-of-type(even) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
   .feature:nth-of-type(even) .feature-text { order: 2; }

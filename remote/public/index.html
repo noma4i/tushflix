@@ -99,8 +99,31 @@
         </p>
         <p class="note">Неофициальный клиент. Tushflix не связан с kino.pub.</p>
       </div>
-      <div class="tv">
-        <img src="/img/home.webp" width="1280" height="720" alt="Главный экран: крупный кадр выбранного фильма и ряды постеров">
+      <div class="screen">
+        <div class="tv">
+          <img src="/img/home.webp" width="1280" height="720" alt="Главный экран: крупный кадр выбранного фильма и ряды постеров">
+        </div>
+        <div class="prompt">
+          <div class="prompt-head">
+            <h2>Промпт для LLM</h2>
+            <button class="button copy" type="button" aria-expanded="false" data-copy="Скопировать" data-copied="Скопировано" data-selected="Выделено, нажми Ctrl+C" hidden>
+              <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 6h8v8H6zM3 10H2V2h8v1"/></svg>
+              <span>Показать</span>
+            </button>
+            <span class="visually-hidden" role="status" aria-live="polite"></span>
+          </div>
+          <p>Вставь в Claude Code, Codex или другой агент с доступом к терминалу.</p>
+          <pre>Скачай последнюю версию Tushflix и поставь на мой телевизор с Android TV или Google TV:
+https://github.com/noma4i/tushflix/releases/latest
+
+Делай строго по порядку:
+
+1. Найди устройства в моей сети, покажи, что нашлось, и спроси, на какое ставить. Предложи, как с ним работать.
+2. Подключись через adb и установи APK. Если adb нет, установи его. Если до телевизора можно добраться только с другого компьютера, зайди на него по SSH.
+3. Запусти приложение и проверь, что оно открылось.
+
+Если что-то не получается, расскажи по шагам, как включить на телевизоре режим разработчика и отладку по сети, а потом повтори.</pre>
+        </div>
       </div>
     </header>
 
