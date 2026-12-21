@@ -113,8 +113,8 @@ h1 { margin: 0; }
 .prompt pre { margin: 0; padding: 0.75rem; border-radius: 0.5rem; background: var(--bg); font: 0.85rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* The layer of the Lottie confetti: over the window, never catches a click, never scrolls the page. */
-.confetti { position: fixed; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+/* The layer of the Lottie confetti: a square around the copy button, never catches a click, never scrolls the page. */
+.confetti { position: fixed; z-index: 1; pointer-events: none; }
 
 /* Without scripts there is no button, so the text stays open. */
 @media (scripting: enabled) {

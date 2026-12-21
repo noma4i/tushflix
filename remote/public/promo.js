@@ -55,21 +55,12 @@ function loadConfetti() {
 }
 
 /**
- * A copy of the animation in window pixels. The file holds positions in thousandths of the window and
- * sizes of the pieces in pixels, so the rain covers any window and the pieces keep their size.
+ * Plays the burst once from the start, its center on the center of the button. It answers a click, so it
+ * plays with reduced motion too (owner).
  */
-function fit(animation, width, height) {
-  const data = structuredClone(animation);
-  data.w = width;
-  data.h = height;
-  for (const { ks } of data.layers) {
-    for (const key of ks.p.k) key.s = [(key.s[0] * width) / 1000, (key.s[1] * height) / 1000, 0];
-  }
-  return data;
-}
-
-/** Plays the rain once from the start. It answers a click, so it plays with reduced motion too (owner). */
 async function celebrate() {
+  const box = button.getBoundingClientRect();
+  const side = Math.min(560, 1.4 * innerWidth);
   const animation = await confetti;
   if (!animation) return;
   if (!layer) {
@@ -79,13 +70,20 @@ async function celebrate() {
     document.body.append(layer);
   }
   playing?.destroy();
+  Object.assign(layer.style, {
+    left: `${box.x + box.width / 2 - side / 2}px`,
+    top: `${box.y + box.height / 2 - side / 2}px`,
+    width: `${side}px`,
+    height: `${side}px`,
+  });
   layer.hidden = false;
   playing = lottie.loadAnimation({
     container: layer,
     renderer: "canvas",
     loop: false,
-    animationData: fit(animation, layer.clientWidth, layer.clientHeight),
-    rendererSettings: { preserveAspectRatio: "xMidYMid slice", dpr: devicePixelRatio },
+    // The player writes into its data, and every click plays the file anew.
+    animationData: structuredClone(animation),
+    rendererSettings: { dpr: devicePixelRatio },
   });
   playing.addEventListener("complete", () => {
     playing.destroy();
