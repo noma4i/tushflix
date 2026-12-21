@@ -17,6 +17,7 @@
     <color name="tushflix_scrim_start">#ff0b0b0f</color>
     <color name="tushflix_scrim_end">#000b0b0f</color>
     <color name="tushflix_loader_scrim">#b30b0b0f</color>
+    <color name="tushflix_ring_dim">#590b0b0f</color>
     <color name="meta_badge_bg">#cc0b0b0f</color>
     <color name="meta_badge_kp">#ff5c00</color>
     <color name="meta_badge_kp_text">#ffffff</color>

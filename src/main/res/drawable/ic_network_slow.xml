@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Owner asset tushflix-offline.svg (W4.7.14); the group is its "translate(0 367) scale(.05 -.05)". -->
+<!-- Owner asset tushflix-offline.svg (W4.7.14); the group is its "translate(0 367) scale(.05 -.05)",
+     shifted so the viewport is the drawing with 1 dp on each side: the drawing is 32 dp high. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="44dp"
-    android:height="44dp"
-    android:viewportWidth="380"
-    android:viewportHeight="380">
+    android:width="25dp"
+    android:height="34dp"
+    android:viewportWidth="257.874"
+    android:viewportHeight="350.892">
     <group
         android:scaleX="0.05"
         android:scaleY="-0.05"
-        android:translateY="367">
+        android:translateX="-60.585"
+        android:translateY="352.725">
         <path
             android:fillColor="#801c0c"
             android:pathData="M3600 4040 c-25 -4 -62 -15 -82 -24 -21 -9 -44 -16 -53 -16 -9 0 -21

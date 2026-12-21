@@ -7,7 +7,7 @@ private const val LOW_RESERVE_MS = 30_000L
 private const val FALLING_MS = 5_000L
 
 /** A wait after a seek or a track change counts after this long; a stall counts at once (W4.7.14 b). */
-private const val WAITING_MS = 1_000L
+private const val WAITING_MS = 5_000L
 
 /** A wait that begins this soon after a track change belongs to the change, not to the network. */
 private const val TRACK_CHANGE_MS = 1_000L

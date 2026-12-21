@@ -34,7 +34,7 @@
             android:scaleType="fitXY"
             android:contentDescription="@null" />
 
-        <!-- Screen sized scrim and can, below the subtitles (W4.7.10). -->
+        <!-- Screen sized scrim and can, or dim and ring, below the subtitles (W4.7.10, W4.7.14). -->
         <pub.tushflix.ui.PlayerLoaderView
             android:id="@id/exo_buffering"
             android:layout_width="match_parent"
@@ -58,6 +58,22 @@
                     app:lottie_loop="true"
                     app:lottie_autoPlay="false" />
             </FrameLayout>
+
+            <!-- A wait after the first picture: the dim and the ring fade as one view. -->
+            <pub.tushflix.ui.PlayerRingView
+                android:id="@+id/loader_ring"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@color/tushflix_ring_dim"
+                android:visibility="gone">
+
+                <ImageView
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/player_loader" />
+            </pub.tushflix.ui.PlayerRingView>
         </pub.tushflix.ui.PlayerLoaderView>
 
         <androidx.media3.ui.SubtitleView

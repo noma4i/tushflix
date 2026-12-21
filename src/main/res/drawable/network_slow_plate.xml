@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Slow network sign (W4.7.14): tushflix_background at 55 %. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="oval">
+    android:shape="rectangle">
+    <corners android:radius="10dp" />
     <solid android:color="#8C0B0B0F" />
 </shape>

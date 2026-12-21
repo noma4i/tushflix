@@ -49,8 +49,8 @@ private fun waiting(count: Int) = List(count) { Second(0, state = Player.STATE_B
 
 private fun good(count: Int) = List(count) { Second(60) }
 
-/** Eight seconds that put the sign up: a wait after the first picture. */
-private val up = waiting(2)
+/** Two seconds that put the sign up: a stall. */
+private val up = good(1) + waiting(1)
 
 class NetworkSlowMonitorTest {
 
@@ -66,10 +66,10 @@ class NetworkSlowMonitorTest {
             Case("falling through 30 s", falling(33, 8), ".....###"),
             Case("byte bound full, not loading", falling(25, 10).map { it.copy(loading = false) }, ".........."),
             Case("loading pauses break the fall", falling(25, 10).mapIndexed { n, s -> s.copy(loading = n % 4 != 3) }, ".........."),
-            Case("waits for data 1 s after the first picture", waiting(3), ".##"),
+            Case("waits for data 5 s after the first picture", waiting(7), ".....##"),
             Case("a stall is up at once", good(2) + waiting(2), "..##"),
-            Case("a wait after a seek is up after 1 s", good(2) + waiting(2).map { it.copy(epoch = 1) }, "...#"),
-            Case("a wait after a track change is up after 1 s", good(2) + waiting(2).map { it.copy(tracksChangedAt = 2) }, "...#"),
+            Case("a wait after a seek is up after 5 s", good(2) + waiting(6).map { it.copy(epoch = 1) }, ".......#"),
+            Case("a wait after a track change is up after 5 s", good(2) + waiting(6).map { it.copy(tracksChangedAt = 2) }, ".......#"),
             Case("a stall long after a track change is up at once", List(3) { Second(60, tracksChangedAt = 0) } + Second(0, state = Player.STATE_BUFFERING, tracksChangedAt = 0), "...#"),
             Case("waits before the first picture", waiting(5).map { it.copy(picture = false) }, "....."),
             Case("paused while waiting", waiting(5).map { it.copy(play = false) }, "....."),
@@ -77,7 +77,7 @@ class NetworkSlowMonitorTest {
             Case("countdown hides at once", up + Second(0, countdown = true), ".#."),
             Case("end of the film is loaded", (0..6).map { Second(25 - it, position = FILM_S - 25) }, "......."),
             Case("recovery hides after 3 s", up + good(4), ".###.."),
-            Case("a seek starts anew", up + waiting(3).map { it.copy(epoch = 1) }, ".#.##"),
+            Case("a seek starts anew", up + waiting(7).map { it.copy(epoch = 1) }, ".#.....##"),
             Case("a new media starts the fall anew", falling(25, 6) + falling(19, 5).map { it.copy(epoch = 1) }, ".....#....."),
             Case("network notice", List(3) { Second(10, state = Player.STATE_IDLE, loading = false, notice = true) }, "###"),
         )

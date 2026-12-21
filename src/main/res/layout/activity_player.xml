@@ -47,8 +47,8 @@
 
         <pub.tushflix.ui.NetworkSlowSignView
             android:id="@+id/network_slow_sign"
-            android:layout_width="64dp"
-            android:layout_height="64dp"
+            android:layout_width="32dp"
+            android:layout_height="44dp"
             android:visibility="gone">
 
             <ImageView
@@ -56,7 +56,7 @@
                 android:layout_height="match_parent"
                 android:background="@drawable/network_slow_plate"
                 android:importantForAccessibility="no"
-                android:padding="10dp"
+                android:scaleType="center"
                 android:src="@drawable/ic_network_slow" />
         </pub.tushflix.ui.NetworkSlowSignView>
 

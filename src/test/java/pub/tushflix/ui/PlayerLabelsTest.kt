@@ -148,27 +148,31 @@ class PlayerLabelsTest {
     }
 
     @Test
-    fun loaderShowsOnlyBeforeTheFirstPictureOfAMedia() {
-        // Buffering request of Media3 and the first picture, in order: start, stall, seek, next media.
+    fun loaderShowsTheCanBeforeTheFirstPictureAndTheRingAfterTheDelay() {
+        class Step(val name: String, val buffering: Boolean, val started: Boolean, val face: LoaderFace, val delayOver: Boolean = false)
         val steps = listOf(
-            "start" to (true to false),
-            "request repeated" to (true to false),
-            "first picture" to (false to true),
-            "stall" to (true to true),
-            "stall over" to (false to true),
-            "seek" to (true to true),
-            "seek over" to (false to true),
-            "next media" to (true to false),
-            "picture before the request ends" to (true to true),
+            Step("start", true, false, LoaderFace.CAN),
+            Step("request repeated", true, false, LoaderFace.CAN),
+            Step("first picture", false, true, LoaderFace.NONE),
+            Step("stall", true, true, LoaderFace.RING_PENDING),
+            Step("stall of 300 ms", true, true, LoaderFace.RING, delayOver = true),
+            Step("stall over", false, true, LoaderFace.NONE),
+            Step("short wait", true, true, LoaderFace.RING_PENDING),
+            Step("short wait over", false, true, LoaderFace.NONE),
+            Step("seek", true, true, LoaderFace.RING_PENDING),
+            Step("another seek before the ring", true, true, LoaderFace.RING_PENDING),
+            Step("ring due", true, true, LoaderFace.RING, delayOver = true),
+            Step("another seek under the ring", true, true, LoaderFace.RING),
+            Step("next media", true, false, LoaderFace.CAN),
+            Step("picture before the request ends", true, true, LoaderFace.RING_PENDING),
+            Step("picture", false, true, LoaderFace.NONE),
         )
-        var shown = false
-        val actual = steps.map { (name, input) ->
-            val step = loaderStep(input.first, shown, input.second)
-            if (step != LoaderStep.KEEP) shown = step == LoaderStep.SHOW
-            "$name: $step"
+        var face = LoaderFace.NONE
+        val actual = steps.map {
+            face = loaderStep(it.buffering, face, it.started, it.delayOver)
+            "${it.name}: $face"
         }
-        val expected = listOf("SHOW", "KEEP", "HIDE", "KEEP", "KEEP", "KEEP", "KEEP", "SHOW", "HIDE")
-        assertEquals(steps.zip(expected) { (name, _), step -> "$name: $step" }, actual)
+        assertEquals(steps.map { "${it.name}: ${it.face}" }, actual)
     }
 
     @Test

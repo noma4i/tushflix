@@ -69,25 +69,25 @@ internal fun remainingTime(positionMs: Long, durationMs: Long): String {
     }
 }
 
-/** The loader animates only while it is up: buffering before the first picture, the activity started. */
+/** The can animates only while it is up: buffering before the first picture, the activity started. */
 internal fun loaderRuns(playbackState: Int, started: Boolean, playbackStarted: Boolean): Boolean =
     started && !playbackStarted && playbackState == androidx.media3.common.Player.STATE_BUFFERING
 
-/** What a buffering request of Media3 does to the loader. */
-internal enum class LoaderStep { KEEP, SHOW, HIDE }
+/** What the loader shows; [RING_PENDING] shows nothing until the ring is due. */
+internal enum class LoaderFace { NONE, CAN, RING_PENDING, RING }
 
 /**
- * W4.7.10: the loader shows only at the start of a media, before its first picture; a later wait shows
- * nothing (the sign of W4.7.14 covers it). [shown] is what the loader does now.
+ * The next face for a buffering request of Media3 or for the end of the ring delay ([delayOver]). The can
+ * shows only before the first picture of a media (W4.7.10), a later wait brings the ring (W4.7.14).
+ * [face] is what the loader does now.
  */
-internal fun loaderStep(buffering: Boolean, shown: Boolean, playbackStarted: Boolean): LoaderStep {
-    val wanted = buffering && !playbackStarted
-    return when {
-        wanted == shown -> LoaderStep.KEEP
-        wanted -> LoaderStep.SHOW
-        else -> LoaderStep.HIDE
+internal fun loaderStep(buffering: Boolean, face: LoaderFace, playbackStarted: Boolean, delayOver: Boolean = false): LoaderFace =
+    when {
+        !buffering -> LoaderFace.NONE
+        !playbackStarted -> LoaderFace.CAN
+        delayOver || face == LoaderFace.RING -> LoaderFace.RING
+        else -> LoaderFace.RING_PENDING
     }
-}
 
 /** Shown on a track button while the tracks are not known, and while the duration is not known. */
 internal const val NO_TRACK_LABEL = "\u2014"
