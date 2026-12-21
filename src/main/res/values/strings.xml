@@ -133,7 +133,6 @@
     <string name="remote_disconnect_confirm">Телефоны больше не смогут управлять телевизором. Включить обратно можно в Настройках, раздел «Пульт с телефона».</string>
     <string name="remote_disabled_toast">Пульт отключён. Включить снова можно в Настройках</string>
     <string name="remote_qr_description">QR-код пульта</string>
-    <string name="remote_waiting">Нет связи с сервером, подключаюсь...</string>
     <string name="cache_title">Кэш</string>
     <string name="cache_free">Свободно на устройстве</string>
     <string name="cache_images">Картинки: занято %1$s из %2$s</string>

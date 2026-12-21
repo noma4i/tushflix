@@ -54,7 +54,12 @@ internal class RemoteOverlay(
         button.setOnClickListener { askDisconnect() }
         activity.lifecycleScope.launch {
             activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(link.enabled, link.state, ::Pair).collect { (on, next) -> render(on, next) }
+                if (overlayOpen) link.setAwaited(true)
+                try {
+                    combine(link.enabled, link.state, ::Pair).collect { (on, next) -> render(on, next) }
+                } finally {
+                    link.setAwaited(false)
+                }
             }
         }
     }
@@ -83,6 +88,7 @@ internal class RemoteOverlay(
 
     private fun open() {
         overlayOpen = true
+        link.setAwaited(true)
         fewestPhones = null
         shownUrl = null
         hint.setText(R.string.remote_hint)
@@ -94,11 +100,10 @@ internal class RemoteOverlay(
 
     private fun updateOverlay(next: RemoteState) {
         val ready = next as? RemoteState.Ready
-        waiting.isVisible = ready == null
-        largeQr.isInvisible = ready == null
         hint.isInvisible = ready == null
+        if (ready != null) load(ready.qrUrl)
+        showCode()
         if (ready == null) return
-        load(ready.qrUrl)
         // Nothing closes under the question: a phone that paired is noticed when it goes away.
         if (closeJob != null || confirm?.isShowing == true) return
         val fewest = fewestPhones
@@ -117,10 +122,24 @@ internal class RemoteOverlay(
         if (url == shownUrl) return
         shownUrl = url
         largeJob?.cancel()
+        largeQr.setImageDrawable(null)
         largeJob = activity.lifecycleScope.launch {
             val side = largeQr.layoutParams.width
             val bitmap = withContext(Dispatchers.Default) { qrBitmap(activity, url, side) } ?: return@launch
             largeQr.setImageDrawable(BitmapDrawable(activity.resources, bitmap))
+            showCode()
+        }
+    }
+
+    /** The ring spins until there is a connection and its code is drawn. */
+    private fun showCode() {
+        val drawn = state is RemoteState.Ready && largeQr.drawable != null
+        waiting.isVisible = !drawn
+        if (drawn) {
+            fade(largeQr, true)
+        } else {
+            largeQr.animate().cancel()
+            largeQr.isInvisible = true
         }
     }
 
@@ -132,6 +151,7 @@ internal class RemoteOverlay(
 
     private fun leaveOverlay() {
         overlayOpen = false
+        link.setAwaited(false)
         closeJob?.cancel()
         closeJob = null
         largeJob?.cancel()
