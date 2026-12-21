@@ -52,8 +52,9 @@ class RetryPolicyTest {
         trackType: Int = C.TRACK_TYPE_DEFAULT,
         dataType: Int = C.DATA_TYPE_MEDIA,
         errorCount: Int = 1,
+        bytesLoaded: Long = 737_046L,
     ) = LoadErrorHandlingPolicy.LoadErrorInfo(
-        LoadEventInfo(0L, unused(), unused(), emptyMap(), 0L, 0L, 0L),
+        LoadEventInfo(0L, unused(), unused(), emptyMap(), 0L, 0L, bytesLoaded),
         MediaLoadData(dataType, trackType, null, C.SELECTION_REASON_ADAPTIVE, null, 0L, 0L),
         error,
         errorCount,
@@ -73,6 +74,12 @@ class RetryPolicyTest {
                 assertEquals("$error", trackFallback, fallback(errorInfo(error, trackType)))
             }
         }
+    }
+
+    @Test
+    fun segmentWithoutAByteIsRetriedOnItsVariant() {
+        for (error in broken) assertNull("$error", fallback(errorInfo(wrapped(error), bytesLoaded = 0L)))
+        assertEquals(trackFallback, fallback(errorInfo(http(404), bytesLoaded = 0L)))
     }
 
     @Test

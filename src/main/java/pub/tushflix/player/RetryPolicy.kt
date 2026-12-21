@@ -74,7 +74,10 @@ internal class NetworkRetryPolicy : DefaultLoadErrorHandlingPolicy() {
     ): LoadErrorHandlingPolicy.FallbackSelection? {
         super.getFallbackSelectionFor(fallbackOptions, loadErrorInfo)?.let { return it }
         val load = loadErrorInfo.mediaLoadData
-        val fallBack = isVideoSegment(load.dataType, load.trackType) &&
+        // Excluding a chunk with 0 bytes makes Media3 reload from the last seek (HlsSampleStreamWrapper.java:979-983,
+        // pendingResetPositionUs), so such a load is retried on its own variant.
+        val fallBack = loadErrorInfo.loadEventInfo.bytesLoaded > 0 &&
+            isVideoSegment(load.dataType, load.trackType) &&
             isBrokenTransfer(loadErrorInfo.exception) &&
             fallbackOptions.isFallbackAvailable(LoadErrorHandlingPolicy.FALLBACK_TYPE_TRACK)
         if (!fallBack) return null
