@@ -32,6 +32,8 @@ private const val MIN_DELAY_MS = 1_000L
 private const val MAX_DELAY_MS = 60_000L
 private const val MAX_DOUBLINGS = 6
 private const val STABLE_MS = 10_000L
+private const val AWAITED_DELAY_MS = 2_000L
+private const val AWAITED_OPEN_MS = 8_000L
 private const val HEARTBEAT_MS = 30_000L
 private const val MAX_SESSIONS = 16
 private const val MAX_FRAME_CHARS = 64 * 1024
@@ -86,6 +88,10 @@ class RemoteLink(
     private var attempt = 0
     private var cancelRetry: (() -> Unit)? = null
     private var cancelHeartbeat: (() -> Unit)? = null
+    private var cancelOpenLimit: (() -> Unit)? = null
+
+    /** Somebody looks at the place of the code: retry fast. */
+    private var awaited = false
     private var awaitingPong = false
     private var requestJob = Job()
     private val sessions = HashMap<Int, Session>()
@@ -93,6 +99,24 @@ class RemoteLink(
     fun setForeground(value: Boolean) {
         foreground = value
         refresh()
+    }
+
+    /**
+     * [value] true: somebody waits for the code. A waiting pause ends now, each failure is retried
+     * after a short fixed pause, and an attempt that does not open in time is dropped.
+     */
+    fun setAwaited(value: Boolean) = post {
+        if (value == awaited) return@post
+        awaited = value
+        if (!value) {
+            stopOpenLimit()
+            return@post
+        }
+        cancelRetry?.invoke()
+        cancelRetry = null
+        attempt = 0
+        if (socket != null && openedAt == null) limitOpen(generation)
+        reconcile()
     }
 
     /** Call after anything that can change the session. */
@@ -147,7 +171,19 @@ class RemoteLink(
                 .header("Authorization", "Bearer ${stored.tvToken}")
                 .build()
             socket = connector(request, listener(current))
+            if (awaited) limitOpen(current)
         }.onFailure { retry() }
+    }
+
+    private fun limitOpen(current: Int) {
+        cancelOpenLimit = scheduler.schedule(AWAITED_OPEN_MS) {
+            guarded { if (current == generation && openedAt == null) lost() }
+        }
+    }
+
+    private fun stopOpenLimit() {
+        cancelOpenLimit?.invoke()
+        cancelOpenLimit = null
     }
 
     private fun drop() {
@@ -163,6 +199,7 @@ class RemoteLink(
     private fun clearConnection() {
         socket = null
         openedAt = null
+        stopOpenLimit()
         cancelHeartbeat?.invoke()
         cancelHeartbeat = null
         requestJob.cancel()
@@ -170,7 +207,7 @@ class RemoteLink(
         sessions.clear()
     }
 
-    /** The socket of the current generation is gone: connect again after a growing delay. */
+    /** The socket of the current generation is gone: connect again after a pause. */
     private fun lost() {
         generation++
         if (openedAt?.let { clock() - it >= STABLE_MS } == true) attempt = 0
@@ -181,10 +218,14 @@ class RemoteLink(
         retry()
     }
 
-    private fun retry() {
+    private fun growingDelay(): Long {
         val base = (MIN_DELAY_MS shl attempt.coerceAtMost(MAX_DOUBLINGS)).coerceAtMost(MAX_DELAY_MS)
         attempt++
-        val delay = (base * (0.8 + 0.4 * jitter())).toLong().coerceIn(MIN_DELAY_MS, MAX_DELAY_MS)
+        return (base * (0.8 + 0.4 * jitter())).toLong().coerceIn(MIN_DELAY_MS, MAX_DELAY_MS)
+    }
+
+    private fun retry() {
+        val delay = if (awaited) AWAITED_DELAY_MS else growingDelay()
         cancelRetry = scheduler.schedule(delay) {
             guarded {
                 cancelRetry = null
@@ -214,6 +255,7 @@ class RemoteLink(
 
         override fun onOpen(webSocket: WebSocket, response: Response) = ifCurrent {
             openedAt = clock()
+            stopOpenLimit()
             awaitingPong = false
             heartbeat(current)
             publish()

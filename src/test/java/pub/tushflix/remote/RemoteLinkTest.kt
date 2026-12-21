@@ -132,6 +132,68 @@ class RemoteLinkTest {
     }
 
     @Test
+    fun `while the code is awaited the retry is fast and a stuck attempt is dropped`() {
+        val tv = Harness()
+        tv.link.setForeground(true)
+        fun fail() = tv.socket.listener.onFailure(tv.socket, RuntimeException(), null)
+        fun nextAfter(ms: Long) {
+            val count = tv.sockets.size
+            tv.scheduler.advance(ms - 1)
+            assertEquals(count, tv.sockets.size)
+            tv.scheduler.advance(1)
+            assertEquals(count + 1, tv.sockets.size)
+        }
+        for (pause in listOf(1_000L, 2_000L, 4_000L, 8_000L, 16_000L)) {
+            fail()
+            nextAfter(pause)
+        }
+
+        fail()
+        tv.link.setAwaited(true)
+        assertEquals(7, tv.sockets.size)
+        repeat(3) {
+            fail()
+            nextAfter(2_000)
+        }
+
+        tv.scheduler.advance(7_999)
+        assertFalse(tv.socket.closed)
+        tv.scheduler.advance(1)
+        assertTrue(tv.socket.closed)
+        nextAfter(2_000)
+
+        tv.link.setAwaited(false)
+        tv.scheduler.advance(8_000)
+        assertFalse(tv.socket.closed)
+        for (pause in listOf(1_000L, 2_000L, 4_000L)) {
+            fail()
+            nextAfter(pause)
+        }
+    }
+
+    @Test
+    fun `awaiting the code never opens a second socket`() {
+        val connected = Harness().start()
+        connected.link.setAwaited(true)
+        connected.scheduler.advance(8_000)
+        assertEquals(1, connected.sockets.size)
+        assertFalse(connected.socket.closed)
+
+        val connecting = Harness()
+        connecting.link.setForeground(true)
+        connecting.link.setAwaited(true)
+        assertEquals(1, connecting.sockets.size)
+        connecting.scheduler.advance(8_000)
+        assertTrue(connecting.socket.closed)
+        connecting.scheduler.advance(2_000)
+        assertEquals(2, connecting.sockets.size)
+
+        connecting.link.setForeground(false)
+        connecting.scheduler.advance(60_000)
+        assertEquals(2, connecting.sockets.size)
+    }
+
+    @Test
     fun `a ping without a pong drops the socket`() {
         val tv = Harness().start()
         tv.scheduler.advance(30_000)
