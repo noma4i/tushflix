@@ -2,10 +2,15 @@ package pub.tushflix.net
 
 import okhttp3.Dns
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.IOException
 import java.net.InetAddress
 import java.net.UnknownHostException
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 class NetworkTest {
 
@@ -47,6 +52,67 @@ class NetworkTest {
 
         val last = Network.dnsChain(noSuchName(), noSuchName(), system).lookup("example.com")
         assertEquals(listOf(fallbackAddress), last)
+    }
+
+    private var nowMs = 0L
+
+    @Test
+    fun answerIsKeptFor5Minutes() {
+        val source = CountingDns { listOf(primaryAddress) }
+        val dns = CachingDns(source) { nowMs }
+        dns.lookup("example.com")
+        nowMs = 299_999
+        assertEquals(listOf(primaryAddress), dns.lookup("example.com"))
+        assertEquals(1, source.calls)
+        nowMs = 300_000
+        dns.lookup("example.com")
+        assertEquals(2, source.calls)
+    }
+
+    @Test
+    fun failureIsNotKept() {
+        var fail = true
+        val source = CountingDns { if (fail) throw UnknownHostException("down") else listOf(primaryAddress) }
+        val dns = CachingDns(source) { nowMs }
+        assertThrows(UnknownHostException::class.java) { dns.lookup("example.com") }
+        fail = false
+        assertEquals(listOf(primaryAddress), dns.lookup("example.com"))
+        assertEquals(2, source.calls)
+    }
+
+    @Test
+    fun parallelLookupsOfOneNameShareOneRequest() {
+        val entered = CountDownLatch(1)
+        val answer = CountDownLatch(1)
+        val source = CountingDns {
+            entered.countDown()
+            answer.await(5, TimeUnit.SECONDS)
+            listOf(primaryAddress)
+        }
+        val dns = CachingDns(source) { nowMs }
+        val results = ConcurrentLinkedQueue<List<InetAddress>>()
+        val first = thread { results.add(dns.lookup("example.com")) }
+        entered.await(5, TimeUnit.SECONDS)
+        val second = thread { results.add(dns.lookup("example.com")) }
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        // The second caller parks on the running lookup.
+        while (second.state != Thread.State.WAITING && second.isAlive && System.nanoTime() < deadline) Thread.yield()
+        answer.countDown()
+        first.join(5_000)
+        second.join(5_000)
+        assertEquals(listOf(listOf(primaryAddress), listOf(primaryAddress)), results.toList())
+        assertEquals(1, source.calls)
+    }
+
+    @Test
+    fun atMost64NamesAreKept() {
+        val source = CountingDns { listOf(primaryAddress) }
+        val dns = CachingDns(source) { nowMs }
+        repeat(65) { dns.lookup("host$it") }
+        dns.lookup("host64")
+        assertEquals(65, source.calls)
+        dns.lookup("host0")
+        assertEquals(66, source.calls)
     }
 
     @Test
