@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- WideTile component: 16:9 tile, image (or card_bg + icon), eased bottom scrim, kicker + title + meta,
-     check top-right, progress on the bottom edge, focus stroke through the duplicateParentState chain.
+     watched ribbon top-right, progress on the bottom edge, focus stroke through the duplicateParentState chain.
      The width is set by WideTile.create: FIXED = wide_tile_width, FILL = match_parent. -->
 <pub.tushflix.ui.components.RatioFrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -85,14 +85,12 @@
 
     <ImageView
         android:id="@+id/wt_check"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
         android:layout_gravity="top|end"
-        android:layout_margin="@dimen/space_sm"
-        android:background="@drawable/episode_check_bg"
+        android:layout_marginEnd="10dp"
         android:importantForAccessibility="no"
-        android:padding="2dp"
-        android:src="@drawable/ic_check"
+        android:src="@drawable/watched_ribbon"
         android:visibility="gone" />
 
     <ProgressBar
