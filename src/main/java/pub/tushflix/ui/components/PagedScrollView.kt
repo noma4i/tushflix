@@ -75,11 +75,23 @@ class PagedScrollView(context: Context, attrs: AttributeSet?) : NestedScrollView
         smoothScrollTo(0, target)
     }
 
+    /** Scroll offset that puts the first section at the top; 0 with no sections. */
+    val firstSectionOffset: Int
+        get() {
+            val sections = content.getChildAt(1) as ViewGroup
+            val first = sections.getChildAt(0) ?: return 0
+            return sectionOffset(sections, first)
+        }
+
     private fun offsetFor(focused: View): Int {
         val sections = content.getChildAt(1)
         var view = focused
         while (view.parent !== sections) view = view.parent as? View ?: return 0
+        return sectionOffset(sections, view)
+    }
+
+    private fun sectionOffset(sections: View, section: View): Int {
         val margin = resources.getDimensionPixelSize(R.dimen.screen_margin_v)
-        return sectionScrollOffset(sections.top + view.top, margin, content.height, height)
+        return sectionScrollOffset(sections.top + section.top, margin, content.height, height)
     }
 }

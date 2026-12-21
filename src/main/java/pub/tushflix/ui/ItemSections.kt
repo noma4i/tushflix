@@ -33,6 +33,7 @@ internal class ItemSections(
     private val scroll: PagedScrollView,
     private val container: LinearLayout,
     private val similarAdapter: RecyclerView.Adapter<*>,
+    private val onMoved: () -> Unit,
     private val onPlay: (Episode) -> Unit,
 ) {
 
@@ -113,6 +114,7 @@ internal class ItemSections(
 
     init {
         scroll.onMoved = {
+            onMoved()
             scroll.removeCallbacks(refresh)
             scroll.post(refresh)
         }

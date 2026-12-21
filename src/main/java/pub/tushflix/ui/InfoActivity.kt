@@ -34,6 +34,7 @@ import pub.tushflix.ui.components.CardWidth
 import pub.tushflix.ui.components.ComponentAdapter
 import pub.tushflix.ui.components.FadeAxis
 import pub.tushflix.ui.components.applyEdgeFade
+import pub.tushflix.ui.components.backdropDim
 import pub.tushflix.ui.components.ImageSizes
 import pub.tushflix.ui.components.NavigationDim
 import pub.tushflix.ui.components.Pill
@@ -198,7 +199,7 @@ class InfoActivity : TushflixActivity() {
             key = { it.key },
             onClick = { openItem(it.key as? Int ?: 0) },
         )
-        sections = ItemSections(binding.infoScroll, binding.itemSections, similarAdapter) { episode ->
+        sections = ItemSections(binding.infoScroll, binding.itemSections, similarAdapter, ::dimBackdrop) { episode ->
             playEpisode(this, currentItem?.id ?: 0, episode)
         }
         NavigationDim.attachRows(binding.itemSections)
@@ -210,6 +211,12 @@ class InfoActivity : TushflixActivity() {
             loadItem(itemId)
             loadSimilar(itemId)
         }
+    }
+
+    /** The backdrop dims under the lists as the page scrolls to them (R3.1a). */
+    private fun dimBackdrop() {
+        val scroll = binding.infoScroll
+        binding.infoBackdropDim.alpha = backdropDim(scroll.scrollY, scroll.firstSectionOffset)
     }
 
     /** A similar card opens its item as a new screen; BACK returns to this one. */

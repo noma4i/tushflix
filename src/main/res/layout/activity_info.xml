@@ -28,6 +28,15 @@
         android:layout_height="match_parent"
         android:background="@drawable/hero_scrim_bottom" />
 
+    <!-- R3.1a: dims the backdrop under the lists; InfoActivity sets the alpha from the scroll. -->
+    <View
+        android:id="@+id/info_backdrop_dim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0"
+        android:background="@color/tushflix_background"
+        android:forceHasOverlappingRendering="false" />
+
     <!-- R3.5, R3.6: the first page is as high as the screen minus the peek; sections continue below it. -->
     <pub.tushflix.ui.components.PagedScrollView
         android:id="@+id/info_scroll"
