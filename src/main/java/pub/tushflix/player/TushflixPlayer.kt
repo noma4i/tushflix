@@ -15,6 +15,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -150,6 +151,7 @@ class TushflixPlayer(
 
         player = ExoPlayer.Builder(context, renderers)
             .setBandwidthMeter(bandwidthMeter(context))
+            .setTrackSelector(DefaultTrackSelector(context, SlowSegmentSelection.Factory()))
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(dataSourceFactory).setLoadErrorHandlingPolicy(NetworkRetryPolicy()),
             )
