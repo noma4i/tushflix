@@ -67,6 +67,12 @@ h1 { margin: 0; }
 .footnote { width: fit-content; max-width: 30rem; margin-bottom: 1.25rem; padding: 0.5rem 0.75rem; border: 1px solid var(--cream); border-radius: 0.5rem; color: var(--muted); font-size: 0.85rem; rotate: -1.5deg; }
 .caps { color: var(--cream); font-variant: small-caps; }
 .soul { display: block; color: var(--cream); }
+/* The bars are the volume that evens out. */
+.sound { display: flex; gap: 1rem; align-items: center; width: fit-content; max-width: 30rem; margin-block: 1.25rem 1.5rem; padding: 0.75rem 1rem; border-radius: 0.75rem; background: var(--panel); color: var(--muted); font-size: 1rem; line-height: 1.4; }
+.sound strong { display: block; color: var(--cream); font-size: 1.1rem; }
+.stamp { flex: none; display: grid; justify-items: center; gap: 0.15rem; color: var(--cream); font-size: 1.6rem; font-weight: 800; line-height: 1; }
+.stamp svg { width: 2.4rem; height: auto; fill: var(--accent); }
+.stamp rect { transform-box: fill-box; transform-origin: center; }
 .note, footer { color: var(--muted); font-size: 0.95rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1.5rem 0; }
 
@@ -142,6 +148,11 @@ footer a { display: inline-block; padding-block: 0.25rem; }
 @media (prefers-reduced-motion: no-preference) {
   .stars { animation: appear 0.3s; }
   .slogan:has(.asterisk:is(:hover, :focus-visible)) + .footnote { animation: wiggle 0.4s; }
+  .stamp rect { animation: even-out 5s ease-in-out infinite; }
+  .stamp rect:nth-child(odd) { --level: 0.3; }
+  .stamp rect:nth-child(even) { --level: 1.7; }
+  .stamp rect:nth-child(3) { --level: 0.2; }
+  @keyframes even-out { 0%, 20%, 100% { transform: scaleY(var(--level)); } 45%, 80% { transform: scaleY(1); } }
   @keyframes wiggle { 25% { rotate: 1deg; } 50% { rotate: -3deg; } 75% { rotate: 0deg; } }
   @keyframes appear { from { opacity: 0; } }
   .button, .feature > img, .more img { transition: border-color 0.15s; }
