@@ -66,6 +66,7 @@ class RootActivity : TushflixActivity() {
 
     override fun onResume() {
         super.onResume()
+        rail.settle()
         refreshWatchingBadge()
     }
 
