@@ -56,7 +56,7 @@ section.wrap { padding-top: 5rem; }
   overflow: hidden;
 }
 .can-box .can { width: calc(200 * var(--u)); height: calc(192 * var(--u)); max-width: none; margin: calc(-35 * var(--u)) 0 0 calc(-64 * var(--u)); }
-.lost .can { width: 8rem; height: 7.7rem; object-fit: contain; }
+.lost-mark { width: min(240px, 70vw); height: auto; }
 h1 { margin: 0; }
 .wordmark { height: var(--h); width: auto; max-width: none; }
 .slogan { color: var(--cream); font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.2; }
