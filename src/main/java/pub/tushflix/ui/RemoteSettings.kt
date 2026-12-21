@@ -1,5 +1,6 @@
 package pub.tushflix.ui
 
+import android.content.Context
 import android.view.ViewGroup
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
@@ -47,10 +48,15 @@ internal class RemoteSettings(private val activity: FragmentActivity, container:
     }
 
     private fun confirmForget() {
-        AlertDialog.Builder(activity)
-            .setMessage(R.string.remote_forget_confirm)
-            .setPositiveButton(R.string.remote_disconnect) { _, _ -> link.forgetPhones() }
-            .setNegativeButton(R.string.settings_cancel, null)
-            .show()
+        confirmDisconnect(activity, R.string.remote_forget_confirm, onConfirm = link::forgetPhones)
     }
 }
+
+/** The question of the phone remote before something is disconnected: "disconnect" or "cancel". */
+internal fun confirmDisconnect(context: Context, message: Int, title: Int? = null, onConfirm: () -> Unit): AlertDialog =
+    AlertDialog.Builder(context)
+        .apply { if (title != null) setTitle(title) }
+        .setMessage(message)
+        .setPositiveButton(R.string.remote_disconnect) { _, _ -> onConfirm() }
+        .setNegativeButton(R.string.settings_cancel, null)
+        .show()

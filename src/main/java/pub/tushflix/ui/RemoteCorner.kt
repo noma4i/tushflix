@@ -2,6 +2,7 @@ package pub.tushflix.ui
 
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
+import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -10,6 +11,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
@@ -54,6 +56,7 @@ internal class RemoteCorner(
     private var smallJob: Job? = null
     private var largeJob: Job? = null
     private var closeJob: Job? = null
+    private var confirm: AlertDialog? = null
     private var overlayOpen = false
     private var fewestPhones = 0
 
@@ -64,7 +67,7 @@ internal class RemoteCorner(
             view.isFocusable = false
             view.setOnFocusChangeListener { _, focused -> if (!focused) view.isFocusable = false }
         }
-        button.setOnClickListener { disconnect() }
+        button.setOnClickListener { askDisconnect() }
         activity.lifecycleScope.launch {
             activity.repeatOnLifecycle(Lifecycle.State.STARTED) { link.state.collect(::render) }
         }
@@ -156,7 +159,8 @@ internal class RemoteCorner(
 
     private fun updateOverlay(next: RemoteState) {
         if (next == RemoteState.Off) close()
-        if (next !is RemoteState.Ready || closeJob != null) return
+        // Nothing closes under the question: a phone that paired is noticed when it goes away.
+        if (next !is RemoteState.Ready || closeJob != null || confirm?.isShowing == true) return
         if (next.phones <= fewestPhones) {
             fewestPhones = next.phones
             return
@@ -180,6 +184,25 @@ internal class RemoteCorner(
         closeJob = null
         largeJob?.cancel()
         fade(overlay, false) { largeQr.setImageDrawable(null) }
+    }
+
+    private fun askDisconnect() {
+        if (!overlayOpen || confirm?.isShowing == true) return
+        closeJob?.cancel()
+        closeJob = null
+        // The plate takes the focus now: cancel and BACK return there.
+        largeFrame.requestFocus()
+        // Home has a Leanback theme, the dialog brings the app theme.
+        val themed = ContextThemeWrapper(activity, R.style.Theme_Tushflix)
+        val dialog = confirmDisconnect(
+            themed,
+            R.string.remote_disconnect_confirm,
+            title = R.string.remote_disconnect_title,
+            onConfirm = ::disconnect,
+        )
+        confirm = dialog
+        dialog.setOnDismissListener { if (overlayOpen) updateOverlay(state) }
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus()
     }
 
     private fun disconnect() {

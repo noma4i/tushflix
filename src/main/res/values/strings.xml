@@ -129,6 +129,8 @@
     <string name="remote_hint">Наведите камеру телефона, чтобы управлять отсюда</string>
     <string name="remote_connected">Телефон подключён</string>
     <string name="remote_disconnect">Отключить</string>
+    <string name="remote_disconnect_title">Отключить пульт?</string>
+    <string name="remote_disconnect_confirm">Телефоны больше не смогут управлять телевизором. Включить обратно можно в Настройках, раздел «Пульт с телефона».</string>
     <string name="remote_disabled_toast">Пульт отключён. Включить снова можно в Настройках</string>
     <string name="remote_qr_description">QR-код пульта</string>
     <string name="remote_phone_description">Пульт: телефон подключён</string>

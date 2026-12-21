@@ -26,7 +26,8 @@ class RemoteRulesTest {
         val up = KeyEvent.KEYCODE_DPAD_UP
         assertEquals(BadgeMove.ENTER, badgeMove(up, visible = true, focused = false, onFirstRow = true))
         assertEquals(BadgeMove.PASS, badgeMove(up, visible = true, focused = false, onFirstRow = false))
-        assertEquals(BadgeMove.PASS, badgeMove(up, visible = false, focused = false, onFirstRow = true))
+        assertEquals(BadgeMove.STAY, badgeMove(up, visible = false, focused = false, onFirstRow = true))
+        assertEquals(BadgeMove.PASS, badgeMove(up, visible = false, focused = false, onFirstRow = false))
         fun onBadge(key: Int) = badgeMove(key, visible = true, focused = true, onFirstRow = false)
         assertEquals(BadgeMove.LEAVE, onBadge(KeyEvent.KEYCODE_DPAD_DOWN))
         assertEquals(BadgeMove.LEAVE, onBadge(KeyEvent.KEYCODE_BACK))

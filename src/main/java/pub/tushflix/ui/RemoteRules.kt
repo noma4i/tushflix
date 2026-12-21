@@ -29,7 +29,8 @@ fun badgeMove(keyCode: Int, visible: Boolean, focused: Boolean, onFirstRow: Bool
         KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> BadgeMove.STAY
         else -> BadgeMove.PASS
     }
-    visible && onFirstRow && keyCode == KeyEvent.KEYCODE_DPAD_UP -> BadgeMove.ENTER
+    // Without a badge UP stays on the card, else the focus search jumps into the rail.
+    onFirstRow && keyCode == KeyEvent.KEYCODE_DPAD_UP -> if (visible) BadgeMove.ENTER else BadgeMove.STAY
     else -> BadgeMove.PASS
 }
 
