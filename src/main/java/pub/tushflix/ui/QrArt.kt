@@ -58,8 +58,9 @@ internal fun qrBitmap(context: Context, text: String, side: Int): Bitmap? {
         canvas.drawRoundRect(center, FINDER_CENTER_CORNER_MODULES, FINDER_CENTER_CORNER_MODULES, paint)
     }
     val middle = qr.size / 2f
-    color(R.color.tushflix_brand_cream)
-    canvas.drawCircle(middle, middle, qr.pad.side / 2f, paint)
+    // Dark pad with a cream rim: the steam and the lid of the mark are cream.
+    color(R.color.tushflix_background)
+    canvas.drawCircle(middle, middle, qr.pad.side / 2f - 0.5f, paint)
 
     // The mark is drawn in pixels: a vector drawable takes integer bounds.
     canvas.setMatrix(null)
