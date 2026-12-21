@@ -8,7 +8,6 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.annotation.DrawableRes
 import androidx.core.view.isVisible
-import coil.load
 import pub.tushflix.R
 
 /**
@@ -78,9 +77,9 @@ class WideTile(private val width: CardWidth = CardWidth.FILL) : Component<WideTi
         val image = view.findViewById<ImageView>(R.id.wt_image)
         image.scaleType = if (state.imageFit) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
         if (state.imageVisible) {
-            image.load(model.imageUrl) { crossfade(CROSSFADE_MS) }
+            image.loadCard(model.imageUrl)
         } else {
-            image.setImageDrawable(null)
+            image.clearCard()
         }
         view.findViewById<ImageView>(R.id.wt_icon).apply {
             model.iconRes?.let(::setImageResource)
@@ -104,10 +103,6 @@ class WideTile(private val width: CardWidth = CardWidth.FILL) : Component<WideTi
     }
 
     override fun unbind(view: View) {
-        view.findViewById<ImageView>(R.id.wt_image).setImageDrawable(null)
-    }
-
-    private companion object {
-        const val CROSSFADE_MS = 200
+        view.findViewById<ImageView>(R.id.wt_image).clearCard()
     }
 }

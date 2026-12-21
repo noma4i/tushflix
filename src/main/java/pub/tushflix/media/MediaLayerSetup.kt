@@ -16,6 +16,7 @@ import com.noma4i.medialayer.Kind
 import com.noma4i.medialayer.MediaItem
 import com.noma4i.medialayer.TraceSink
 import com.noma4i.medialayer.setTraceSink
+import kotlinx.coroutines.Dispatchers
 import pub.tushflix.BuildConfig
 import com.noma4i.medialayer.Limits
 import com.noma4i.medialayer.AudioFocus
@@ -205,6 +206,8 @@ object Images {
             .memoryCache { MemoryCache.Builder(app).maxSizePercent(0.15).build() }
             .diskCache(null)
             .allowRgb565(true)
+            // Two decodes at once, so decoding never takes every core from the UI (spec 07 W7.4).
+            .decoderDispatcher(Dispatchers.IO.limitedParallelism(2))
             .components { add(MediaLayerImageFetcher.Factory()) }
             .build()
         Coil.setImageLoader(loader)

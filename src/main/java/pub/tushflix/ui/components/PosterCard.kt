@@ -7,7 +7,6 @@ import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.core.view.isVisible
-import coil.load
 import pub.tushflix.R
 
 /** What a poster card shows. [progress] is 0-100 or null; [badge] is text such as "+3" or null. */
@@ -65,9 +64,9 @@ class PosterCard(private val width: CardWidth = CardWidth.FIXED) : Component<Pos
         val state = model.toViewState()
         val image = view.findViewById<ImageView>(R.id.pc_image)
         if (state.fallbackVisible) {
-            image.setImageDrawable(null)
+            image.clearCard()
         } else {
-            image.load(model.posterUrl) { crossfade(CROSSFADE_MS) }
+            image.loadCard(model.posterUrl)
         }
         view.findViewById<TextView>(R.id.pc_fallback).apply {
             text = state.title
@@ -90,10 +89,6 @@ class PosterCard(private val width: CardWidth = CardWidth.FIXED) : Component<Pos
     }
 
     override fun unbind(view: View) {
-        view.findViewById<ImageView>(R.id.pc_image).setImageDrawable(null)
-    }
-
-    private companion object {
-        const val CROSSFADE_MS = 200
+        view.findViewById<ImageView>(R.id.pc_image).clearCard()
     }
 }
