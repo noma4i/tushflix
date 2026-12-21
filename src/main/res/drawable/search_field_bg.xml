@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Search field: 56 dp pill on card_bg, white stroke while the input or mic has focus. -->
+<!-- Search field: 56 dp pill on card_bg, white stroke while the input has focus. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
         <shape>
