@@ -91,6 +91,7 @@ object MediaLayerSetup {
                 defaults = limits,
                 pool = PoolSettings(reach = 1u, holdOffMs = 1000UL, trimDelayMs = 30_000UL),
                 audioFocus = AudioFocus.MIX,
+                adaptiveBitrate = true,
                 cacheKeyRewrites = listOf(KeyRewrite(KINOPUB_TOKEN_PATTERN, KINOPUB_TOKEN_REPLACEMENT)),
             )
             if (BuildConfig.DEBUG && Log.isLoggable("MediaLayerTrace", Log.VERBOSE)) {
