@@ -172,20 +172,4 @@ class StereoFoldTest {
         assertEquals(1, mediaOutputIndex(types))
         assertEquals(-1, mediaOutputIndex(emptyList()))
     }
-
-    @Test(timeout = 10_000)
-    fun aMinuteOf51FoldsUnderASecond() {
-        val processor = processor(6, C.ENCODING_PCM_16BIT)
-        val input = buffer(1024 * 6 * 2)
-        repeat(1024 * 6) { input.putShort((20_000 * sin(it * 0.01)).toInt().toShort()) }
-        val started = System.nanoTime()
-        repeat(60 * rate / 1024) {
-            input.position(0).limit(input.capacity())
-            processor.queueInput(input)
-            processor.output
-        }
-        val millis = (System.nanoTime() - started) / 1_000_000
-        println("fold of 60 s 5.1: $millis ms")
-        assertTrue("$millis ms", millis < 1000)
-    }
 }

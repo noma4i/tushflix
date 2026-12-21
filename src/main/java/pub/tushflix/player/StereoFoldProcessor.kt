@@ -8,6 +8,10 @@ import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import java.nio.ShortBuffer
+import java.util.Locale
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
@@ -23,10 +27,24 @@ internal class StereoFoldProcessor(
     private class Engine(val channels: Int, val sampleRate: Int) {
         val fold = StereoFold(channels)
         val limiter = LookAheadLimiter(sampleRate)
-        val frame = FloatArray(channels)
+        val samples = FloatArray(BLOCK_FRAMES * channels)
+        val mixed = FloatArray(BLOCK_FRAMES * 2)
+        val limited = FloatArray(max(BLOCK_FRAMES, limiter.delayFrames) * 2)
+
+        // Own buffers with permanent views: bulk reads and writes without an object per buffer.
+        val input = direct(BLOCK_FRAMES * channels * Float.SIZE_BYTES)
+        val inputShorts: ShortBuffer = input.asShortBuffer()
+        val inputFloats: FloatBuffer = input.asFloatBuffer()
+        val shorts = ShortArray(BLOCK_FRAMES * channels)
+        val output = direct(limited.size * Float.SIZE_BYTES)
+        val outputShorts: ShortBuffer = output.asShortBuffer()
+        val outputFloats: FloatBuffer = output.asFloatBuffer()
+        val folded = ShortArray(limited.size)
     }
 
     private var engine: Engine? = null
+    private var costNanos = 0L
+    private var costAudioNanos = 0L
     // The drained look-ahead has its own buffer: the sink may still read the last output buffer.
     private var tail: ByteBuffer = AudioProcessor.EMPTY_BUFFER
     private var tailPending = false
@@ -46,18 +64,21 @@ internal class StereoFoldProcessor(
         val current = engine ?: return
         val frames = inputBuffer.remaining() / inputAudioFormat.bytesPerFrame
         if (frames == 0) return
+        val started = System.nanoTime()
         val output = replaceOutputBuffer(frames * outputAudioFormat.bytesPerFrame)
         val float = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
-        val frame = current.frame
-        repeat(frames) {
-            for (channel in frame.indices) {
-                frame[channel] = if (float) inputBuffer.float else inputBuffer.short / PCM_16_SCALE
-            }
-            if (current.limiter.push(current.fold.left(frame), current.fold.right(frame))) {
-                write(output, current.limiter, float)
-            }
+        var left = frames
+        while (left > 0) {
+            val count = minOf(left, BLOCK_FRAMES)
+            read(inputBuffer, current, count, float)
+            current.fold.mix(current.samples, count, current.mixed)
+            write(output, current, current.limiter.process(current.mixed, count, current.limited), float)
+            left -= count
         }
         output.flip()
+        costNanos += System.nanoTime() - started
+        costAudioNanos += frames * NANOS_PER_SECOND / inputAudioFormat.sampleRate
+        if (costAudioNanos >= COST_LOG_PERIOD_NANOS) logCost()
     }
 
     override fun getOutput(): ByteBuffer {
@@ -73,12 +94,9 @@ internal class StereoFoldProcessor(
         val current = engine ?: return
         val float = outputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
         tail.clear()
-        repeat(current.limiter.delayFrames) {
-            if (current.limiter.push(0f, 0f)) write(tail, current.limiter, float)
-        }
+        write(tail, current, current.limiter.drain(current.limited), float)
         tail.flip()
         tailPending = tail.hasRemaining()
-        current.limiter.reset()
     }
 
     override fun onFlush() {
@@ -96,22 +114,61 @@ internal class StereoFoldProcessor(
     }
 
     override fun onReset() {
+        if (costAudioNanos > 0) logCost()
         engine = null
         tail = AudioProcessor.EMPTY_BUFFER
         tailPending = false
     }
 
-    private fun write(output: ByteBuffer, limiter: LookAheadLimiter, float: Boolean) {
+    /** Moves [frames] frames of [source] into [Engine.samples]. */
+    private fun read(source: ByteBuffer, engine: Engine, frames: Int, float: Boolean) {
+        val count = frames * engine.channels
+        val limit = source.limit()
+        source.limit(source.position() + count * if (float) Float.SIZE_BYTES else Short.SIZE_BYTES)
+        engine.input.clear()
+        engine.input.put(source)
+        source.limit(limit)
         if (float) {
-            output.putFloat(limiter.outputLeft).putFloat(limiter.outputRight)
+            engine.inputFloats.position(0)
+            engine.inputFloats.get(engine.samples, 0, count)
         } else {
-            output.putShort(pcm16(limiter.outputLeft)).putShort(pcm16(limiter.outputRight))
+            engine.inputShorts.position(0)
+            engine.inputShorts.get(engine.shorts, 0, count)
+            for (index in 0 until count) engine.samples[index] = engine.shorts[index] * PCM_16_STEP
         }
     }
 
-    private fun pcm16(sample: Float): Short = (sample * PCM_16_SCALE).roundToInt().toShort()
+    /** Appends [frames] stereo frames of [Engine.limited] to [target]. */
+    private fun write(target: ByteBuffer, engine: Engine, frames: Int, float: Boolean) {
+        val count = frames * 2
+        if (float) {
+            engine.outputFloats.position(0)
+            engine.outputFloats.put(engine.limited, 0, count)
+        } else {
+            for (index in 0 until count) {
+                engine.folded[index] = (engine.limited[index] * PCM_16_SCALE).roundToInt().toShort()
+            }
+            engine.outputShorts.position(0)
+            engine.outputShorts.put(engine.folded, 0, count)
+        }
+        engine.output.position(0).limit(count * if (float) Float.SIZE_BYTES else Short.SIZE_BYTES)
+        target.put(engine.output)
+    }
+
+    private fun logCost() {
+        val perSecond = costNanos / 1_000.0 / (costAudioNanos.toDouble() / NANOS_PER_SECOND)
+        log(String.format(Locale.US, "audio: fold cost %.0f us per s (%.2f %% of a core)", perSecond, perSecond / 10_000))
+        costNanos = 0
+        costAudioNanos = 0
+    }
 
     private companion object {
+        const val BLOCK_FRAMES = 1024
         const val PCM_16_SCALE = 32768f
+        const val PCM_16_STEP = 1f / PCM_16_SCALE
+        const val NANOS_PER_SECOND = 1_000_000_000L
+        const val COST_LOG_PERIOD_NANOS = 30 * NANOS_PER_SECOND
+
+        fun direct(bytes: Int): ByteBuffer = ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder())
     }
 }
