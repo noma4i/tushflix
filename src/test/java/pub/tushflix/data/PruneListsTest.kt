@@ -15,6 +15,14 @@ class PruneListsTest {
     }
 
     @Test
+    fun dropsTheTwentyOldestOfFiveHundredTwentyItemsStaleMarksFirst() {
+        val rows = (0 until 520).map { "row$it" to if (it < 3) 0L else it.toLong() }.shuffled(java.util.Random(7))
+        val dropped = keysToDrop(rows, "", ITEM_KEEP)
+        assertEquals((0 until 20).map { "row$it" }.toSet(), dropped.toSet())
+        assertEquals(500, rows.size - dropped.size)
+    }
+
+    @Test
     fun neverDropsKeysOutsideThePrefix() {
         val metas = listOf("history" to 0L, "account:device" to 1L, "search:a" to 5L, "search:b" to 6L)
         assertEquals(listOf("search:a"), keysToDrop(metas, "search:", 1))

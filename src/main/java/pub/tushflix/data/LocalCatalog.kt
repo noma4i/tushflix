@@ -15,6 +15,8 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
@@ -107,6 +109,10 @@ internal fun keysToDrop(metas: List<Pair<String, Long>>, prefix: String, keep: I
 fun isStale(fetchedAt: Long?, now: Long, ttlMs: Long): Boolean =
     fetchedAt == null || now < fetchedAt || now - fetchedAt > ttlMs
 
+/** Cap of stored item details and the number of item writes between two prunes, spec 10 M3.8. */
+internal const val ITEM_KEEP = 500
+private const val PRUNE_EVERY_WRITES = 50
+
 /**
  * Local-first catalog on DBlayer, spec 08-local-first L2. Screens read through [listStream] and
  * [itemStream]; [syncList] and [syncItem] fetch from REST only when the stored data is stale and
@@ -119,6 +125,10 @@ class LocalCatalog(
 
     private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val inFlight = HashMap<String, Deferred<Result<Unit>>>()
+
+    /** Serializes item row writes with [pruneItems], so no write meets a row that is being destroyed. */
+    private val itemRows = Mutex()
+    private var itemWrites = 0
 
     fun listStream(key: String, scope: CoroutineScope): Projected<ListEntry> = Projected(
         AccountScope.current().stream(
@@ -164,8 +174,22 @@ class LocalCatalog(
 
     /** Item counterpart of [markStale]: [CachedItem.fetchedAt] = 0 for [id], no-op when the item is not stored. */
     suspend fun markItemStale(id: Long): Result<Unit> = attempt {
-        CachedItem.where(CachedItem.apiId eq id).read().firstOrNull()?.takeIf { it.fetchedAt != 0L }
-            ?.update(fetchedAt = 0L)
+        itemRows.withLock {
+            CachedItem.where(CachedItem.apiId eq id).read().firstOrNull()?.takeIf { it.fetchedAt != 0L }
+                ?.update(fetchedAt = 0L)
+        }
+    }
+
+    /** Keeps the [keep] stored items with the newest [CachedItem.fetchedAt] and destroys the rest, spec 10 M3.8. */
+    suspend fun pruneItems(keep: Int = ITEM_KEEP): Result<Unit> = attempt {
+        itemRows.withLock { dropOldItems(keep) }
+    }
+
+    /** Caller holds [itemRows]. */
+    private suspend fun dropOldItems(keep: Int) {
+        val rows = CachedItem.where(CachedItem.fetchedAt gte 0L).read()
+        val drop = keysToDrop(rows.map { it.id to it.fetchedAt }, "", keep).toSet()
+        rows.filter { it.id in drop }.forEach { it.destroy() }
     }
 
     private fun joinOrStart(key: String, block: suspend () -> Result<Unit>): Deferred<Result<Unit>> {
@@ -237,11 +261,16 @@ class LocalCatalog(
             val stored = CachedItem.where(CachedItem.apiId eq id).read().firstOrNull()
             if (!isStale(stored?.fetchedAt, clock(), ttlMs)) return@attempt
             val payload = fetch()
-            val now = clock()
-            when {
-                stored == null -> CachedItem.create(apiId = id, payload = payload, fetchedAt = now)
-                stored.payload == payload -> stored.update(fetchedAt = now)
-                else -> stored.update(payload = payload, fetchedAt = now)
+            itemRows.withLock {
+                // Read again: a prune can destroy the row while the fetch runs.
+                val current = CachedItem.where(CachedItem.apiId eq id).read().firstOrNull()
+                val now = clock()
+                when {
+                    current == null -> CachedItem.create(apiId = id, payload = payload, fetchedAt = now)
+                    current.payload == payload -> current.update(fetchedAt = now)
+                    else -> current.update(payload = payload, fetchedAt = now)
+                }
+                if (++itemWrites % PRUNE_EVERY_WRITES == 0) dropOldItems(ITEM_KEEP)
             }
         }
 

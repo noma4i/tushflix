@@ -86,9 +86,16 @@ object Prefetch {
         source.shortcut?.let { ShortcutRow(it, source.type).key }
             ?: "catalog:${source.type}:${source.genre.orEmpty()}:${source.sort.orEmpty()}"
 
-    /** Starts [runAll] on the app scope; a failure of one list never stops the next one. */
+    /**
+     * Prunes the stored item details, then starts [runAll] on the app scope; a failure of one step never
+     * stops the next one.
+     */
     fun start(app: TushflixApp) {
-        scope.launch { runAll(app) }
+        scope.launch {
+            DblayerStore.ready.await()
+            step("prune items") { app.localCatalog.pruneItems() }
+            runAll(app)
+        }
     }
 
     /**
