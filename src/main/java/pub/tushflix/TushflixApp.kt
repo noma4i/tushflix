@@ -27,6 +27,7 @@ import pub.tushflix.data.TokenStore
 import pub.tushflix.data.shouldPrefetchOnStart
 import pub.tushflix.media.Images
 import pub.tushflix.media.MediaLayerSetup
+import pub.tushflix.media.resumeStreamCacheReset
 import pub.tushflix.remote.RemoteLink
 import pub.tushflix.remote.startRemote
 import pub.tushflix.tvhome.HomeChannelsSync
@@ -65,7 +66,10 @@ class TushflixApp : Application() {
         Images.init(this)
         appScope.launch(Dispatchers.IO) { MediaLayerSetup.deleteStaleImageCache(this@TushflixApp) }
         // Local SQLite store opens in background; screens wait on its ready.
-        appScope.launch { DblayerStore.open(this@TushflixApp) }
+        appScope.launch {
+            DblayerStore.open(this@TushflixApp)
+            resumeStreamCacheReset(this@TushflixApp)
+        }
         apiClient = ApiClient.create(this)
         authRepository = AuthRepository(TokenStore(this), apiClient.auth)
         apiClient.setSessionHandler(SessionGuard(authRepository, ::openActivation))

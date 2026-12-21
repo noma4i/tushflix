@@ -39,6 +39,8 @@ import pub.tushflix.media.MB
 import pub.tushflix.media.MediaLayerSetup
 import pub.tushflix.media.autoLimits
 import pub.tushflix.media.ceilings
+import pub.tushflix.media.changeStreamSettings
+import pub.tushflix.media.resetStreamCache
 import pub.tushflix.media.effectiveLimits
 import pub.tushflix.media.fillFraction
 import pub.tushflix.media.formatSize
@@ -221,7 +223,8 @@ class SettingsActivity : TushflixActivity() {
         deviceId = stored.id ?: 0
         if (toggles.isEmpty()) buildRows()
         settings = loaded
-        bind()
+        // While a change runs, the rows wait for the cache reset; apply() binds at its end.
+        if (!busy) bind()
     }
 
     private fun buildRows() {
@@ -318,24 +321,35 @@ class SettingsActivity : TushflixActivity() {
         val app = application as TushflixApp
         lifecycleScope.launch {
             try {
-                val answer = app.apiClient.catalog.updateDeviceSettings(
-                    id = deviceId,
-                    supportSsl = values.ssl,
-                    supportHevc = values.hevc,
-                    supportHdr = values.hdr,
-                    support4k = values.k4,
-                    mixedPlaylist = values.mixed,
-                    streamingType = values.streaming,
-                    serverLocation = values.location,
+                changeStreamSettings(
+                    previous = checkNotNull(settings) { "no settings on screen" },
+                    values = ::currentValues,
+                    post = {
+                        app.apiClient.catalog.updateDeviceSettings(
+                            id = deviceId,
+                            supportSsl = values.ssl,
+                            supportHevc = values.hevc,
+                            supportHdr = values.hdr,
+                            support4k = values.k4,
+                            mixedPlaylist = values.mixed,
+                            streamingType = values.streaming,
+                            serverLocation = values.location,
+                        ).settings ?: error("no settings in answer")
+                    },
+                    store = { answered ->
+                        val stored = device ?: error("no stored device")
+                        settings = answered
+                        // The answer is the new device state: one write, no second REST call.
+                        local.replaceList(
+                            DEVICE_KEY,
+                            listOf(local.encode(stored.copy(settings = answered), Device.serializer())),
+                        ).getOrThrow()
+                    },
+                    reset = {
+                        resetStreamCache(app)
+                        cache?.sync()
+                    },
                 )
-                val answered = answer.settings ?: error("no settings in answer")
-                val stored = device ?: error("no stored device")
-                settings = answered
-                // The answer is the new device state: one write, no second REST call.
-                local.replaceList(
-                    DEVICE_KEY,
-                    listOf(local.encode(stored.copy(settings = answered), Device.serializer())),
-                ).getOrThrow()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
