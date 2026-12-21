@@ -3,5 +3,5 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [cloudflareTest({ wrangler: { configPath: "./wrangler.jsonc" } })],
-  test: { testTimeout: 15_000, bail: 1 },
+  test: { include: ["test/**/*.test.ts"], testTimeout: 15_000, bail: 1 },
 });
