@@ -34,7 +34,8 @@ private const val MAX_DOUBLINGS = 6
 private const val STABLE_MS = 10_000L
 private const val AWAITED_DELAY_MS = 2_000L
 private const val AWAITED_OPEN_MS = 8_000L
-private const val HEARTBEAT_MS = 30_000L
+private const val HEARTBEAT_MS = 10_000L
+private const val PONG_MS = 5_000L
 private const val MAX_SESSIONS = 16
 private const val MAX_FRAME_CHARS = 64 * 1024
 private const val SID_BYTES = 16
@@ -93,6 +94,7 @@ class RemoteLink(
     /** Somebody looks at the place of the code: retry fast. */
     private var awaited = false
     private var awaitingPong = false
+    private var network: Any? = null
     private var requestJob = Job()
     private val sessions = HashMap<Int, Session>()
 
@@ -116,6 +118,24 @@ class RemoteLink(
         cancelRetry = null
         attempt = 0
         if (socket != null && openedAt == null) limitOpen(generation)
+        reconcile()
+    }
+
+    /**
+     * [value] is the network that became available. An open socket has to prove itself at once;
+     * without one the pause or the attempt on the old network ends and a new attempt starts.
+     */
+    fun networkChanged(value: Any) = post {
+        if (value == network) return@post
+        network = value
+        if (openedAt != null) {
+            ping(generation)
+            return@post
+        }
+        cancelRetry?.invoke()
+        cancelRetry = null
+        attempt = 0
+        abandon()
         reconcile()
     }
 
@@ -167,7 +187,7 @@ class RemoteLink(
             val stored = store.room()
             room = stored.id
             val request = Request.Builder()
-                .url("$baseUrl/api/ws/${stored.id}?r=tv")
+                .url("$baseUrl/api/ws/${stored.id}?r=tv&hb=${HEARTBEAT_MS / 1_000}")
                 .header("Authorization", "Bearer ${stored.tvToken}")
                 .build()
             socket = connector(request, listener(current))
@@ -207,15 +227,19 @@ class RemoteLink(
         sessions.clear()
     }
 
-    /** The socket of the current generation is gone: connect again after a pause. */
-    private fun lost() {
+    /** The socket of the current generation is gone: connect again, after a pause unless [atOnce]. */
+    private fun lost(atOnce: Boolean = false) {
         generation++
         if (openedAt?.let { clock() - it >= STABLE_MS } == true) attempt = 0
+        abandon()
+        mutableState.value = RemoteState.Connecting
+        if (atOnce) reconcile() else retry()
+    }
+
+    private fun abandon() {
         val dead = socket
         clearConnection()
         dead?.cancel()
-        mutableState.value = RemoteState.Connecting
-        retry()
     }
 
     private fun growingDelay(): Long {
@@ -234,18 +258,21 @@ class RemoteLink(
         }
     }
 
-    /** `ping` text each [HEARTBEAT_MS]; a socket that did not answer the last one is dead. */
-    private fun heartbeat(current: Int) {
-        cancelHeartbeat = scheduler.schedule(HEARTBEAT_MS) {
+    private fun heartbeat(current: Int, delayMs: Long) {
+        cancelHeartbeat = scheduler.schedule(delayMs) {
+            guarded { if (current == generation) ping(current) }
+        }
+    }
+
+    /** `ping` text each [HEARTBEAT_MS]; a socket without a `pong` within [PONG_MS] is dead. */
+    private fun ping(current: Int) {
+        cancelHeartbeat?.invoke()
+        awaitingPong = true
+        socket?.send(PING)
+        cancelHeartbeat = scheduler.schedule(PONG_MS) {
             guarded {
                 if (current != generation) return@guarded
-                if (awaitingPong) {
-                    lost()
-                } else {
-                    awaitingPong = true
-                    socket?.send(PING)
-                    heartbeat(current)
-                }
+                if (awaitingPong) lost(atOnce = true) else heartbeat(current, HEARTBEAT_MS - PONG_MS)
             }
         }
     }
@@ -257,7 +284,7 @@ class RemoteLink(
             openedAt = clock()
             stopOpenLimit()
             awaitingPong = false
-            heartbeat(current)
+            heartbeat(current, HEARTBEAT_MS)
             publish()
         }
 

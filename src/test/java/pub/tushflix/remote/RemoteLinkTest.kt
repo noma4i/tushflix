@@ -194,17 +194,74 @@ class RemoteLinkTest {
     }
 
     @Test
-    fun `a ping without a pong drops the socket`() {
+    fun `a ping each 10 s, without a pong in 5 s a new socket at once`() {
         val tv = Harness().start()
-        tv.scheduler.advance(30_000)
-        assertEquals("ping", tv.socket.sent.last())
+        fun pings() = tv.socket.sent.count { it == "ping" }
+        tv.scheduler.advance(10_000)
+        assertEquals(1, pings())
         tv.socket.receive("pong")
-        tv.scheduler.advance(30_000)
-        assertFalse(tv.socket.closed)
+        tv.scheduler.advance(9_999)
+        assertEquals(1, pings())
+        tv.scheduler.advance(1)
+        assertEquals(2, pings())
 
-        tv.scheduler.advance(30_000)
+        tv.scheduler.advance(4_999)
+        assertEquals(1, tv.sockets.size)
+        tv.scheduler.advance(1)
 
         assertTrue(tv.sockets.first().closed)
+        assertEquals(2, tv.sockets.size)
+    }
+
+    @Test
+    fun `a new network pings an open socket at once, the same network does nothing`() {
+        val tv = Harness().start()
+
+        tv.link.networkChanged("wifi")
+        tv.link.networkChanged("wifi")
+        assertEquals(listOf("ping"), tv.socket.sent)
+        tv.socket.receive("pong")
+        tv.scheduler.advance(5_000)
+        assertEquals(1, tv.sockets.size)
+
+        tv.link.networkChanged("cable")
+        tv.scheduler.advance(5_000)
+        assertEquals(2, tv.sockets.size)
+    }
+
+    @Test
+    fun `a new network ends the pause and the attempt on the old one`() {
+        val tv = Harness()
+        tv.link.setForeground(true)
+        repeat(4) {
+            tv.socket.listener.onFailure(tv.socket, RuntimeException(), null)
+            tv.scheduler.advance(60_000)
+        }
+        tv.socket.listener.onFailure(tv.socket, RuntimeException(), null)
+
+        tv.link.networkChanged("wifi")
+        assertEquals(6, tv.sockets.size)
+
+        tv.link.networkChanged("cable")
+        assertTrue(tv.sockets[5].closed)
+        assertEquals(7, tv.sockets.size)
+        tv.link.networkChanged("cable")
+        tv.scheduler.advance(60_000)
+        assertEquals(7, tv.sockets.size)
+    }
+
+    @Test
+    fun `a new network does nothing in the background or with the remote off`() {
+        val background = Harness().start()
+        background.link.setForeground(false)
+        background.link.networkChanged("wifi")
+        assertEquals(1, background.sockets.size)
+
+        val off = Harness().start()
+        off.link.disable()
+        off.link.networkChanged("wifi")
+        assertEquals(1, off.sockets.size)
+        assertEquals(RemoteState.Off, off.link.state.value)
     }
 
     @Test
@@ -246,7 +303,7 @@ class RemoteLinkTest {
         server.shutdown()
 
         assertEquals(5, RemoteJson.decodeFromString(TvFrame.serializer(), frame).c)
-        assertEquals("/api/ws/${store.room().id}?r=tv", request.path)
+        assertEquals("/api/ws/${store.room().id}?r=tv&hb=10", request.path)
         assertEquals("Bearer ${store.room().tvToken}", request.getHeader("Authorization"))
     }
 }

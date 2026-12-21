@@ -2,6 +2,9 @@ package pub.tushflix.remote
 
 import android.app.Activity
 import android.app.Application
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -36,6 +39,7 @@ fun startRemote(app: TushflixApp): RemoteLink {
         },
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, _ -> }),
     )
+    watchNetwork(app, link)
     // A screen resumes after activation and after logout: the link reads the session again.
     screens.onResumed = link::refresh
     app.registerActivityLifecycleCallbacks(screens)
@@ -45,6 +49,24 @@ fun startRemote(app: TushflixApp): RemoteLink {
         override fun onStop(owner: LifecycleOwner) = link.setForeground(false)
     })
     return link
+}
+
+/** Tells [link] about each new default network; below API 24 about each network with internet. */
+private fun watchNetwork(app: Application, link: RemoteLink) {
+    val callback = object : ConnectivityManager.NetworkCallback() {
+        // The link moves the call to its own thread.
+        override fun onAvailable(network: android.net.Network) = link.networkChanged(network)
+    }
+    // Without the callback the heartbeat still finds a dead socket.
+    runCatching {
+        val manager = app.getSystemService(ConnectivityManager::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            manager.registerDefaultNetworkCallback(callback)
+        } else {
+            val request = NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
+            manager.registerNetworkCallback(request, callback)
+        }
+    }
 }
 
 /** The resumed activity: the screen that can start the player. */
