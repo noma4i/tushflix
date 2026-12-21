@@ -130,6 +130,9 @@ dependencies {
     implementation("androidx.media3:media3-datasource-okhttp:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
 
+    // Brand loader animation in the player (res/raw/tushflix_loading.json)
+    implementation("com.airbnb.android:lottie:6.7.1")
+
     // MediaLayer: owner media library for images and video streaming.
     // minSdk 33 vs target TV API 31: owner chose force install 2026-12-19
     // (tools:overrideLibrary in AndroidManifest.xml). Runtime risk accepted.

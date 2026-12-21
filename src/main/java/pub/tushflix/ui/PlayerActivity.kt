@@ -1,7 +1,5 @@
 package pub.tushflix.ui
 
-import android.animation.ObjectAnimator
-import android.animation.ValueAnimator
 import android.content.pm.ActivityInfo
 import android.net.ConnectivityManager
 import android.net.Network
@@ -11,10 +9,8 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -30,6 +26,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerControlView
 import androidx.media3.ui.PlayerView
+import com.airbnb.lottie.LottieAnimationView
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -102,10 +99,6 @@ class PlayerActivity : TushflixActivity() {
         private const val TRACK_BUTTON_HEIGHT_DP = 48
         private const val CONTROLLER_TIMEOUT_MS = 5000
         private const val TRACK_BUTTON_MIN_WIDTH_DP = 148
-        private const val BUFFERING_SIZE_DP = 56
-        private const val BUFFERING_BG_SIZE_DP = 64
-        private const val BUFFERING_TURN_MS = 900L
-        private const val FULL_TURN_DEGREES = 360f
         private const val NOTICE_FADE_IN_MS = 200L
         private const val NOTICE_FADE_OUT_MS = 300L
         private const val NOTICE_TOTAL_MS = 3000L
@@ -125,7 +118,7 @@ class PlayerActivity : TushflixActivity() {
     private lateinit var episodeView: TextView
     private lateinit var offlineView: TextView
     private var loadJob: Job? = null
-    private var loaderTurn: ObjectAnimator? = null
+    private lateinit var loaderView: LottieAnimationView
     private var releaseJob: Job? = null
     private var stopped = false
     private var rememberedPositionMs: Long? = null
@@ -332,36 +325,13 @@ class PlayerActivity : TushflixActivity() {
             PlayerView.ControllerVisibilityListener { visibility -> controllerShown = visibility == View.VISIBLE },
         )
         controllerShown = binding.playerView.isControllerFullyVisible
-        setUpBufferingSpinner()
+        loaderView = binding.playerView.findViewById(androidx.media3.ui.R.id.exo_buffering)
     }
 
-    /** Media3 shows exo_buffering while the player buffers; make it large, centered, accent-coloured on a dark disc. */
-    private fun setUpBufferingSpinner() {
-        val spinner = binding.playerView.findViewById<View>(androidx.media3.ui.R.id.exo_buffering) ?: return
-        val density = resources.displayMetrics.density
-        val size = (BUFFERING_SIZE_DP * density).toInt()
-        val padding = ((BUFFERING_BG_SIZE_DP - BUFFERING_SIZE_DP) / 2 * density).toInt()
-        spinner.layoutParams = FrameLayout.LayoutParams(size + 2 * padding, size + 2 * padding, Gravity.CENTER)
-        spinner.setPadding(padding, padding, padding, padding)
-        spinner.setBackgroundResource(R.drawable.player_buffering_bg)
-        if (spinner is ProgressBar) {
-            // Our own constant ring: the Material arc grows and shrinks to a dot.
-            spinner.indeterminateTintList = null
-            spinner.indeterminateDrawable = ContextCompat.getDrawable(this, R.drawable.player_loader)
-        }
-        // ProgressBar turns its drawable once per 4 s and has no duration setter: the view turns once per 900 ms.
-        loaderTurn = ObjectAnimator.ofFloat(spinner, View.ROTATION, 0f, FULL_TURN_DEGREES).apply {
-            duration = BUFFERING_TURN_MS
-            interpolator = LinearInterpolator()
-            repeatCount = ValueAnimator.INFINITE
-        }
-    }
-
-    /** Runs the loader turn only while the player buffers and the activity is started; else stops it. */
+    /** Animates the loader only while the player buffers and the activity is started; else pauses it. */
     private fun syncLoader() {
-        val turn = loaderTurn ?: return
         val run = loaderRuns(player?.getPlayer()?.playbackState ?: Player.STATE_IDLE, !stopped)
-        if (run && !turn.isStarted) turn.start() else if (!run && turn.isStarted) turn.cancel()
+        if (!run) loaderView.pauseAnimation() else if (!loaderView.isAnimating) loaderView.playAnimation()
     }
 
     /** Small centered text shown while the player waits for the network; always on top of the video. */
@@ -465,10 +435,10 @@ class PlayerActivity : TushflixActivity() {
         loadJob?.cancel()
         loadJob = null
         closeTrackPanel()
-        loaderTurn?.cancel()
         player?.release()
         player = null
         binding.playerView.player = null
+        syncLoader()
     }
 
     /** MENU (W4.7.7) toggles the overlay. */
@@ -805,7 +775,6 @@ class PlayerActivity : TushflixActivity() {
     override fun onDestroy() {
         noticeView.removeCallbacks(fadeOutNotice)
         noticeView.animate().cancel()
-        loaderTurn?.cancel()
         releasePlayer()
         super.onDestroy()
     }
