@@ -29,24 +29,30 @@
         android:scrollbars="none"
         android:visibility="gone" />
 
-    <TextView
-        android:id="@+id/screen_empty"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/space_lg"
-        android:gravity="center"
-        android:textColor="@color/tushflix_text_muted"
-        android:textSize="@dimen/text_body"
-        android:visibility="gone" />
-
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/screen_list"
-        android:fadingEdgeLength="@dimen/list_fade_edge"
-        android:requiresFadingEdge="vertical"
+    <!-- The message overlays the list area, so its visibility never moves the list (W0.5c). -->
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="16dp"
-        android:layout_weight="1"
-        android:clipToPadding="true"
-        android:scrollbars="none" />
+        android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/screen_list"
+            android:fadingEdgeLength="@dimen/list_fade_edge"
+            android:requiresFadingEdge="vertical"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_marginTop="16dp"
+            android:clipToPadding="true"
+            android:scrollbars="none" />
+
+        <TextView
+            android:id="@+id/screen_empty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_lg"
+            android:gravity="center"
+            android:textColor="@color/tushflix_text_muted"
+            android:textSize="@dimen/text_body"
+            android:visibility="gone" />
+    </FrameLayout>
 </LinearLayout>

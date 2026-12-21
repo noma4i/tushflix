@@ -225,7 +225,10 @@ class CatalogActivity : TushflixActivity() {
         }
     }
 
-    /** Cards when any are stored; placeholders while nothing is stored and the sync runs; else the message. */
+    /**
+     * Cards when any are stored; placeholders while nothing is stored and the sync runs; the message
+     * only after the stored rows were read ([delivered]) and the sync finished (spec 07 W0.5c).
+     */
     private fun render() {
         if (shown.isNotEmpty()) {
             emptyView.visibility = View.GONE
@@ -241,6 +244,7 @@ class CatalogActivity : TushflixActivity() {
             contentBound()
             return
         }
+        if (!delivered) return
         if (list.adapter !== adapter) list.adapter = adapter
         emptyView.setText(if (failed) R.string.error_server else R.string.search_empty)
         emptyView.visibility = View.VISIBLE

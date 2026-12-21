@@ -50,21 +50,16 @@
             android:requiresFadingEdge="horizontal"
             android:scrollbars="none" />
 
-        <TextView
-            android:id="@+id/screen_empty"
+        <!-- The message overlays the list area, so its visibility never moves the list (W0.5c). -->
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_lg"
-            android:gravity="center"
-            android:textColor="@color/tushflix_text_muted"
-            android:textSize="@dimen/text_body"
-            android:visibility="gone" />
+            android:layout_height="0dp"
+            android:layout_weight="1">
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_marginTop="@dimen/space_lg"
-            android:layout_weight="1"
             android:orientation="horizontal">
 
             <LinearLayout
@@ -156,5 +151,16 @@
                 android:requiresFadingEdge="vertical"
                 android:scrollbars="none" />
         </LinearLayout>
+
+            <TextView
+                android:id="@+id/screen_empty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_lg"
+                android:gravity="center"
+                android:textColor="@color/tushflix_text_muted"
+                android:textSize="@dimen/text_body"
+                android:visibility="gone" />
+        </FrameLayout>
     </LinearLayout>
 </FrameLayout>

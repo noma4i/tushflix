@@ -25,14 +25,15 @@
         android:textSize="@dimen/text_title"
         android:textStyle="bold" />
 
-    <TextView
-        android:id="@+id/screen_empty"
-        android:layout_width="wrap_content"
+    <!-- The message overlays the sections area, so its visibility never moves the lists (W0.5c). -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:textColor="@color/tushflix_text"
-        android:textSize="@dimen/text_meta"
-        android:visibility="gone" />
+        android:orientation="vertical">
 
     <TextView
         android:id="@+id/isee_serials_header"
@@ -75,5 +76,16 @@
         android:requiresFadingEdge="horizontal"
         android:scrollbars="none"
         android:visibility="gone" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/screen_empty"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:textColor="@color/tushflix_text"
+        android:textSize="@dimen/text_meta"
+        android:visibility="gone" />
+    </FrameLayout>
 </LinearLayout>
 </androidx.core.widget.NestedScrollView>
