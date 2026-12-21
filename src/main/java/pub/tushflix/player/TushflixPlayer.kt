@@ -15,6 +15,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +68,17 @@ class TushflixPlayer(
         private const val MIN_BUFFER_MS = 60_000
         private const val MAX_BUFFER_MS = 60_000
         private const val TARGET_BUFFER_BYTES = 64 * 1024 * 1024
+        // Above every variant, so an unmeasured network starts at the best quality (spec M1.1d).
+        private const val INITIAL_BITRATE_ESTIMATE = 100_000_000L
+
+        private var processBandwidthMeter: DefaultBandwidthMeter? = null
+
+        /** One meter per process: a new player starts from the measured speed. Main thread only. */
+        private fun bandwidthMeter(context: Context): DefaultBandwidthMeter =
+            processBandwidthMeter ?: DefaultBandwidthMeter.Builder(context.applicationContext)
+                .setInitialBitrateEstimate(INITIAL_BITRATE_ESTIMATE)
+                .build()
+                .also { processBandwidthMeter = it }
     }
 
     enum class State { IDLE, LOADING, BUFFERING, PLAYING, PAUSED, ERROR, COMPLETED }
@@ -133,6 +145,7 @@ class TushflixPlayer(
         )
 
         player = ExoPlayer.Builder(context, renderers)
+            .setBandwidthMeter(bandwidthMeter(context))
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(dataSourceFactory).setLoadErrorHandlingPolicy(NetworkRetryPolicy()),
             )
