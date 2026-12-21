@@ -43,10 +43,14 @@ Tushflix — приложение для Android TV и Google TV, через к�
 
 ![Пульт с телефона](screenshots/31-remote-qr.png)
 
-Телефон запоминается, второй раз код сканировать не нужно. Если телевизор
+Телефон запоминается, второй раз код сканировать не нужно. Добавь страницу
+в закладки или на экран телефона: она подключится сама, как только Tushflix
+откроется на телевизоре. Ссылкой не делись, с ней можно управлять твоим
+телевизором. Если телевизор
 потерял сеть, страница скажет об этом и подключится сама. Код свой у
 каждого телевизора: без него управлять нельзя. Кнопка «Отключить» под
-кодом выключает пульт, включить обратно можно в настройках.
+кодом выключает пульт, включить обратно можно в настройках. Там же видно
+все запомненные телефоны: можно отключить один или сразу все.
 
 ![Пульт в настройках](screenshots/32-settings-remote.png)
 
@@ -121,6 +125,12 @@ Tushflix видно ещё до запуска. В ряду «Play Next» леж
 
 ## Плеер
 
+Стрелки влево и вправо перематывают на 15 секунд. Нажал несколько раз —
+секунды складываются. Держишь — перемотка ускоряется, а счётчик показывает,
+сколько промотано. «ОК» сразу ставит на паузу или снимает с неё.
+
+![Перемотка](screenshots/36-player-seek.png)
+
 Нажми вниз на пульте — внизу появятся перемотка, пауза и три короткие
 кнопки: озвучка («RUS 5.1»), субтитры («Рус») и качество («Авто»). Справа
 от полосы видно, сколько осталось до конца. Нажимаешь кнопку — справа
@@ -135,6 +145,9 @@ Tushflix видно ещё до запуска. В ряду «Play Next» леж
 Приложение помнит, где ты остановился, и продолжает с того же места.
 Загруженные куски фильма приложение хранит в кэше. Если вернуться к фильму,
 уже загруженные куски идут с диска, без сети.
+
+Если дорожка 5.1, а телевизор или колонка играют только стерео, приложение само
+сводит каналы: голоса остаются громкими и разборчивыми.
 
 Пока видео грузится, по центру крутится наша банка с тушёнкой.
 
@@ -235,7 +248,7 @@ Tushflix хранит всё у себя: ряды, карточки, серии
 | <a href="screenshots/11-collection.png"><img src="screenshots/11-collection.png" width="260" alt="Подборка"></a><br>Подборка | <a href="screenshots/12-tv.png"><img src="screenshots/12-tv.png" width="260" alt="Спорт"></a><br>Спорт | <a href="screenshots/13-settings.png"><img src="screenshots/13-settings.png" width="260" alt="Настройки"></a><br>Настройки |
 | <a href="screenshots/14-activation.png"><img src="screenshots/14-activation.png" width="260" alt="Вход по коду"></a><br>Вход по коду | <a href="screenshots/23-catalog.png"><img src="screenshots/23-catalog.png" width="260" alt="Раздел библиотеки"></a><br>Раздел библиотеки | <a href="screenshots/24-cache.png"><img src="screenshots/24-cache.png" width="260" alt="Кэш"></a><br>Кэш |
 | <a href="screenshots/25-new-episodes.png"><img src="screenshots/25-new-episodes.png" width="260" alt="Новые эпизоды"></a><br>Новые эпизоды | <a href="screenshots/26-newest.png"><img src="screenshots/26-newest.png" width="260" alt="Новинки"></a><br>Новинки | <a href="screenshots/30-serial-seasons.png"><img src="screenshots/30-serial-seasons.png" width="260" alt="Серии по сезонам"></a><br>Серии по сезонам |
-| <a href="screenshots/31-remote-qr.png"><img src="screenshots/31-remote-qr.png" width="260" alt="Пульт с телефона"></a><br>Пульт с телефона | <a href="screenshots/32-settings-remote.png"><img src="screenshots/32-settings-remote.png" width="260" alt="Пульт в настройках"></a><br>Пульт в настройках | |
+| <a href="screenshots/31-remote-qr.png"><img src="screenshots/31-remote-qr.png" width="260" alt="Пульт с телефона"></a><br>Пульт с телефона | <a href="screenshots/32-settings-remote.png"><img src="screenshots/32-settings-remote.png" width="260" alt="Пульт в настройках"></a><br>Пульт в настройках | <a href="screenshots/36-player-seek.png"><img src="screenshots/36-player-seek.png" width="260" alt="Перемотка"></a><br>Перемотка |
 
 ## Приватность
 
