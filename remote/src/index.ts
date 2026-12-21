@@ -1,10 +1,12 @@
 import type { Room } from "./room";
-import { stars } from "./stars";
+import { stars, type Stars } from "./stars";
 
 export { Room } from "./room";
+export { Stars } from "./stars";
 
 export interface Env {
   ROOM: DurableObjectNamespace<Room>;
+  STARS: DurableObjectNamespace<Stars>;
   /** Set only in .dev.vars: lets a phone page on localhost connect. */
   ALLOW_LOCALHOST?: string;
 }
@@ -16,7 +18,7 @@ const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    if (url.pathname === "/api/stars") return stars(request);
+    if (url.pathname === "/api/stars") return stars(request, env);
     const room = SOCKET_PATH.exec(url.pathname)?.[1];
     const role = url.searchParams.get("r");
     if (!room || (role !== "tv" && role !== "phone")) return new Response(null, { status: 404 });

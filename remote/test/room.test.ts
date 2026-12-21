@@ -7,6 +7,7 @@ declare global {
   namespace Cloudflare {
     interface Env {
       ROOM: import("../src/index").Env["ROOM"];
+      STARS: import("../src/index").Env["STARS"];
     }
     interface GlobalProps {
       mainModule: typeof import("../src/index");
@@ -118,7 +119,7 @@ describe("worker", () => {
 
   it("lets localhost in only with the dev var", async () => {
     const request = upgrade(`/api/ws/${room}?r=phone`, { Origin: "http://localhost:8787" });
-    const dev: Env = { ROOM: env.ROOM, ALLOW_LOCALHOST: "1" };
+    const dev: Env = { ROOM: env.ROOM, STARS: env.STARS, ALLOW_LOCALHOST: "1" };
     expect((await worker.fetch(request, dev)).status).toBe(404);
   });
 });
