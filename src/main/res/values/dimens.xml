@@ -80,6 +80,7 @@
     <dimen name="wide_tile_width">240dp</dimen>
     <dimen name="component_row_min_height">64dp</dimen>
     <dimen name="component_row_icon">24dp</dimen>
+    <dimen name="phone_row_height">56dp</dimen>
 
     <!-- Info column of the seasons screen (spec 07 W4.8.2). -->
     <dimen name="episode_info_block_gap">12dp</dimen>

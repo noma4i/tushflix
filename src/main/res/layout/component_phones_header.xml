@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Group header of the phone list; takes no focus. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingTop="@dimen/space_sm"
+    android:paddingBottom="@dimen/space_xs"
+    android:textColor="@color/tushflix_text_muted"
+    android:textSize="@dimen/text_meta"
+    android:textStyle="bold" />

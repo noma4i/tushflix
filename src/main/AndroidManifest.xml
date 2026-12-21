@@ -151,6 +151,11 @@
             android:launchMode="singleTop" />
 
         <activity
+            android:name=".ui.PhonesActivity"
+            android:exported="false"
+            android:launchMode="singleTop" />
+
+        <activity
             android:name=".ui.SpeedtestActivity"
             android:exported="false"
             android:launchMode="singleTop" />

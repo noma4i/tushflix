@@ -128,6 +128,11 @@
     <string name="remote_title">Пульт с телефона</string>
     <string name="remote_toggle">Управление с телефона</string>
     <string name="remote_phones_empty">Телефонов пока нет</string>
+    <string name="remote_phones_row">Запомненные телефоны</string>
+    <string name="remote_phones_none">Нет</string>
+    <string name="phones_title">Телефоны</string>
+    <string name="phones_group_connected">Сейчас подключены</string>
+    <string name="phones_group_other">Остальные</string>
     <string name="remote_phone_unnamed">Телефон</string>
     <string name="remote_phone_connected">Подключён</string>
     <string name="remote_phone_today">Сегодня, %1$s</string>
