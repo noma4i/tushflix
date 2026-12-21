@@ -47,7 +47,7 @@ import kotlin.math.abs
  *    path via CONTENT_TYPE_MOVIE so the system pipeline applies.
  *    In-app normalization would need a LoudnessEnhancer on the player
  *    audio session - unverified on this Media3.
- *  - Buffer 10-30 s for slow network + CPU (DefaultLoadControl).
+ *  - Buffer 60 s, topped up all the time, never above 64 MB (DefaultLoadControl).
  *  - Progress reported every 30 s from a coroutine scope, no extra threads.
  *
  * Stream URL choice: pick the file by quality (best = largest height),
@@ -63,8 +63,10 @@ class TushflixPlayer(
         private const val TAG = "TushflixPlayer"
         private const val PROGRESS_REPORT_MS = 30_000L
         private const val SEEK_INCREMENT_MS = 15_000L
-        private const val MIN_BUFFER_MS = 10_000
-        private const val MAX_BUFFER_MS = 30_000
+        // Equal on purpose: loading goes on after every played segment, the reserve never drains to one.
+        // A kino.pub segment is 10 s on average and up to 20 s, so 60 s is 3 segments or more ahead.
+        private const val MIN_BUFFER_MS = 60_000
+        private const val MAX_BUFFER_MS = 60_000
         private const val TARGET_BUFFER_BYTES = 64 * 1024 * 1024
     }
 
