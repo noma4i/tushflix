@@ -115,6 +115,50 @@ fun isStale(fetchedAt: Long?, now: Long, ttlMs: Long): Boolean =
 internal const val ITEM_KEEP = 500
 private const val PRUNE_EVERY_WRITES = 50
 
+/** One stored item detail, the part of [CachedItem] that freshness writes touch. */
+interface ItemRow {
+    val payload: JsonElement
+    val fetchedAt: Long
+
+    suspend fun touch(fetchedAt: Long)
+    suspend fun replace(payload: JsonElement, fetchedAt: Long)
+}
+
+/** Stored item details. The app uses DBlayer; a JVM test has no native store. */
+interface ItemTable {
+    suspend fun find(id: Long): ItemRow?
+
+    /** Rows with [ItemRow.fetchedAt] >= [min], one read. */
+    suspend fun fetchedFrom(min: Long): List<ItemRow>
+
+    suspend fun create(id: Long, payload: JsonElement, fetchedAt: Long)
+}
+
+private object DbItemTable : ItemTable {
+    override suspend fun find(id: Long): ItemRow? =
+        CachedItem.where(CachedItem.apiId eq id).read().firstOrNull()?.let(::DbItemRow)
+
+    override suspend fun fetchedFrom(min: Long): List<ItemRow> =
+        CachedItem.where(CachedItem.fetchedAt gte min).read().map(::DbItemRow)
+
+    override suspend fun create(id: Long, payload: JsonElement, fetchedAt: Long) {
+        CachedItem.create(apiId = id, payload = payload, fetchedAt = fetchedAt)
+    }
+}
+
+private class DbItemRow(private val row: CachedItem) : ItemRow {
+    override val payload get() = row.payload
+    override val fetchedAt get() = row.fetchedAt
+
+    override suspend fun touch(fetchedAt: Long) {
+        row.update(fetchedAt = fetchedAt)
+    }
+
+    override suspend fun replace(payload: JsonElement, fetchedAt: Long) {
+        row.update(payload = payload, fetchedAt = fetchedAt)
+    }
+}
+
 /**
  * Local-first catalog on DBlayer, spec 08-local-first L2. Screens read through [listStream] and
  * [itemStream]; [syncList] and [syncItem] fetch from REST only when the stored data is stale and
@@ -123,6 +167,7 @@ private const val PRUNE_EVERY_WRITES = 50
 class LocalCatalog(
     val json: Json,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val items: ItemTable = DbItemTable,
 ) {
 
     private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -131,6 +176,10 @@ class LocalCatalog(
     /** Serializes item row writes with [pruneItems], so no write meets a row that is being destroyed. */
     private val itemRows = Mutex()
     private var itemWrites = 0
+
+    /** Grows with each [markAllItemsStale]; a fetch that started under a lower value is not fresh. */
+    @Volatile
+    private var staleMarks = 0
 
     fun listStream(key: String, scope: CoroutineScope): Projected<ListEntry> = Projected(
         AccountScope.current().stream(
@@ -163,7 +212,16 @@ class LocalCatalog(
 
     /** Item counterpart of [syncList]: [CachedItem.fetchedAt] decides, one fetch per id. */
     suspend fun syncItem(id: Long, ttlMs: Long, fetch: suspend () -> JsonObject): Result<Unit> =
-        joinOrStart("item:$id") { runSyncItem(id, ttlMs, fetch) }.await()
+        // The mark count is part of the key: a call after a mark does not join an older fetch.
+        joinOrStart("item:$id:$staleMarks") { runSyncItem(id, ttlMs, fetch) }.await()
+
+    /** Marks every stored item as never fetched, so the next playback takes new stream URLs, spec 10 M3.9. */
+    suspend fun markAllItemsStale(): Result<Unit> = attempt {
+        itemRows.withLock {
+            staleMarks++
+            items.fetchedFrom(1L).forEach { it.touch(0L) }
+        }
+    }
 
     /**
      * Marks the list [key] as never fetched ([ListMeta.fetchedAt] = 0) so the next [syncList] fetches
@@ -260,19 +318,26 @@ class LocalCatalog(
 
     private suspend fun runSyncItem(id: Long, ttlMs: Long, fetch: suspend () -> JsonObject): Result<Unit> =
         attempt {
-            val stored = CachedItem.where(CachedItem.apiId eq id).read().firstOrNull()
+            val stored = items.find(id)
             if (!isStale(stored?.fetchedAt, clock(), ttlMs)) return@attempt
+            val marks = staleMarks
             val payload = fetch()
             itemRows.withLock {
                 // Read again: a prune can destroy the row while the fetch runs.
-                val current = CachedItem.where(CachedItem.apiId eq id).read().firstOrNull()
-                val now = clock()
-                when {
-                    current == null -> CachedItem.create(apiId = id, payload = payload, fetchedAt = now)
-                    current.payload == payload -> current.update(fetchedAt = now)
-                    else -> current.update(payload = payload, fetchedAt = now)
+                val current = items.find(id)
+                val outdated = marks != staleMarks
+                // A row fetched after the mark stays as it is.
+                if (!outdated || current == null || current.fetchedAt == 0L) {
+                    val now = if (outdated) 0L else clock()
+                    when {
+                        current == null -> items.create(id, payload, now)
+                        current.payload == payload -> current.touch(now)
+                        else -> current.replace(payload, now)
+                    }
+                    if (++itemWrites % PRUNE_EVERY_WRITES == 0) dropOldItems(ITEM_KEEP)
                 }
-                if (++itemWrites % PRUNE_EVERY_WRITES == 0) dropOldItems(ITEM_KEEP)
+                // A failure, not a success with a stale row: a waiting player shows an error and does not wait forever.
+                check(!outdated) { "item $id was fetched before a stream settings change" }
             }
         }
 
