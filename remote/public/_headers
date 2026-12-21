@@ -2,3 +2,6 @@
   Content-Security-Policy: default-src 'self'; script-src 'self'; img-src 'self' https: data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
+
+/r/*
+  X-Robots-Tag: noindex
