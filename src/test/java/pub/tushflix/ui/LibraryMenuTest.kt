@@ -1,5 +1,6 @@
 package pub.tushflix.ui
 
+import android.view.KeyEvent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -47,6 +48,26 @@ class LibraryMenuTest {
         assertEquals(RailRow.Entry(NavTarget.SPORT), rows[moreAt - 1])
         assertEquals(RailRow.Entry(NavTarget.WATCHING), rows[moreAt + 1])
         assertEquals(RailRow.Entry(NavTarget.SETTINGS), rows.last())
+    }
+
+    @Test
+    fun remoteItemLeadsTheRailOnlyWhileTheRemoteIsOn() {
+        val order = moveInRail(defaultRailOrder(), NavTarget.SPORT, up = false)
+        val off = railRows(order, remote = false)
+        val on = railRows(order, remote = true)
+        assertEquals(
+            listOf(NavTarget.REMOTE, NavTarget.SEARCH, NavTarget.HOME).map { RailRow.Entry(it) },
+            on.take(3),
+        )
+        assertEquals(off, on.drop(1))
+        assertFalse(RailRow.Entry(NavTarget.REMOTE) in off)
+    }
+
+    @Test
+    fun upOnTheFirstHomeRowStays() {
+        assertTrue(homeKeyStays(KeyEvent.KEYCODE_DPAD_UP, onFirstRow = true))
+        assertFalse(homeKeyStays(KeyEvent.KEYCODE_DPAD_UP, onFirstRow = false))
+        assertFalse(homeKeyStays(KeyEvent.KEYCODE_DPAD_LEFT, onFirstRow = true))
     }
 
     @Test

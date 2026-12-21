@@ -35,7 +35,7 @@ enum class NavSection(@StringRes val header: Int) {
 }
 
 /**
- * Rail items; [activity] null = the current screen (Home). A target with a [source] opens the
+ * Rail items; [activity] null = handled on Home itself. A target with a [source] opens the
  * catalog grid with that query. Enum order = screen order inside a [section].
  */
 enum class NavTarget(
@@ -45,7 +45,9 @@ enum class NavTarget(
     val section: NavSection? = null,
     val source: CatalogSource? = null,
 ) {
-    SEARCH(R.drawable.ic_nav_search, R.string.search_title, SearchActivity::class.java),
+    /** The large QR of the phone remote; in the rail only while the remote is on. */
+    REMOTE(R.drawable.ic_nav_qr, R.string.remote_title, null),
+    SEARCH(R.drawable.ic_nav_search,R.string.search_title, SearchActivity::class.java),
     HOME(R.drawable.ic_nav_home, R.string.nav_home, null),
     NEWEST(R.drawable.ic_nav_new, R.string.nav_new, CatalogActivity::class.java, NavSection.LIBRARY, NEWEST_TABS.first().second),
     MOVIES(R.drawable.ic_nav_movies, R.string.nav_movies, CatalogActivity::class.java, NavSection.LIBRARY, CatalogSource(type = "movie")),
@@ -108,6 +110,10 @@ class NavRail @JvmOverloads constructor(
     private val pills = mutableMapOf<NavTarget, View>()
     private val arrows = mutableMapOf<NavTarget, View>()
     private var moving: NavTarget? = null
+    private var remoteShown = false
+
+    /** OK on the phone remote item. */
+    var onRemote: () -> Unit = {}
     private var longHandled = false
     private var suppressUp = false
     private var rebuilding = false
@@ -132,10 +138,12 @@ class NavRail @JvmOverloads constructor(
     /** Items sit in a scroll view so the focused item is always visible; the spacers center them when all fit. */
     private fun addScrollingItems() {
         addSpacer()
+        // Built once and kept aside: setRemote puts it in and takes it out.
+        createItem(NavTarget.REMOTE)
         railRows(order).forEach { row ->
             when (row) {
                 is RailRow.Header -> addHeader(row.label)
-                is RailRow.Entry -> addItem(row.target)
+                is RailRow.Entry -> items.addView(createItem(row.target))
             }
         }
         addSpacer()
@@ -199,7 +207,7 @@ class NavRail @JvmOverloads constructor(
         items.addView(View(context), LayoutParams(0, 0, 1f))
     }
 
-    private fun addItem(target: NavTarget) {
+    private fun createItem(target: NavTarget): View {
         val item = LayoutInflater.from(context).inflate(R.layout.nav_item, items, false)
         val pill = item.findViewById<View>(R.id.nav_pill)
         val label = item.findViewById<TextView>(R.id.nav_label)
@@ -215,6 +223,7 @@ class NavRail @JvmOverloads constructor(
             badgeDot = item.findViewById(R.id.nav_dot)
         }
         pill.setOnClickListener {
+            if (target == NavTarget.REMOTE) onRemote()
             val activity = target.activity ?: return@setOnClickListener
             val source = target.source
             val intent = if (source == null) {
@@ -239,8 +248,31 @@ class NavRail @JvmOverloads constructor(
                 if (!focused && moving == target && !rebuilding) endMove()
             }
         }
-        items.addView(item)
+        return item
     }
+
+    /**
+     * The phone remote item: at the rail top while the remote is on, with the accent dot while a phone is
+     * connected. The focused item keeps its focus and its place on screen.
+     */
+    fun setRemote(shown: Boolean, connected: Boolean) {
+        val item = itemViews[NavTarget.REMOTE] ?: return
+        item.findViewById<View>(R.id.nav_dot).visibility = if (connected) View.VISIBLE else View.INVISIBLE
+        if (shown == remoteShown) return
+        remoteShown = shown
+        if (!shown && item.hasFocus()) focusHome()
+        if (anchor === item) anchor = null
+        keepAnchorInPlace()
+        if (shown) {
+            val at = railRows(order, remote = true).indexOf(RailRow.Entry(NavTarget.REMOTE)) + 1
+            items.addView(item, at)
+        } else {
+            items.removeView(item)
+        }
+    }
+
+    /** Moves focus to the phone remote item; false when it is not in the rail. */
+    fun focusRemote(): Boolean = remoteShown && pills[NavTarget.REMOTE]?.requestFocus() == true
 
     /** Up and down chevrons at the pill end, shown only in move mode. */
     private fun addMoveArrows(pill: LinearLayout): View {
@@ -326,7 +358,7 @@ class NavRail @JvmOverloads constructor(
         if (moved == order) return
         order = moved
         val view = itemViews[target] ?: return
-        val at = railRows(order).indexOf(RailRow.Entry(target)) + 1
+        val at = railRows(order, remoteShown).indexOf(RailRow.Entry(target)) + 1
         rebuilding = true
         items.removeView(view)
         items.addView(view, at)

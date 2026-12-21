@@ -67,7 +67,8 @@ class RemoteLink(
     private val pairKey = RemoteCrypto.bytes(RemoteCrypto.KEY_BYTES)
     private val mutableState = MutableStateFlow<RemoteState>(RemoteState.Off)
     val state: StateFlow<RemoteState> = mutableState.asStateFlow()
-    private val mutableEnabled = MutableStateFlow(true)
+    // The stored value from the start: the rail item of Home must not show and then leave.
+    private val mutableEnabled = MutableStateFlow(store.enabled)
     private val mutableStoredPhones = MutableStateFlow(0)
 
     /** The stored on/off switch and count of remembered phones, for Settings. */

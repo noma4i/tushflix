@@ -1,5 +1,6 @@
 package pub.tushflix.ui
 
+import android.view.KeyEvent
 import androidx.annotation.StringRes
 import pub.tushflix.R
 import pub.tushflix.model.Item
@@ -93,8 +94,15 @@ fun moveInRail(order: RailOrder, target: NavTarget, up: Boolean): RailOrder {
     }
 }
 
-/** Rail rows in screen order: 2 top items, then each section (header + its items), then 2 bottom items. */
-fun railRows(order: RailOrder = defaultRailOrder()): List<RailRow> = buildList {
+/** UP on the first Home row stays on the card, else the focus search jumps into the rail. */
+fun homeKeyStays(keyCode: Int, onFirstRow: Boolean): Boolean = onFirstRow && keyCode == KeyEvent.KEYCODE_DPAD_UP
+
+/**
+ * Rail rows in screen order: the phone remote when [remote] is on, 2 top items, each section
+ * (header + its items), then 2 bottom items.
+ */
+fun railRows(order: RailOrder = defaultRailOrder(), remote: Boolean = false): List<RailRow> = buildList {
+    if (remote) add(RailRow.Entry(NavTarget.REMOTE))
     add(RailRow.Entry(NavTarget.SEARCH))
     add(RailRow.Entry(NavTarget.HOME))
     add(RailRow.Header(NavSection.LIBRARY.header))
