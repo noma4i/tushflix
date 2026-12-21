@@ -11,7 +11,9 @@ private const val DIGEST_PREFIX = "sha256:"
 
 private val TAG_PATTERN = Regex("""^(\d{1,4})\.(\d{1,2})\.(\d{1,2})$""")
 private val LIST_LINE = Regex("""^\s*(?:[-*+]|\d+\.)\s+(.+)$""")
-private val LINK = Regex("""!?\[([^\]]*)]\([^)]*\)""")
+private val HEADING = Regex("""^\s*#{1,6}\s+(.+)$""")
+private const val REMOVED_HEADING = "Removed"
+private val LINK =Regex("""!?\[([^\]]*)]\([^)]*\)""")
 private val EMPHASIS = Regex("""\*\*|__|`""")
 
 /** The answer of the "latest release" request, the used fields. */
@@ -39,7 +41,7 @@ data class UpdateInfo(
     val url: String,
     val size: Long,
     val sha256: String,
-    val notes: List<String>,
+    val notes: List<Note>,
 )
 
 /** `X.Y.Z` as major * 10000 + minor * 100 + patch; null = not such a tag. */
@@ -59,14 +61,26 @@ fun offerOf(release: Release, installedCode: Int, debug: Boolean): UpdateInfo? {
     return UpdateInfo(release.tag, code, asset.url, asset.size, sha256.lowercase(), notesLines(release.body))
 }
 
+/** A list line of the release notes; [removed] = it stands under the "Removed" heading. */
+data class Note(val text: String, val removed: Boolean = false)
+
 /** U3: the first list lines of the release notes, without markdown. */
-fun notesLines(body: String?): List<String> =
-    body.orEmpty().lineSequence()
-        .mapNotNull { LIST_LINE.matchEntire(it.trimEnd())?.groupValues?.get(1) }
-        .map { it.replace(LINK, "$1").replace(EMPHASIS, "").trim() }
-        .filter { it.isNotEmpty() }
+fun notesLines(body: String?): List<Note> {
+    var removed = false
+    return body.orEmpty().lineSequence()
+        .mapNotNull { line ->
+            val heading = HEADING.matchEntire(line.trimEnd())
+            if (heading != null) {
+                removed = heading.groupValues[1].equals(REMOVED_HEADING, ignoreCase = true)
+                return@mapNotNull null
+            }
+            val item = LIST_LINE.matchEntire(line.trimEnd())?.groupValues?.get(1) ?: return@mapNotNull null
+            val text = item.replace(LINK, "$1").replace(EMPHASIS, "").trim()
+            if (text.isEmpty()) null else Note(text, removed)
+        }
         .take(MAX_NOTE_LINES)
         .toList()
+}
 
 /** U4: room for the file and the installer copy, above the cache reserve of spec 10. */
 fun hasSpace(freeBytes: Long, totalBytes: Long, size: Long): Boolean =
@@ -87,6 +101,25 @@ sealed interface UpdateState {
     data class Permission(override val info: UpdateInfo) : Shown
     data class Installing(override val info: UpdateInfo) : Shown
     data class Failed(override val info: UpdateInfo, val failure: Failure) : Shown
+}
+
+enum class WindowButton { PRIMARY, CANCEL }
+
+/** "Update", "Open settings" or "Retry"; a damaged file is not asked for again. */
+fun hasPrimary(state: UpdateState.Shown): Boolean = when (state) {
+    is UpdateState.Offer, is UpdateState.Permission -> true
+    is UpdateState.Failed -> state.failure != Failure.CORRUPT
+    is UpdateState.Downloading, is UpdateState.Installing -> false
+}
+
+/**
+ * The button that has the focus after the window goes from [old] to [new]. A new kind of state
+ * gives it to the primary button; inside one kind (progress) the [focused] button keeps it.
+ */
+fun focusAfter(old: UpdateState, new: UpdateState.Shown, focused: WindowButton?): WindowButton = when {
+    !hasPrimary(new) -> WindowButton.CANCEL
+    old.javaClass != new.javaClass -> WindowButton.PRIMARY
+    else -> focused ?: WindowButton.PRIMARY
 }
 
 sealed interface UpdateEvent {

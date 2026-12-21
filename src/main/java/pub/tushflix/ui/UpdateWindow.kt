@@ -25,6 +25,9 @@ import pub.tushflix.ui.components.fadeVisible
 import pub.tushflix.update.Failure
 import pub.tushflix.update.UpdateEvent
 import pub.tushflix.update.UpdateState
+import pub.tushflix.update.WindowButton
+import pub.tushflix.update.focusAfter
+import pub.tushflix.update.hasPrimary
 
 /**
  * The window of a newer version over Home (spec 13 U3). It waits while [covered] (the phone remote
@@ -47,7 +50,9 @@ internal class UpdateWindow(
     private val primary: Button = activity.findViewById(R.id.update_primary)
     private val cancel: Button = activity.findViewById(R.id.update_cancel)
 
-    private var open = false
+    /** What the window shows now; [UpdateState.Hidden] while it is closed. */
+    private var shown: UpdateState = UpdateState.Hidden
+    private val open get() = shown is UpdateState.Shown
     private var railHadFocus = false
     private var focusable = emptyList<Int>()
 
@@ -81,26 +86,30 @@ internal class UpdateWindow(
     }
 
     private fun show(state: UpdateState.Shown) {
-        val opening = !open
-        if (opening) {
-            open = true
+        if (!open) {
             railHadFocus = behind.last().hasFocus()
             focusable = behind.map { it.descendantFocusability }
             behind.forEach { it.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS }
         }
-        val onPrimary = primary.hasFocus()
-        val onCancel = cancel.hasFocus()
+        // Read before bind: hiding a button moves its focus.
+        val focused = when {
+            primary.hasFocus() -> WindowButton.PRIMARY
+            cancel.hasFocus() -> WindowButton.CANCEL
+            else -> null
+        }
+        val target = focusAfter(shown, state, focused)
+        shown = state
         bind(state)
         window.fadeVisible(true)
         // Posted: a button that was just shown has no size yet and cannot take the focus.
-        if (opening || (!onPrimary && !onCancel) || (onPrimary && !primary.isVisible)) {
-            window.post { if (open) (if (primary.isVisible) primary else cancel).requestFocus() }
+        if (target != focused) {
+            window.post { if (open) (if (target == WindowButton.PRIMARY) primary else cancel).requestFocus() }
         }
     }
 
     private fun close() {
         if (!open) return
-        open = false
+        shown = UpdateState.Hidden
         behind.forEachIndexed { index, view -> view.descendantFocusability = focusable[index] }
         window.fadeVisible(false)
         restoreFocus(railHadFocus)
@@ -110,7 +119,10 @@ internal class UpdateWindow(
         val info = state.info
         title.text = activity.getString(R.string.update_title, info.version)
         val text = when (state) {
-            is UpdateState.Offer -> info.notes.joinToString("\n") { "\u2022 $it" }
+            is UpdateState.Offer -> info.notes.joinToString("\n") { note ->
+                val line = if (note.removed) activity.getString(R.string.update_note_removed, note.text) else note.text
+                "\u2022 $line"
+            }
             is UpdateState.Downloading -> activity.getString(R.string.update_downloading)
             is UpdateState.Permission -> activity.getString(R.string.update_permission)
             is UpdateState.Installing -> activity.getString(R.string.update_installing)
@@ -132,12 +144,11 @@ internal class UpdateWindow(
         val action = when (state) {
             is UpdateState.Offer -> R.string.update_install
             is UpdateState.Permission -> R.string.update_open_settings
-            // A damaged file is not asked for again.
-            is UpdateState.Failed -> R.string.update_retry.takeIf { state.failure != Failure.CORRUPT }
+            is UpdateState.Failed -> R.string.update_retry
             is UpdateState.Downloading, is UpdateState.Installing -> null
         }
         action?.let(primary::setText)
-        primary.isVisible = action != null
+        primary.isVisible = hasPrimary(state)
     }
 
     private fun failureText(failure: Failure) = when (failure) {

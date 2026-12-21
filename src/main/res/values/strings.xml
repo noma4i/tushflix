@@ -154,6 +154,7 @@
     <!-- In-app update -->
     <string name="update_title">Вышла версия %1$s</string>
     <string name="update_install">Обновить</string>
+    <string name="update_note_removed">Убрано: %1$s</string>
     <string name="update_cancel">Отменить</string>
     <string name="update_retry">Повторить</string>
     <string name="update_open_settings">Открыть настройки</string>

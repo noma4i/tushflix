@@ -51,8 +51,57 @@ class UpdateRulesTest {
     fun notesBecomePlainLines() {
         val body = "### Changes\r\n\r\n- **Bold** and `code`\r\n* [link](https://x) here\r\nplain text\r\n" +
             "  + nested\r\n1. numbered\r\n- five\r\n- six\r\n"
-        assertEquals(listOf("Bold and code", "link here", "nested", "numbered", "five"), notesLines(body))
-        assertEquals(emptyList<String>(), notesLines(null))
+        val expected = listOf("Bold and code", "link here", "nested", "numbered", "five").map { Note(it) }
+        assertEquals(expected, notesLines(body))
+        assertEquals(emptyList<Note>(), notesLines(null))
+    }
+
+    @Test
+    fun notesUnderRemovedAreMarked() {
+        val body = "- no heading\r\n### Added\r\n- added\r\n### Removed\r\n\r\n- gone\r\n### Fixed\r\n- fixed\r\n" +
+            "### removed \r\n- also gone\r\n### Other\r\n- sixth\r\n"
+        val expected = listOf(
+            Note("no heading"),
+            Note("added"),
+            Note("gone", removed = true),
+            Note("fixed"),
+            Note("also gone", removed = true),
+        )
+        assertEquals(expected, notesLines(body))
+        // An unknown heading ends the "Removed" part.
+        assertEquals(
+            listOf(Note("gone", removed = true), Note("other")),
+            notesLines("### Removed\n- gone\n### Other\n- other"),
+        )
+    }
+
+    @Test
+    fun focusGoesToThePrimaryButtonOfANewState() {
+        val offer = UpdateState.Offer(info)
+        val loading = UpdateState.Downloading(info)
+        val permission = UpdateState.Permission(info)
+        val network = UpdateState.Failed(info, Failure.NETWORK)
+        val corrupt = UpdateState.Failed(info, Failure.CORRUPT)
+        val primary = WindowButton.PRIMARY
+        val cancel = WindowButton.CANCEL
+        val cases = listOf(
+            listOf(UpdateState.Hidden, offer, null, primary),
+            listOf(offer, loading, primary, cancel),
+            listOf(loading, loading.copy(bytes = 7), cancel, cancel),
+            listOf(loading, permission, cancel, primary),
+            listOf(loading, network, cancel, primary),
+            listOf(loading, corrupt, cancel, cancel),
+            // Offer again after a refused install.
+            listOf(UpdateState.Installing(info), offer, cancel, primary),
+            // The same state again keeps the choice of the user.
+            listOf(offer, offer, cancel, cancel),
+            listOf(permission, permission, cancel, cancel),
+        )
+        cases.forEach { case ->
+            val (old, new, focused, expected) = case
+            val result = focusAfter(old as UpdateState, new as UpdateState.Shown, focused as WindowButton?)
+            assertEquals("$case", expected, result)
+        }
     }
 
     @Test
