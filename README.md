@@ -47,6 +47,8 @@ Tushflix — приложение для Android TV и Google TV, через к�
 каждого телевизора: без него управлять нельзя. Кнопка «Отключить» под
 кодом выключает пульт, включить обратно можно в настройках.
 
+![Пульт в настройках](screenshots/32-settings-remote.png)
+
 Каждый раздел библиотеки открывается сеткой постеров, новые страницы
 подгружаются сами, пока листаешь вниз.
 
@@ -217,7 +219,7 @@ Tushflix хранит всё у себя: ряды, карточки, серии
 | <a href="screenshots/11-collection.png"><img src="screenshots/11-collection.png" width="260" alt="Подборка"></a><br>Подборка | <a href="screenshots/12-tv.png"><img src="screenshots/12-tv.png" width="260" alt="Спорт"></a><br>Спорт | <a href="screenshots/13-settings.png"><img src="screenshots/13-settings.png" width="260" alt="Настройки"></a><br>Настройки |
 | <a href="screenshots/14-activation.png"><img src="screenshots/14-activation.png" width="260" alt="Вход по коду"></a><br>Вход по коду | <a href="screenshots/23-catalog.png"><img src="screenshots/23-catalog.png" width="260" alt="Раздел библиотеки"></a><br>Раздел библиотеки | <a href="screenshots/24-cache.png"><img src="screenshots/24-cache.png" width="260" alt="Кэш"></a><br>Кэш |
 | <a href="screenshots/25-new-episodes.png"><img src="screenshots/25-new-episodes.png" width="260" alt="Новые эпизоды"></a><br>Новые эпизоды | <a href="screenshots/26-newest.png"><img src="screenshots/26-newest.png" width="260" alt="Новинки"></a><br>Новинки | <a href="screenshots/30-serial-seasons.png"><img src="screenshots/30-serial-seasons.png" width="260" alt="Серии по сезонам"></a><br>Серии по сезонам |
-| <a href="screenshots/31-remote-qr.png"><img src="screenshots/31-remote-qr.png" width="260" alt="Пульт с телефона"></a><br>Пульт с телефона | | |
+| <a href="screenshots/31-remote-qr.png"><img src="screenshots/31-remote-qr.png" width="260" alt="Пульт с телефона"></a><br>Пульт с телефона | <a href="screenshots/32-settings-remote.png"><img src="screenshots/32-settings-remote.png" width="260" alt="Пульт в настройках"></a><br>Пульт в настройках | |
 
 ## На каком телевизоре работает
 
