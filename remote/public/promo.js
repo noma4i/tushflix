@@ -72,31 +72,17 @@ function flight() {
   });
 }
 
-/** One burst: a pop upwards, then a tumbling fall. With reduced motion the pieces only fade in and out. No more than 2 are live. */
+/** One burst: a pop upwards, then a tumbling fall. It answers a click, so it plays with reduced motion too (owner). No more than 2 are live. */
 function celebrate() {
-  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   while (layer.childElementCount >= 2) layer.firstElementChild.remove();
   const from = button.getBoundingClientRect();
   const burst = document.createElement("div");
   layer.append(burst);
-  const total = calm ? 40 : 130;
-  const flights = Array.from({ length: total }, (_, index) => {
+  const flights = Array.from({ length: 130 }, () => {
     const piece = document.createElement("span");
     piece.style.left = `${from.left + from.width / 2}px`;
     piece.style.top = `${from.top + from.height / 2}px`;
     burst.append(piece);
-    if (calm) {
-      // An even ring around the button, so no side stays empty.
-      const angle = ((index + Math.random()) / total) * 2 * Math.PI;
-      const far = 1 + Math.random();
-      const x = Math.cos(angle) * (from.width / 2 + 10) * far;
-      const y = Math.sin(angle) * (from.height / 2 + 14) * far;
-      piece.style.transform = `translate(${x}px, ${y}px) rotate(${Math.random() * 180}deg)`;
-      return piece.animate(
-        [{ opacity: 0 }, { opacity: 1, offset: 0.125 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }],
-        { duration: 1200, fill: "forwards" },
-      ).finished;
-    }
     return piece.animate(flight(), { duration: FLIGHT_SECONDS * 1000, fill: "forwards" }).finished;
   });
   Promise.all(flights).then(() => burst.remove());
