@@ -113,15 +113,8 @@ h1 { margin: 0; }
 .prompt pre { margin: 0; padding: 0.75rem; border-radius: 0.5rem; background: var(--bg); font: 0.85rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+/* The layer of the Lottie confetti: over the window, never catches a click, never scrolls the page. */
 .confetti { position: fixed; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
-.confetti span { position: absolute; width: 0.45rem; height: 0.7rem; background: var(--accent); }
-.confetti span:nth-child(4n + 2) { background: var(--cream); }
-.confetti span:nth-child(4n + 3) { background: #e84a10; }
-.confetti span:nth-child(4n) { background: var(--muted); }
-/* Three more shapes next to the card: a dot, a thin strip and a wavy ribbon. */
-.confetti span:nth-child(5n + 1) { width: 0.5rem; height: 0.5rem; border-radius: 50%; }
-.confetti span:nth-child(7n + 2) { width: 0.22rem; height: 1.1rem; }
-.confetti span:nth-child(9n + 4) { width: 0.6rem; height: 1.5rem; clip-path: polygon(0 0, 45% 0, 100% 25%, 45% 50%, 100% 75%, 45% 100%, 0 100%, 55% 75%, 0 50%, 55% 25%); }
 
 /* Without scripts there is no button, so the text stays open. */
 @media (scripting: enabled) {

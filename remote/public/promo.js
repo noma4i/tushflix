@@ -7,6 +7,8 @@ const status = panel.querySelector('[role="status"]');
 const prompt = panel.querySelector("pre");
 const idle = button.dataset.copy;
 let reset;
+// The confetti: its download, its layer and the running player.
+let confetti, layer, playing;
 
 button.hidden = false;
 panel.addEventListener("click", async (event) => {
@@ -14,6 +16,7 @@ panel.addEventListener("click", async (event) => {
     panel.classList.add("open");
     button.removeAttribute("aria-expanded");
     label.textContent = idle;
+    confetti = loadConfetti();
     return;
   }
   // A visitor who selects a part of the text keeps the selection; the button always copies.
@@ -35,57 +38,59 @@ function say(message) {
   status.textContent = message === idle ? "" : message;
 }
 
-// Confetti from the copy button. The layer is fixed and clips, so the page never scrolls or shifts.
-const layer = document.createElement("div");
-layer.className = "confetti";
-layer.setAttribute("aria-hidden", "true");
-document.body.append(layer);
-
-const FLIGHT_SECONDS = 2.8;
-const FLIGHT_STEPS = 48;
-
 /**
- * Keyframes of one piece: thrown upwards, slowed by the air, then drifting down at its own speed
- * while it sways and flips over.
+ * The player and the animation of the confetti, fetched when the prompt is opened, so the first copy
+ * plays at once. Resolves to null when either fails: the copy then works without confetti.
  */
-function flight() {
-  const between = (low, high) => low + Math.random() * (high - low);
-  const angle = between(-1.15, 1.15);
-  const speed = between(450, 1500);
-  const drag = between(3.2, 5);
-  const fall = between(130, 290);
-  const sway = between(6, 28);
-  const swayRate = between(3, 8);
-  const tilt = between(0, 360);
-  const spin = between(-360, 360);
-  const flip = between(280, 900);
-  return Array.from({ length: FLIGHT_STEPS + 1 }, (_, step) => {
-    const t = (step / FLIGHT_STEPS) * FLIGHT_SECONDS;
-    const slowed = 1 - Math.exp(-drag * t);
-    const x = (Math.sin(angle) * speed * slowed) / drag + Math.sin(swayRate * t + tilt) * sway * slowed;
-    const y = fall * t + ((-Math.cos(angle) * speed - fall) * slowed) / drag;
-    const left = 1 - step / FLIGHT_STEPS;
-    return {
-      transform: `translate(${x}px, ${y}px) rotate(${tilt + spin * t}deg) rotateX(${flip * t}deg)`,
-      opacity: Math.min(1, left / 0.3),
-    };
+function loadConfetti() {
+  const player = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "/vendor/lottie_light_canvas.min.js";
+    script.onload = resolve;
+    script.onerror = reject;
+    document.head.append(script);
   });
+  const animation = fetch("/vendor/confetti.json").then((response) => (response.ok ? response.json() : Promise.reject(response)));
+  return Promise.all([player, animation]).then(([, data]) => data, () => null);
 }
 
-/** One burst: a pop upwards, then a tumbling fall. It answers a click, so it plays with reduced motion too (owner). No more than 2 are live. */
-function celebrate() {
-  while (layer.childElementCount >= 2) layer.firstElementChild.remove();
-  const from = button.getBoundingClientRect();
-  const burst = document.createElement("div");
-  layer.append(burst);
-  const flights = Array.from({ length: 130 }, () => {
-    const piece = document.createElement("span");
-    piece.style.left = `${from.left + from.width / 2}px`;
-    piece.style.top = `${from.top + from.height / 2}px`;
-    burst.append(piece);
-    return piece.animate(flight(), { duration: FLIGHT_SECONDS * 1000, fill: "forwards" }).finished;
+/**
+ * A copy of the animation in window pixels. The file holds positions in thousandths of the window and
+ * sizes of the pieces in pixels, so the rain covers any window and the pieces keep their size.
+ */
+function fit(animation, width, height) {
+  const data = structuredClone(animation);
+  data.w = width;
+  data.h = height;
+  for (const { ks } of data.layers) {
+    for (const key of ks.p.k) key.s = [(key.s[0] * width) / 1000, (key.s[1] * height) / 1000, 0];
+  }
+  return data;
+}
+
+/** Plays the rain once from the start. It answers a click, so it plays with reduced motion too (owner). */
+async function celebrate() {
+  const animation = await confetti;
+  if (!animation) return;
+  if (!layer) {
+    layer = document.createElement("div");
+    layer.className = "confetti";
+    layer.setAttribute("aria-hidden", "true");
+    document.body.append(layer);
+  }
+  playing?.destroy();
+  layer.hidden = false;
+  playing = lottie.loadAnimation({
+    container: layer,
+    renderer: "canvas",
+    loop: false,
+    animationData: fit(animation, layer.clientWidth, layer.clientHeight),
+    rendererSettings: { preserveAspectRatio: "xMidYMid slice", dpr: devicePixelRatio },
   });
-  Promise.all(flights).then(() => burst.remove());
+  playing.addEventListener("complete", () => {
+    playing.destroy();
+    layer.hidden = true;
+  });
 }
 
 // Star count in the corner link. Without it the link just shows no number.
