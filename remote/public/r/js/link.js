@@ -15,7 +15,8 @@ export class RemoteError extends Error {
 }
 
 /**
- * Phone side of protocol v1. States: scan (no valid code), connecting, off (TV unreachable), ready.
+ * Phone side of protocol v1. States: scan (no valid code), connecting, off (the server says the TV is absent),
+ * lost (the socket did not open or closed), ready.
  */
 export class Link {
   state = 'connecting';
@@ -96,7 +97,7 @@ export class Link {
 
   #lost() {
     this.#disconnect();
-    this.#setState('off');
+    this.#setState('lost');
     if (this.#deps.document.hidden) return;
     const delay = BACKOFF[Math.min(this.#attempt++, BACKOFF.length - 1)];
     this.#retryTimer = setTimeout(() => this.#connect(), delay);

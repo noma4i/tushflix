@@ -169,7 +169,7 @@ test('a lost socket reconnects with backoff and on return to the page, with the 
   const { link, page, reach, socket } = await ready(context);
 
   socket().onclose();
-  await reach('off');
+  await reach('lost');
   context.mock.timers.tick(1000);
   assert.equal(MockSocket.all.length, 2);
 
@@ -183,12 +183,26 @@ test('a lost socket reconnects with backoff and on return to the page, with the 
 
   page.hidden = true;
   socket().onclose();
-  await reach('off');
+  await reach('lost');
   context.mock.timers.tick(60000);
   assert.equal(MockSocket.all.length, 2);
   page.hidden = false;
   page.listeners.forEach((listener) => listener());
   assert.equal(MockSocket.all.length, 3);
+});
+
+test('a socket that never opens means no connection, only the server says the TV is off', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const { link, reach, socket } = setup(PAIRING);
+  link.start(null);
+
+  socket().onclose();
+  await reach('lost');
+  context.mock.timers.tick(1000);
+  assert.equal(MockSocket.all.length, 2);
+
+  socket().deliver({ e: 'hello', c: 1, tv: false });
+  await reach('off');
 });
 
 test('a phone the TV does not know is forgotten and sees the scan page', async (context) => {

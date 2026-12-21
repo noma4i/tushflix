@@ -11,10 +11,14 @@ const app = document.getElementById('app');
 const status = document.getElementById('status');
 const statusTitle = document.getElementById('status-title');
 const statusHint = document.getElementById('status-hint');
+const statusMark = document.getElementById('status-mark');
+const statusLoader = document.getElementById('status-loader');
+statusLoader.alt = t.loading;
 const screens = {
   scan: [t.scanTitle, ''],
   off: [t.offTitle, t.offHint],
-  connecting: [t.connecting, ''],
+  lost: [t.lostTitle, t.lostHint],
+  connecting: ['', ''],
 };
 
 let nav;
@@ -26,6 +30,8 @@ function showState(state) {
   app.inert = !ready;
   if (!ready) {
     [statusTitle.textContent, statusHint.textContent] = screens[state];
+    statusMark.hidden = state === 'connecting';
+    statusLoader.hidden = state !== 'connecting';
     document.activeElement?.blur();
   } else if (!started) {
     started = true;
