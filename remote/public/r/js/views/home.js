@@ -1,3 +1,4 @@
+import { track } from '../analytics.js';
 import t from '../config/locales/ru.js';
 import { button, el, emptyState, icon, loadInto } from './dom.js';
 import { pagedGrid } from './grid.js';
@@ -8,7 +9,10 @@ function folders(link, nav) {
     if (!data.folders.length) return box.append(emptyState(t.bookmarksEmpty));
     const list = el('ul', 'rows');
     for (const folder of data.folders) {
-      const row = button('row', undefined, () => nav.go({ v: 'folder', id: folder.id, title: folder.t }));
+      const row = button('row', undefined, () => {
+        track('open_folder');
+        nav.go({ v: 'folder', id: folder.id, title: folder.t });
+      });
       row.append(el('span', 'row-title', folder.t), el('span', 'row-meta', t.folderCount(folder.n)));
       const entry = el('li');
       entry.append(row);
@@ -42,7 +46,10 @@ export function homeView(route, { link, nav }) {
       ? folders(link, nav)
       : pagedGrid({
         load: (page) => link.request('list', { src: tab, page }),
-        onOpen: (item) => nav.go({ v: 'item', id: item.id }),
+        onOpen: (item) => {
+          track('open_item', { from: 'home' });
+          nav.go({ v: 'item', id: item.id });
+        },
         emptyText: t.listEmpty,
       });
     content.replaceChildren(current.el);
@@ -50,7 +57,10 @@ export function homeView(route, { link, nav }) {
   }
 
   for (const [key, label] of Object.entries(t.tabs)) {
-    const node = button('chip', label, () => select(key));
+    const node = button('chip', label, () => {
+      track('select_tab', { tab: key });
+      select(key);
+    });
     buttons.set(key, node);
     tabs.append(node);
   }

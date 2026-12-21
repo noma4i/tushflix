@@ -1,10 +1,9 @@
-# The Google tag of the promo page needs the Google hosts and the hash of its inline script.
+# The Google tag of the promo page and the phone page needs the Google hosts and the hash of each inline script.
+# One policy for every path: Cloudflare sends the policy of each matching rule and the browser applies all of them.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-ncN3GiMXXUNS5+4lYiHaTmEmdKZkqNRyoFhUZpR8Bco=' https://*.googletagmanager.com; img-src 'self' https: data:; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-ncN3GiMXXUNS5+4lYiHaTmEmdKZkqNRyoFhUZpR8Bco=' 'sha256-j5IohnXD/c00ALQYkf7aKXL4u5N9oNMrYTmozv3vyVw=' https://*.googletagmanager.com; img-src 'self' https: data:; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
 
-# Both policies reach the phone page and the browser applies both: no Google there, its link holds the TV key.
 /r/*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; img-src 'self' https: data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   X-Robots-Tag: noindex

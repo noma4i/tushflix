@@ -1,3 +1,4 @@
+import { track } from './analytics.js';
 import t from './config/locales/ru.js';
 import { Link } from './link.js';
 import { createNav } from './nav.js';
@@ -41,6 +42,7 @@ function showState(state) {
   } else if (!started) {
     started = true;
     nav.start();
+    track('connect');
   } else {
     nav.resume();
   }

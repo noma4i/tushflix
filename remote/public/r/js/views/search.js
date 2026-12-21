@@ -1,3 +1,4 @@
+import { track } from '../analytics.js';
 import t from '../config/locales/ru.js';
 import { backButton, el } from './dom.js';
 import { pagedGrid } from './grid.js';
@@ -22,6 +23,18 @@ export function searchView(route, { link, nav }) {
   let shown = '';
   let timer;
 
+  /** Only the first page counts as the search; the grid asks for it again after a failure. */
+  async function request(query, page) {
+    try {
+      const data = await link.request('search', { q: query, page });
+      if (page === 1) track('search', { result: data.items.length ? 'found' : 'empty' });
+      return data;
+    } catch (error) {
+      if (page === 1) track('search', { result: 'failed' });
+      throw error;
+    }
+  }
+
   function run() {
     const query = input.value.trim();
     if (query === shown) return;
@@ -30,8 +43,11 @@ export function searchView(route, { link, nav }) {
     grid?.destroy();
     grid = query
       ? pagedGrid({
-        load: (page) => link.request('search', { q: query, page }),
-        onOpen: (item) => nav.go({ v: 'item', id: item.id }),
+        load: (page) => request(query, page),
+        onOpen: (item) => {
+          track('open_item', { from: 'search' });
+          nav.go({ v: 'item', id: item.id });
+        },
         emptyText: t.searchEmpty,
       })
       : undefined;

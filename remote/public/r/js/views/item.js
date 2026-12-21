@@ -1,19 +1,22 @@
+import { track } from '../analytics.js';
 import t from '../config/locales/ru.js';
 import { backButton, button, el, image, loadInto, toast } from './dom.js';
 
-async function play(link, control, params) {
+async function play(link, control, kind, params) {
   control.disabled = true;
   try {
     await link.request('play', params);
+    track('play', { kind, result: 'ok' });
     toast(t.playing);
   } catch {
+    track('play', { kind, result: 'failed' });
     toast(t.playFailed);
   }
   control.disabled = false;
 }
 
 function episodeRow(link, id, episode) {
-  const row = button('row', undefined, (control) => play(link, control, { id, v: episode.v }));
+  const row = button('row', undefined, (control) => play(link, control, 'episode', { id, v: episode.v }));
   const title = el('span', 'row-title', episode.t ? `${episode.n}. ${episode.t}` : t.episode(episode.n));
   row.append(title, el('span', 'row-meta', episode.watched ? t.watched : ''));
   const entry = el('li');
@@ -68,7 +71,9 @@ export function itemView(route, { link, nav }) {
     const meta = el('p', 'facts');
     meta.append(...facts.filter(Boolean).map((fact) => el('span', 'fact', fact)));
     const label = item.resume ? t.resume : t.play;
-    info.append(meta, button('button play', label, (control) => play(link, control, { id: item.id })));
+    // The main button of a serial that was not started plays an episode, not a movie.
+    const kind = item.resume ? 'resume' : item.serial ? 'episode' : 'movie';
+    info.append(meta, button('button play', label, (control) => play(link, control, kind, { id: item.id })));
     hero.append(image(item.p, 'hero-poster'), info);
     body.append(hero);
     if (item.plot) body.append(el('p', 'plot', item.plot));
