@@ -61,6 +61,12 @@ h1 { margin: 0; }
 .wordmark { height: var(--h); width: auto; max-width: none; }
 .slogan { color: var(--cream); font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.2; }
 .lead { max-width: 30rem; }
+.nowrap { white-space: nowrap; }
+.asterisk { display: inline-block; min-width: 1.5rem; color: var(--accent); text-align: left; text-decoration: none; }
+/* The small print of a can label, stuck on like a sticker. */
+.footnote { width: fit-content; max-width: 30rem; margin-bottom: 1.25rem; padding: 0.5rem 0.75rem; border: 1px solid var(--cream); border-radius: 0.5rem; color: var(--muted); font-size: 0.85rem; rotate: -1.5deg; }
+.caps { color: var(--cream); font-variant: small-caps; }
+.soul { display: block; color: var(--cream); }
 .note, footer { color: var(--muted); font-size: 0.95rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1.5rem 0; }
 
@@ -135,6 +141,8 @@ footer a { display: inline-block; padding-block: 0.25rem; }
 
 @media (prefers-reduced-motion: no-preference) {
   .stars { animation: appear 0.3s; }
+  .slogan:has(.asterisk:is(:hover, :focus-visible)) + .footnote { animation: wiggle 0.4s; }
+  @keyframes wiggle { 25% { rotate: 1deg; } 50% { rotate: -3deg; } 75% { rotate: 0deg; } }
   @keyframes appear { from { opacity: 0; } }
   .button, .feature > img, .more img { transition: border-color 0.15s; }
   .feature > img:hover, .more img:hover { border-color: var(--muted); }
