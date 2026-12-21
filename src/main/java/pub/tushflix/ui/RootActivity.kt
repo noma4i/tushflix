@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.util.Log
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.view.doOnPreDraw
@@ -64,7 +65,7 @@ class RootActivity : TushflixActivity() {
         rail.bindOverlay(findViewById(R.id.nav_dim), findViewById(R.id.nav_shadow))
         remoteOverlay = RemoteOverlay(this, rail)
         // The rail is last: the window asks it whether it had the focus.
-        updateWindow = UpdateWindow(this, remoteOverlay.isOpen, listOf(findViewById(R.id.rows_container), rail)) { railHadFocus ->
+        updateWindow = UpdateWindow(this, remoteOverlay.isOpen, listOf<ViewGroup>(findViewById(R.id.rows_container), rail)) { railHadFocus ->
             if (railHadFocus) rail.focusHome() else rowsFragment()?.restoreFocus()
         }
         // U1: once per start of Home, after its own start work; a play link asks for no check.
