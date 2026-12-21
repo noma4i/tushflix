@@ -222,6 +222,19 @@ Tushflix хранит всё у себя: ряды, карточки, серии
 | <a href="screenshots/25-new-episodes.png"><img src="screenshots/25-new-episodes.png" width="260" alt="Новые эпизоды"></a><br>Новые эпизоды | <a href="screenshots/26-newest.png"><img src="screenshots/26-newest.png" width="260" alt="Новинки"></a><br>Новинки | <a href="screenshots/30-serial-seasons.png"><img src="screenshots/30-serial-seasons.png" width="260" alt="Серии по сезонам"></a><br>Серии по сезонам |
 | <a href="screenshots/31-remote-qr.png"><img src="screenshots/31-remote-qr.png" width="260" alt="Пульт с телефона"></a><br>Пульт с телефона | <a href="screenshots/32-settings-remote.png"><img src="screenshots/32-settings-remote.png" width="260" alt="Пульт в настройках"></a><br>Пульт в настройках | |
 
+## Приватность
+
+Мы не собираем персональные данные: ни имён, ни почты, ни истории
+просмотров. В приложении нет рекламы и аналитики. Вход и история остаются
+между твоим телевизором и kino.pub.
+
+Пульт с телефона — по желанию. Он выключается одной кнопкой, и после этого
+приложение не обращается к нашему серверу. Пока пульт включён, сообщения
+зашифрованы, а сервер их только передаёт. Он хранит случайный ключ комнаты
+без имени и время последнего подключения телевизора и удаляет их через
+30 дней. Сервер стоит у Cloudflare: как любой хостинг, он видит IP-адрес
+запроса, мы его не записываем.
+
 ## На каком телевизоре работает
 
 На телевизорах и приставках с Android TV и Google TV. Более старые версии,
