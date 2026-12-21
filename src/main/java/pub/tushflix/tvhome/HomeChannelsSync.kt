@@ -58,6 +58,28 @@ object HomeChannelsSync {
         }
     }
 
+    /** The user left the app: a one-time job fetches the missing or old trailer details, spec 09 P4.3. */
+    fun afterLeaving(app: TushflixApp) {
+        scope.launch {
+            DblayerStore.ready.await()
+            HomeChannels.guardProvider("home leave") {
+                val state = HomeState(app)
+                val now = System.currentTimeMillis()
+                val needed = detailsJobNeeded(
+                    signedIn = app.authRepository.getRefreshToken() != null,
+                    fetchedAt = channels(app).trailerDetailTimes(),
+                    lastStartAt = state.detailsJobStartedAt,
+                    now = now,
+                    maxAgeMs = Ttl.TRAILER,
+                )
+                if (needed) {
+                    HomeChannelsWorker.runOnce(app)
+                    state.detailsJobStartedAt = now
+                }
+            }
+        }
+    }
+
     fun afterSignOut(app: TushflixApp) {
         scope.launch { HomeChannels.guardProvider("home sign-out") { channels(app).clearPrograms() } }
     }
@@ -74,7 +96,7 @@ object HomeChannelsSync {
         publish(app)
     }
 
-    /** The periodic job only: fetches the item details for trailers and episode titles, then publishes. */
+    /** The background jobs only: fetches the item details for trailers and episode titles, then publishes. */
     suspend fun refreshDetails(app: TushflixApp) {
         val ids = HomeChannels.guardProvider("detail ids") { channels(app).detailIds() }.orEmpty()
         for (batch in ids.chunked(PARALLEL_DETAILS)) {

@@ -16,6 +16,11 @@ class HomeState(context: Context) {
 
     fun markAsked(channel: HomeChannel) = prefs.edit { putBoolean("asked_${channel.key}", true) }
 
+    /** The last start of the one-time detail job; null before the first one. */
+    var detailsJobStartedAt: Long?
+        get() = prefs.getLong(KEY_DETAILS_JOB_AT, 0L).takeIf { it > 0L }
+        set(value) = prefs.edit { putLong(KEY_DETAILS_JOB_AT, value ?: 0L) }
+
     var removedNext: Map<Int, Long>
         get() = readRemoved(KEY_REMOVED_NEXT)
         set(value) = writeRemoved(KEY_REMOVED_NEXT, value)
@@ -54,5 +59,6 @@ class HomeState(context: Context) {
         const val KEY_REMOVED_NEXT = "removed_next"
         const val KEY_REMOVED_PREVIEW = "removed_preview"
         const val KEY_NEW_COUNTS = "new_counts"
+        const val KEY_DETAILS_JOB_AT = "details_job_at"
     }
 }

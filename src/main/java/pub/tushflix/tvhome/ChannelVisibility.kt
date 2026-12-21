@@ -15,7 +15,7 @@ import pub.tushflix.TushflixApp
 
 /**
  * Asks the system to show the channels, spec 09 P4.4; only from a visible activity. Create it in
- * `onCreate`: it registers an activity result. 1 dialog at a time, its result continues the asking.
+ * `onCreate`: it registers an activity result. The system dialog opens only from [ask], 1 at a time.
  */
 class ChannelVisibility(private val activity: ComponentActivity, private val onChanged: () -> Unit = {}) {
 
@@ -33,13 +33,13 @@ class ChannelVisibility(private val activity: ComponentActivity, private val onC
         activity.lifecycleScope.launch {
             val shown = channel != null && isShown(channel)
             onChanged()
-            if (done != null) done(shown) else askOnForeground()
+            done?.invoke(shown)
         }
     }
 
-    /** The automatic asking of a foreground start. */
+    /** The silent requests of a foreground start; no dialog here. */
     fun askOnForeground() {
-        if (waiting != null || job?.isActive == true) return
+        if (job?.isActive == true) return
         job = activity.lifecycleScope.launch {
             val channels = withContext(Dispatchers.IO) {
                 HomeChannels.guardProvider("channel visibility") {
@@ -59,7 +59,6 @@ class ChannelVisibility(private val activity: ComponentActivity, private val onC
                 )
                 if (ask == Ask.NONE) continue
                 state.markAsked(channel)
-                if (ask == Ask.DIALOG && startDialog(channel, id)) return@launch
                 request(id)
             }
         }

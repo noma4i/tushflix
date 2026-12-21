@@ -121,19 +121,29 @@ class HomeChannels(
         }
     }
 
-    /** Items whose detail the periodic job keeps fresh: trailer programs and Play Next episodes. */
+    /** Items whose detail the jobs keep fresh: trailer programs and Play Next episodes. */
     suspend fun detailIds(): List<Int> {
         DblayerStore.ready.await()
-        val removed = state.removedPreview.keys
-        val trailers = HomeChannel.entries.flatMap { channel ->
-            channelItems(channelList(channel), removed).take(TRAILER_PROGRAMS).mapNotNull { it.id }
-        }
+        val trailers = trailerProgramIds()
         val episodes = viewRows().filter { it.isEpisode && isStarted(it) && !isFinished(it) }
             .sortedByDescending { it.lastSeenSec }
             .map { it.itemId }
             .distinct()
             .take(PLAY_NEXT_MAX)
         return (episodes + trailers).distinct()
+    }
+
+    /** Fetch times of the trailer program details; null = no stored detail. */
+    suspend fun trailerDetailTimes(): List<Long?> {
+        DblayerStore.ready.await()
+        return trailerProgramIds().map { detail(it)?.second }
+    }
+
+    private suspend fun trailerProgramIds(): List<Int> {
+        val removed = state.removedPreview.keys
+        return HomeChannel.entries.flatMap { channel ->
+            channelItems(channelList(channel), removed).take(TRAILER_PROGRAMS).mapNotNull { it.id }
+        }.distinct()
     }
 
     private suspend fun viewRows(): List<ViewRow> =

@@ -1,6 +1,7 @@
 package pub.tushflix.tvhome
 
 import pub.tushflix.R
+import pub.tushflix.data.isStale
 import pub.tushflix.model.Item
 import java.security.MessageDigest
 
@@ -212,12 +213,13 @@ fun <T : Any> planRows(stored: List<StoredProgram>, wanted: List<T>, itemId: (T)
     return RowPlan(delete, insert, update)
 }
 
-/** How to ask the system to show a channel. */
-enum class Ask { NONE, REQUEST, DIALOG }
+/** Whether a foreground start requests the system to show a channel. */
+enum class Ask { NONE, REQUEST }
 
 /**
  * The foreground visibility decision, spec 09 P4.4. A channel seen visible once is never asked again.
- * The default channel is requested until then; the others once, with the dialog when the device has it.
+ * The default channel is requested until then. The others are requested once on a device without the
+ * system dialog; with the dialog only the settings ask, so a start never opens it.
  */
 fun visibilityAsk(
     isDefault: Boolean,
@@ -228,10 +230,25 @@ fun visibilityAsk(
 ): Ask = when {
     browsable || seenVisible -> Ask.NONE
     isDefault -> Ask.REQUEST
-    asked -> Ask.NONE
-    hasDialog -> Ask.DIALOG
+    asked || hasDialog -> Ask.NONE
     else -> Ask.REQUEST
 }
+
+/** Minimum gap between two one-time detail jobs. */
+const val DETAILS_ONCE_GAP_MS = 60 * 60_000L
+
+/**
+ * Whether leaving the app starts the one-time detail job, spec 09 P4.3: signed in, the last start at
+ * least 1 h ago, and a trailer program without a detail ([fetchedAt] null) or with one older than [maxAgeMs].
+ */
+fun detailsJobNeeded(
+    signedIn: Boolean,
+    fetchedAt: List<Long?>,
+    lastStartAt: Long?,
+    now: Long,
+    maxAgeMs: Long,
+): Boolean =
+    signedIn && shouldSyncNow(lastStartAt, now, DETAILS_ONCE_GAP_MS) && fetchedAt.any { isStale(it, now, maxAgeMs) }
 
 /** Minimum gap between two syncs started by the player stop trigger. */
 const val SYNC_DEBOUNCE_MS = 30_000L

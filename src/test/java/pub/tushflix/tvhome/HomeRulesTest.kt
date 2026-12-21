@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pub.tushflix.data.Ttl
 import pub.tushflix.model.Item
 
 class HomeRulesTest {
@@ -139,14 +140,46 @@ class HomeRulesTest {
             val expected = when {
                 seen -> Ask.NONE
                 isDefault -> Ask.REQUEST
-                asked -> Ask.NONE
-                dialog -> Ask.DIALOG
+                asked || dialog -> Ask.NONE
                 else -> Ask.REQUEST
             }
             val case = "default=$isDefault dialog=$dialog seen=$seen asked=$asked"
             assertEquals(case, expected, visibilityAsk(isDefault, dialog, false, seen, asked))
             assertEquals(case, Ask.NONE, visibilityAsk(isDefault, dialog, true, seen, asked))
         }
+    }
+
+    @Test
+    fun startWithTheSystemDialogRequestsTheDefaultChannelOnly() {
+        val asks = HomeChannel.entries.associateWith { channel ->
+            visibilityAsk(channel == HomeChannel.NEW, hasDialog = true, browsable = false, seenVisible = false, asked = false)
+        }
+        assertEquals(
+            mapOf(
+                HomeChannel.NEW to Ask.REQUEST,
+                HomeChannel.EPISODES to Ask.NONE,
+                HomeChannel.HOT to Ask.NONE,
+                HomeChannel.FRESH to Ask.NONE,
+            ),
+            asks,
+        )
+    }
+
+    @Test
+    fun oneTimeDetailsJobNeedsASignedInUserAMissingOrOldDetailAndAnHourGap() {
+        val now = 100 * Ttl.TRAILER
+        val fresh = now - Ttl.TRAILER
+        val old = fresh - 1
+        fun needed(fetchedAt: List<Long?>, lastStartAt: Long? = null, signedIn: Boolean = true) =
+            detailsJobNeeded(signedIn, fetchedAt, lastStartAt, now, Ttl.TRAILER)
+
+        assertTrue("missing", needed(listOf(fresh, null)))
+        assertTrue("old", needed(listOf(fresh, old)))
+        assertFalse("fresh", needed(listOf(fresh, now)))
+        assertFalse("no programs", needed(emptyList()))
+        assertFalse("within 1 h", needed(listOf(null), lastStartAt = now - DETAILS_ONCE_GAP_MS + 1))
+        assertTrue("1 h later", needed(listOf(null), lastStartAt = now - DETAILS_ONCE_GAP_MS))
+        assertFalse("signed out", needed(listOf(null), signedIn = false))
     }
 
     @Test

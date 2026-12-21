@@ -67,6 +67,16 @@ class TushflixApp : Application() {
         apiClient.setSessionHandler(SessionGuard(authRepository, ::openActivation))
         if (authRepository.isTokenValid()) startSession()
         remote = startRemote(this)
+        watchLeaving()
+    }
+
+    /** Registered for every process: the first sign-in does not pass [startSession]. */
+    private fun watchLeaving() {
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStop(owner: LifecycleOwner) {
+                HomeChannelsSync.afterLeaving(this@TushflixApp)
+            }
+        })
     }
 
     /**

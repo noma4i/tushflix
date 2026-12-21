@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -12,7 +14,7 @@ import pub.tushflix.TushflixApp
 import pub.tushflix.auth.SessionState
 import java.util.concurrent.TimeUnit
 
-/** Periodic home screen sync. Runs in the background: no browsable dialog here. */
+/** Periodic and one-time home screen sync. Runs in the background: no browsable dialog here. */
 class HomeChannelsWorker(
     context: Context,
     params: WorkerParameters,
@@ -36,11 +38,24 @@ class HomeChannelsWorker(
     companion object {
         private const val UNIQUE_NAME = "tvhome_sync"
         private const val PERIOD_HOURS = 3L
+        private const val ONCE_NAME = "tvhome_sync_once"
+        private const val ONCE_DELAY_SEC = 10L
+
+        private val networkRequired = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+
+        /** The same work once, 10 s from now, network required; a pending one is kept. */
+        fun runOnce(context: Context) {
+            val request = OneTimeWorkRequestBuilder<HomeChannelsWorker>()
+                .setInitialDelay(ONCE_DELAY_SEC, TimeUnit.SECONDS)
+                .setConstraints(networkRequired)
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(ONCE_NAME, ExistingWorkPolicy.KEEP, request)
+        }
 
         /** Unique periodic work, network required. UPDATE changes the period of an older scheduled job. */
         fun schedule(context: Context) {
             val request = PeriodicWorkRequestBuilder<HomeChannelsWorker>(PERIOD_HOURS, TimeUnit.HOURS)
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setConstraints(networkRequired)
                 .build()
             WorkManager.getInstance(context)
                 .enqueueUniquePeriodicWork(UNIQUE_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
