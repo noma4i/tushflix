@@ -73,6 +73,23 @@ internal fun remainingTime(positionMs: Long, durationMs: Long): String {
 internal fun loaderRuns(playbackState: Int, started: Boolean): Boolean =
     started && playbackState == androidx.media3.common.Player.STATE_BUFFERING
 
+/** A wait shorter than this after playback has started shows no loader. */
+internal const val LOADER_DELAY_MS = 300L
+
+/** What a buffering request of Media3 does to the loader. */
+internal enum class LoaderStep { KEEP, SHOW_NOW, SHOW_AFTER_DELAY, HIDE }
+
+/**
+ * W4.7.10: the first start of a media shows the loader at once; after playback has started the show waits
+ * [LOADER_DELAY_MS], and a hide in that time cancels it. A repeated request changes nothing.
+ */
+internal fun loaderStep(buffering: Boolean, wasBuffering: Boolean, playbackStarted: Boolean): LoaderStep = when {
+    buffering == wasBuffering -> LoaderStep.KEEP
+    !buffering -> LoaderStep.HIDE
+    playbackStarted -> LoaderStep.SHOW_AFTER_DELAY
+    else -> LoaderStep.SHOW_NOW
+}
+
 /** Shown on a track button while the tracks are not known, and while the duration is not known. */
 internal const val NO_TRACK_LABEL = "\u2014"
 internal const val NO_TIME_LABEL = "--:--"

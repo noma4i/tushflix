@@ -34,21 +34,41 @@
             android:scaleType="fitXY"
             android:contentDescription="@null" />
 
+        <!-- Screen sized scrim and can, below the subtitles (W4.7.10). -->
+        <pub.tushflix.ui.PlayerLoaderView
+            android:id="@id/exo_buffering"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center">
+
+            <FrameLayout
+                android:id="@+id/loader_content"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@color/tushflix_loader_scrim"
+                android:visibility="gone">
+
+                <!--
+                    200x192 canvas at 176 dp: 0.88 dp a unit. The drawing without the steam spans
+                    x 64..144.4, y 36.6..140.1; the translation puts its middle on the screen center.
+                -->
+                <com.airbnb.lottie.LottieAnimationView
+                    android:id="@+id/loader_can"
+                    android:layout_width="176dp"
+                    android:layout_height="169dp"
+                    android:layout_gravity="center"
+                    android:translationX="-3.7dp"
+                    android:translationY="6.75dp"
+                    app:lottie_rawRes="@raw/tushflix_loading"
+                    app:lottie_loop="true"
+                    app:lottie_autoPlay="false" />
+            </FrameLayout>
+        </pub.tushflix.ui.PlayerLoaderView>
+
         <androidx.media3.ui.SubtitleView
             android:id="@id/exo_subtitles"
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
-
-        <!-- The drawing fills radius 66 of the 200x192 canvas, so the empty canvas corners may cross the disc edge. -->
-        <com.airbnb.lottie.LottieAnimationView
-            android:id="@id/exo_buffering"
-            android:layout_width="144dp"
-            android:layout_height="144dp"
-            android:layout_gravity="center"
-            android:background="@drawable/player_buffering_bg"
-            app:lottie_rawRes="@raw/tushflix_loading"
-            app:lottie_loop="true"
-            app:lottie_autoPlay="false" />
 
         <TextView
             android:id="@id/exo_error_message"

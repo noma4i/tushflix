@@ -9,6 +9,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:background="@android:color/black"
+        android:clipChildren="false"
         android:keepScreenOn="true"
         app:controller_layout_id="@layout/player_controls"
         app:player_layout_id="@layout/player_surface"

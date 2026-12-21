@@ -19,17 +19,17 @@ internal data class FadePlan(val from: Float, val to: Float, val durationMs: Lon
  * now, with [alpha]. A request in the middle of the opposite run continues from the current alpha, so
  * fast on/off/on never leaves a hidden or half transparent view.
  */
-internal fun fadePlan(visible: Boolean, shown: Boolean, alpha: Float): FadePlan? {
+internal fun fadePlan(visible: Boolean, shown: Boolean, alpha: Float, fullMs: Long = FADE_MS): FadePlan? {
     if (visible && shown && alpha >= 1f) return null
     if (!visible && !shown) return null
     val from = if (shown) alpha else 0f
     val to = if (visible) 1f else 0f
-    return FadePlan(from, to, (FADE_MS * abs(to - from)).roundToInt().toLong(), hideAtEnd = !visible)
+    return FadePlan(from, to, (fullMs * abs(to - from)).roundToInt().toLong(), hideAtEnd = !visible)
 }
 
 /** Shows or hides a message or overlay with a fade; [hidden] is the visibility it ends in when hidden. */
-fun View.fadeVisible(visible: Boolean, hidden: Int = View.GONE) {
-    val plan = fadePlan(visible, visibility == View.VISIBLE, alpha)
+fun View.fadeVisible(visible: Boolean, hidden: Int = View.GONE, fullMs: Long = FADE_MS) {
+    val plan = fadePlan(visible, visibility == View.VISIBLE, alpha, fullMs)
     animate().cancel()
     if (plan == null) {
         if (!visible) visibility = hidden

@@ -27,7 +27,6 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerControlView
 import androidx.media3.ui.PlayerView
-import com.airbnb.lottie.LottieAnimationView
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -120,7 +119,7 @@ class PlayerActivity : TushflixActivity() {
     private lateinit var episodeView: TextView
     private lateinit var offlineView: TextView
     private var loadJob: Job? = null
-    private lateinit var loaderView: LottieAnimationView
+    private lateinit var loaderView: PlayerLoaderView
     private var releaseJob: Job? = null
     private var stopped = false
     private var rememberedPositionMs: Long? = null
@@ -347,12 +346,14 @@ class PlayerActivity : TushflixActivity() {
         )
         controllerShown = binding.playerView.isControllerFullyVisible
         loaderView = binding.playerView.findViewById(androidx.media3.ui.R.id.exo_buffering)
+        loaderView.playbackStarted = startOverlay::allowed
     }
 
     /** Animates the loader only while the player buffers and the activity is started; else pauses it. */
     private fun syncLoader() {
         val run = loaderRuns(player?.getPlayer()?.playbackState ?: Player.STATE_IDLE, !stopped)
-        if (!run) loaderView.pauseAnimation() else if (!loaderView.isAnimating) loaderView.playAnimation()
+        val can = loaderView.can
+        if (!run) can.pauseAnimation() else if (!can.isAnimating) can.playAnimation()
     }
 
     /** Small centered text shown while the player waits for the network; always on top of the video. */

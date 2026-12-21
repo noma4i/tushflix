@@ -147,6 +147,17 @@ class PlayerLabelsTest {
     }
 
     @Test
+    fun loaderShowsAtOnceOnTheFirstStartAndLaterOnlyForALongWait() {
+        assertEquals(LoaderStep.SHOW_NOW, loaderStep(buffering = true, wasBuffering = false, playbackStarted = false))
+        // The delayed show is dropped by the hide that follows a short wait.
+        assertEquals(LoaderStep.SHOW_AFTER_DELAY, loaderStep(buffering = true, wasBuffering = false, playbackStarted = true))
+        assertEquals(LoaderStep.HIDE, loaderStep(buffering = false, wasBuffering = true, playbackStarted = true))
+        // Media3 repeats its request: the running delay is not restarted.
+        assertEquals(LoaderStep.KEEP, loaderStep(buffering = true, wasBuffering = true, playbackStarted = true))
+        assertEquals(LoaderStep.KEEP, loaderStep(buffering = false, wasBuffering = false, playbackStarted = false))
+    }
+
+    @Test
     fun remainingTimeLabelIsPlaceholderWithoutDuration() {
         assertEquals("--:--", remainingTimeLabel(0, -1))
         assertEquals("-0:10", remainingTimeLabel(50_000, 60_000))
