@@ -128,7 +128,27 @@
     <string name="settings_cancel">Отмена</string>
     <string name="remote_title">Пульт с телефона</string>
     <string name="remote_toggle">Управление с телефона</string>
-    <string name="remote_phones">Запомненные телефоны</string>
+    <string name="remote_phones_empty">Телефонов пока нет</string>
+    <string name="remote_phone_unnamed">Телефон</string>
+    <string name="remote_phone_connected">Подключён</string>
+    <string name="remote_phone_today">Сегодня, %1$s</string>
+    <string name="remote_phone_yesterday">Вчера, %1$s</string>
+    <string name="remote_phone_confirm_title">Отключить %1$s?</string>
+    <string name="remote_phone_confirm">Чтобы управлять с этого телефона, придётся снова сканировать QR-код.</string>
+    <string-array name="remote_months">
+        <item>января</item>
+        <item>февраля</item>
+        <item>марта</item>
+        <item>апреля</item>
+        <item>мая</item>
+        <item>июня</item>
+        <item>июля</item>
+        <item>августа</item>
+        <item>сентября</item>
+        <item>октября</item>
+        <item>ноября</item>
+        <item>декабря</item>
+    </string-array>
     <string name="remote_forget">Отключить все телефоны</string>
     <string name="remote_forget_confirm">Забыть все телефоны? Чтобы управлять, придётся снова сканировать QR-код.</string>
     <string name="remote_hint">Отсканируйте QR-код, чтобы управлять плеером</string>

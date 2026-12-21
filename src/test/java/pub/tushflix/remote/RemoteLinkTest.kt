@@ -101,13 +101,79 @@ class RemoteLinkTest {
     fun `settings see the switch and the count of remembered phones`() {
         val tv = Harness().start()
         tv.pair(1)
-        assertEquals(true to 1, tv.link.enabled.value to tv.link.storedPhones.value)
+        assertEquals(true to 1, tv.link.enabled.value to tv.link.phones.value.size)
 
         tv.link.forgetPhones()
-        assertEquals(true to 0, tv.link.enabled.value to tv.link.storedPhones.value)
+        assertEquals(true to 0, tv.link.enabled.value to tv.link.phones.value.size)
 
         tv.link.disable()
-        assertEquals(false to 0, tv.link.enabled.value to tv.link.storedPhones.value)
+        assertEquals(false to 0, tv.link.enabled.value to tv.link.phones.value.size)
+    }
+
+    @Test
+    fun `removing 1 of 3 phones tells its pages and leaves the others`() {
+        val tv = Harness().start()
+        val (first, firstKey, firstSid) = tv.pair(1)
+        val (second, secondKey, secondSid) = tv.pair(2)
+        val (third, thirdKey, thirdSid) = tv.pair(3)
+        val otherTab = tv.openPhone(4)
+        tv.send(4, second, secondKey, """{"s":"$otherTab","n":1,"m":"bookmarks"}""")
+        val room = tv.room
+        val before = tv.socket.sent.size
+
+        tv.link.forgetPhone(second)
+
+        assertEquals(listOf(TvFrame(2, e = "unknown"), TvFrame(4, e = "unknown")), tv.socket.frames().drop(before))
+        assertEquals(listOf(first, third), tv.link.phones.value.map { it.id })
+        assertEquals(listOf(first, third), tv.store.phones().map { it.id })
+        assertEquals(2, tv.ready.phones)
+        assertEquals(room, tv.room)
+        assertEquals(1, tv.sockets.size)
+        assertFalse(tv.socket.closed)
+
+        tv.send(2, second, secondKey, """{"s":"$secondSid","n":2,"m":"bookmarks"}""")
+        assertEquals(TvFrame(2, e = "unknown"), tv.socket.frames().last())
+        assertEquals(before + 3, tv.socket.sent.size)
+
+        tv.send(1, first, firstKey, """{"s":"$firstSid","n":2,"m":"bookmarks","r":1}""")
+        assertEquals("ok", tv.answer(firstKey)["m"]!!.jsonPrimitive.content)
+        tv.send(3, third, thirdKey, """{"s":"$thirdSid","n":2,"m":"bookmarks","r":1}""")
+        assertEquals("ok", tv.answer(thirdKey)["m"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `removing a phone that is not connected sends nothing`() {
+        val tv = Harness().start()
+        val gone = tv.pair(1).first
+        val kept = tv.pair(2).first
+        tv.socket.receive("""{"e":"close","c":1}""")
+        val before = tv.socket.sent.size
+
+        tv.link.forgetPhone(gone)
+
+        assertEquals(before, tv.socket.sent.size)
+        assertEquals(listOf(kept), tv.link.phones.value.map { it.id })
+        assertEquals(1, tv.ready.phones)
+    }
+
+    @Test
+    fun `the list follows open, frame and close and never holds a key`() {
+        val tv = Harness().start()
+        val (id, key, _) = tv.pair(1)
+        fun connected() = tv.link.phones.value.single().connected
+        assertTrue(connected())
+        tv.socket.receive("""{"e":"close","c":1}""")
+        assertFalse(connected())
+
+        val sid = tv.openPhone(2)
+        assertFalse(connected())
+        tv.send(2, id, key, """{"s":"$sid","n":1,"m":"bookmarks"}""")
+        assertTrue(connected())
+        assertEquals(tv.store.phones().single().lastUsed, tv.link.phones.value.single().lastUsed)
+        assertFalse(tv.link.phones.value.toString().contains(tv.store.phones().single().key))
+
+        tv.link.setForeground(false)
+        assertFalse(connected())
     }
 
     @Test

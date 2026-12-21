@@ -203,7 +203,7 @@ internal class RemoteOverlay(
         val dialog = confirmDisconnect(
             themed,
             R.string.remote_disconnect_confirm,
-            title = R.string.remote_disconnect_title,
+            title = activity.getString(R.string.remote_disconnect_title),
             onConfirm = ::disconnect,
         )
         confirm = dialog

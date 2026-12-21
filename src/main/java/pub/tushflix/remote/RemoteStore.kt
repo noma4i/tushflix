@@ -36,6 +36,7 @@ class RemoteStore(
         return fresh
     }
 
+    /** In pairing order. */
     fun phones(): List<RemotePhone> = storage.getString(KEY_PHONES)?.let { raw ->
         runCatching { Json.decodeFromString(serializer, raw) }.getOrNull()
     }.orEmpty()
@@ -48,9 +49,13 @@ class RemoteStore(
             name = name.take(MAX_NAME),
             lastUsed = clock(),
         )
-        save(phones().sortedByDescending { it.lastUsed }.take(MAX_PHONES - 1) + phone)
+        val stored = phones()
+        val kept = stored.sortedByDescending { it.lastUsed }.take(MAX_PHONES - 1).mapTo(HashSet()) { it.id }
+        save(stored.filter { it.id in kept } + phone)
         return phone
     }
+
+    fun removePhone(id: String) = save(phones().filterNot { it.id == id })
 
     fun touch(id: String) {
         save(phones().map { if (it.id == id) it.copy(lastUsed = clock()) else it })

@@ -23,6 +23,9 @@ sealed interface RemoteState {
     data class Ready(val qrUrl: String, val phones: Int) : RemoteState
 }
 
+/** A remembered phone as the screens see it, without its key. */
+data class RemotePhoneInfo(val id: String, val name: String, val lastUsed: Long, val connected: Boolean)
+
 /** Runs [task] after [delayMs]; the returned function cancels it. */
 fun interface RemoteScheduler {
     fun schedule(delayMs: Long, task: () -> Unit): () -> Unit
@@ -72,11 +75,11 @@ class RemoteLink(
     val state: StateFlow<RemoteState> = mutableState.asStateFlow()
     // The stored value from the start: the rail item of Home must not show and then leave.
     private val mutableEnabled = MutableStateFlow(store.enabled)
-    private val mutableStoredPhones = MutableStateFlow(0)
+    private val mutablePhones = MutableStateFlow(emptyList<RemotePhoneInfo>())
 
-    /** The stored on/off switch and count of remembered phones, for Settings. */
+    /** The stored on/off switch and remembered phones in pairing order, for Settings. */
     val enabled: StateFlow<Boolean> = mutableEnabled.asStateFlow()
-    val storedPhones: StateFlow<Int> = mutableStoredPhones.asStateFlow()
+    val phones: StateFlow<List<RemotePhoneInfo>> = mutablePhones.asStateFlow()
 
     @Volatile
     private var foreground = false
@@ -161,6 +164,17 @@ class RemoteLink(
         reconcile()
     }
 
+    /** Forgets one phone: its open pages are told at once; room, socket and other phones stay. */
+    fun forgetPhone(id: String) = post {
+        store.removePhone(id)
+        val gone = sessions.filterValues { it.phoneId == id }.keys.toList()
+        gone.forEach { cid ->
+            send(TvFrame(cid, e = "unknown"))
+            sessions.remove(cid)
+        }
+        if (gone.isEmpty()) publishPhones() else publish()
+    }
+
     private fun post(block: () -> Unit) {
         runCatching { control.execute { guarded(block) } }
     }
@@ -171,7 +185,7 @@ class RemoteLink(
 
     private fun reconcile() {
         mutableEnabled.value = store.enabled
-        mutableStoredPhones.value = store.phones().size
+        publishPhones()
         if (!foreground || !store.enabled || !sessionValid()) {
             drop()
             mutableState.value = RemoteState.Off
@@ -225,6 +239,7 @@ class RemoteLink(
         requestJob.cancel()
         requestJob = Job()
         sessions.clear()
+        publishPhones()
     }
 
     /** The socket of the current generation is gone: connect again, after a pause unless [atOnce]. */
@@ -302,6 +317,12 @@ class RemoteLink(
             qrUrl = "$baseUrl/r/#$room.${RemoteCrypto.encode(pairKey)}",
             phones = sessions.values.count { it.phoneId != null },
         )
+        publishPhones()
+    }
+
+    private fun publishPhones() {
+        val connected = sessions.values.mapNotNullTo(HashSet()) { it.phoneId }
+        mutablePhones.value = store.phones().map { RemotePhoneInfo(it.id, it.name, it.lastUsed, it.id in connected) }
     }
 
     private fun receive(text: String) {
@@ -329,17 +350,14 @@ class RemoteLink(
     }
 
     private fun receiveBox(cid: Int, keyId: String, box: String) {
-        val session = sessions[cid] ?: return
-        val key = if (keyId == PAIR) {
-            pairKey
-        } else {
-            val phone = store.phones().firstOrNull { it.id == keyId }
-            if (phone == null) {
-                send(TvFrame(cid, e = "unknown"))
-                return
-            }
-            RemoteCrypto.decode(phone.key) ?: return
+        val phone = if (keyId == PAIR) null else store.phones().firstOrNull { it.id == keyId }
+        // A forgotten phone is told so even when its session is already dropped.
+        if (keyId != PAIR && phone == null) {
+            send(TvFrame(cid, e = "unknown"))
+            return
         }
+        val session = sessions[cid] ?: return
+        val key = if (phone == null) pairKey else RemoteCrypto.decode(phone.key) ?: return
         val plain = RemoteCrypto.open(key, room, Direction.PHONE_TO_TV, box) ?: return
         val message = RemoteJson.decodeFromString(PhoneMessage.serializer(), plain)
         if (message.s != session.sid || message.n <= session.received) return
@@ -356,7 +374,6 @@ class RemoteLink(
 
     private fun pair(cid: Int, session: Session, name: String) {
         val phone = store.addPhone(name)
-        mutableStoredPhones.value = store.phones().size
         session.phoneId = phone.id
         sendBox(cid, session, pairKey, "paired") {
             put("id", phone.id)
