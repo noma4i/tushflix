@@ -66,8 +66,8 @@ class Client {
   }
 }
 
-function tvRequest(room: string, token: string): Promise<Response> {
-  return exports.default.fetch(upgrade(`/api/ws/${room}?r=tv`, { Authorization: `Bearer ${token}` }));
+function tvRequest(room: string, token: string, query = ""): Promise<Response> {
+  return exports.default.fetch(upgrade(`/api/ws/${room}?r=tv${query}`, { Authorization: `Bearer ${token}` }));
 }
 
 function phoneRequest(room: string): Promise<Response> {
@@ -80,7 +80,16 @@ async function joined(response: Promise<Response>): Promise<Client> {
   return new Client(webSocket!);
 }
 
-const tv = (room: { id: string; token: string }) => joined(tvRequest(room.id, room.token));
+const tv = (room: { id: string; token: string }, query?: string) => joined(tvRequest(room.id, room.token, query));
+
+/** Moves the accept time of the TV socket into the past: the clock of the room cannot be moved. */
+function ageTv(room: string, seconds: number): Promise<void> {
+  return runInDurableObject(stubOf(room), (_, state) => {
+    const socket = state.getWebSockets("tv")[0]!;
+    const peer = socket.deserializeAttachment() as { at: number };
+    socket.serializeAttachment({ ...peer, at: Date.now() - seconds * 1000 });
+  });
+}
 
 /** A phone that already read its hello; the TV, if given, already read the open. */
 async function phone(room: string, expected: { c: number; tv?: Client }): Promise<Client> {
@@ -229,6 +238,55 @@ describe("room", () => {
     screen.send({ c: 1, b: "back" });
     expect(await sender.next()).toEqual({ b: "back" });
     await phone(room.id, { c: 2, tv: screen });
+  });
+
+  it.each([
+    ["no hb", "", 74, 76],
+    ["hb=10", "&hb=10", 24, 26],
+    ["hb=5", "&hb=5", 11, 14],
+    ["hb=60", "&hb=60", 149, 151],
+    ["hb under 5", "&hb=4", 74, 76],
+    ["hb over 60", "&hb=61", 74, 76],
+    ["hb not an integer", "&hb=10.5", 74, 76],
+  ])("with %s drops the TV only after 2.5 silent periods", async (_, query, alive, dead) => {
+    const room = newRoom();
+    const screen = await tv(room, query);
+    await ageTv(room.id, alive);
+    await phone(room.id, { c: 1, tv: screen });
+
+    await ageTv(room.id, dead);
+    await phone(room.id, { c: 2 });
+    expect(await screen.closed).toBe(4002);
+  });
+
+  it("tells a phone of a silent TV on its next frame, and a new TV takes over", async () => {
+    const room = newRoom();
+    const old = await tv(room, "&hb=10");
+    const first = await phone(room.id, { c: 1, tv: old });
+    await evictDurableObject(stubOf(room.id));
+    await ageTv(room.id, 26);
+
+    first.send({ k: "p", b: "lost" });
+    expect(await first.next()).toEqual({ e: "tv", on: false });
+    expect(await old.closed).toBe(4002);
+
+    const screen = await tv(room, "&hb=10");
+    expect(await screen.next()).toEqual({ e: "open", c: 1 });
+    expect(await first.next()).toEqual({ e: "tv", on: true });
+    first.send({ k: "p", b: "again" });
+    expect(await screen.next()).toEqual({ c: 1, k: "p", b: "again" });
+  });
+
+  it("keeps a TV that pinged lately", async () => {
+    const room = newRoom();
+    const screen = await tv(room, "&hb=10");
+    screen.send("ping");
+    expect(await screen.next()).toBe("pong");
+    await ageTv(room.id, 3600);
+
+    const sender = await phone(room.id, { c: 1, tv: screen });
+    sender.send({ k: "p", b: "one" });
+    expect(await screen.next()).toEqual({ c: 1, k: "p", b: "one" });
   });
 
   it("is removed by the alarm only after 30 days without the TV", async () => {

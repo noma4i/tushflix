@@ -7,15 +7,24 @@ const MAX_FRAMES_PER_SECOND = 20;
 const MAX_KEY_ID_LENGTH = 64;
 const ROOM_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const TV_TOKEN = /^Bearer ([A-Za-z0-9_-]{43})$/;
+/** Seconds between TV pings; `hb` in the TV URL names it. */
+const DEFAULT_TV_HEARTBEAT = 30;
+const MIN_TV_HEARTBEAT = 5;
+const MAX_TV_HEARTBEAT = 60;
+const TV_SILENT_PERIODS = 2.5;
 
 const CLOSE_UNSUPPORTED = 1003;
 const CLOSE_POLICY = 1008;
 const CLOSE_TOO_BIG = 1009;
 const CLOSE_TV_REPLACED = 4001;
+const CLOSE_TV_SILENT = 4002;
 const CLOSE_ROOM_REMOVED = 4004;
 
+/** `at` = accept time, `hb` = ping period in seconds. */
+type Tv = { role: "tv"; at: number; hb: number };
+
 /** Lives in the socket attachment, so it survives hibernation. `gone` = the leave was already announced. */
-type Peer = ({ role: "tv" } | { role: "phone"; cid: number }) & { gone?: true };
+type Peer = (Tv | { role: "phone"; cid: number }) & { gone?: true };
 
 type Stored = { token_hash: ArrayBuffer; seen: number; cid: number };
 
@@ -33,12 +42,13 @@ export class Room extends DurableObject<Env> {
   }
 
   override async fetch(request: Request): Promise<Response> {
-    if (new URL(request.url).searchParams.get("r") === "phone") return this.joinPhone();
+    const query = new URL(request.url).searchParams;
+    if (query.get("r") === "phone") return this.joinPhone();
     const token = TV_TOKEN.exec(request.headers.get("Authorization") ?? "")?.[1];
     if (!token) return new Response(null, { status: 403 });
     // The only await before the room is read: everything after it runs without interleaving.
     const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
-    return this.joinTv(hash);
+    return this.joinTv(hash, heartbeat(query.get("hb")));
   }
 
   override async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
@@ -73,7 +83,7 @@ export class Room extends DurableObject<Env> {
     await this.ctx.storage.deleteAll();
   }
 
-  private async joinTv(hash: ArrayBuffer): Promise<Response> {
+  private async joinTv(hash: ArrayBuffer, hb: number): Promise<Response> {
     const room = this.stored();
     if (!room) {
       this.ctx.storage.sql.exec(
@@ -87,7 +97,7 @@ export class Room extends DurableObject<Env> {
       markGone(old);
       old.close(CLOSE_TV_REPLACED, "replaced");
     }
-    const { client, server } = this.accept({ role: "tv" });
+    const { client, server } = this.accept({ role: "tv", at: Date.now(), hb });
     for (const phone of this.live("phone")) {
       send(server, { e: "open", c: cidOf(phone) });
       send(phone, { e: "tv", on: true });
@@ -98,11 +108,12 @@ export class Room extends DurableObject<Env> {
 
   private joinPhone(): Response {
     if (!this.stored()) return new Response(null, { status: 404 });
+    // Before the new phone is accepted: a dead TV is reported to it by `hello` only.
+    const tv = this.answeringTv();
     if (this.live("phone").length >= MAX_PHONES) return new Response(null, { status: 429 });
     // Never reused: a late TV answer for a phone that left must not reach a new one.
     const { cid } = this.ctx.storage.sql.exec<{ cid: number }>("UPDATE room SET cid = cid + 1 RETURNING cid").one();
     const { client, server } = this.accept({ role: "phone", cid });
-    const tv = this.live("tv")[0];
     send(server, { e: "hello", c: cid, tv: tv !== undefined });
     if (tv) send(tv, { e: "open", c: cid });
     return new Response(null, { status: 101, webSocket: client });
@@ -117,9 +128,24 @@ export class Room extends DurableObject<Env> {
 
   /** Forwards only the relay fields; anything else the phone sent stays here. */
   private toTv(cid: number, { k, b }: Record<string, unknown>): void {
-    if (typeof k !== "string" || k.length > MAX_KEY_ID_LENGTH || typeof b !== "string") return;
+    const tv = this.answeringTv();
+    if (!tv || typeof k !== "string" || k.length > MAX_KEY_ID_LENGTH || typeof b !== "string") return;
+    send(tv, { c: cid, k, b });
+  }
+
+  /**
+   * The TV socket, if its pings still arrive. A silent one is closed here, on a phone's join or frame:
+   * the server keeps no timer for it.
+   */
+  private answeringTv(): WebSocket | undefined {
     const tv = this.live("tv")[0];
-    if (tv) send(tv, { c: cid, k, b });
+    if (!tv) return undefined;
+    const { at, hb } = tv.deserializeAttachment() as Tv;
+    const heard = this.ctx.getWebSocketAutoResponseTimestamp(tv)?.getTime() ?? at;
+    if (Date.now() - heard <= hb * TV_SILENT_PERIODS * 1000) return tv;
+    // The leave is announced before `drop` returns; only the removal alarm is moved later.
+    void this.drop(tv, CLOSE_TV_SILENT, "silent");
+    return undefined;
   }
 
   private toPhone({ c, b, h, e }: Record<string, unknown>): void {
@@ -182,6 +208,12 @@ export class Room extends DurableObject<Env> {
       .getWebSockets(role)
       .filter((socket) => socket.readyState === WebSocket.READY_STATE_OPEN && !(socket.deserializeAttachment() as Peer).gone);
   }
+}
+
+/** `hb` of the TV URL: an integer from 5 to 60, anything else is the default. */
+function heartbeat(value: string | null): number {
+  const seconds = Number(value);
+  return Number.isInteger(seconds) && seconds >= MIN_TV_HEARTBEAT && seconds <= MAX_TV_HEARTBEAT ? seconds : DEFAULT_TV_HEARTBEAT;
 }
 
 /** Only for sockets of `live("phone")`. */
