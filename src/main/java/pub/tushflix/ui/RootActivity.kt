@@ -38,6 +38,7 @@ class RootActivity : TushflixActivity() {
     private lateinit var rail: NavRail
     private lateinit var remoteOverlay: RemoteOverlay
     private lateinit var updateWindow: UpdateWindow
+    private lateinit var subscriptionLine: SubscriptionLine
 
     private lateinit var channelVisibility: ChannelVisibility
 
@@ -63,6 +64,7 @@ class RootActivity : TushflixActivity() {
         heroPlot = findViewById(R.id.hero_plot)
         rail = findViewById(R.id.nav_rail)
         rail.bindOverlay(findViewById(R.id.nav_dim), findViewById(R.id.nav_shadow))
+        subscriptionLine = SubscriptionLine(this, findViewById(R.id.subscription_line))
         remoteOverlay = RemoteOverlay(this, rail)
         // The rail is last: the window asks it whether it had the focus.
         updateWindow = UpdateWindow(this, remoteOverlay.isOpen, listOf<ViewGroup>(findViewById(R.id.rows_container), rail)) { railHadFocus ->
@@ -88,6 +90,7 @@ class RootActivity : TushflixActivity() {
     override fun onResume() {
         super.onResume()
         rail.settle()
+        subscriptionLine.onShow()
         refreshWatchingBadge()
         (application as TushflixApp).updates.onReturn()
     }

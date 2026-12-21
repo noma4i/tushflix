@@ -48,6 +48,21 @@
             android:focusable="false"
             android:importantForAccessibility="no"
             android:src="@drawable/brand_tagline" />
+
+        <TextView
+            android:id="@+id/subscription_line"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:focusable="false"
+            android:maxLines="1"
+            android:shadowColor="@color/tushflix_background"
+            android:shadowDy="1"
+            android:shadowRadius="4"
+            android:textColor="@color/tushflix_accent"
+            android:textSize="@dimen/text_meta"
+            android:textStyle="bold"
+            android:visibility="gone" />
     </LinearLayout>
 
     <LinearLayout

@@ -115,6 +115,11 @@
     <string name="settings_sub_active">Подписка активна до %1$s</string>
     <string name="settings_sub_active_plain">Подписка активна</string>
     <string name="settings_sub_none">Без подписки</string>
+    <string name="subscription_days_one">Остался %1$d день</string>
+    <string name="subscription_days_few">Осталось %1$d дня</string>
+    <string name="subscription_days_many">Осталось %1$d дней</string>
+    <string name="subscription_today">Подписка заканчивается сегодня</string>
+    <string name="subscription_ended">Подписка закончилась</string>
     <string name="settings_version">Версия %1$s</string>
     <string name="settings_logout">Выйти из аккаунта</string>
     <string name="settings_on">Вкл</string>
