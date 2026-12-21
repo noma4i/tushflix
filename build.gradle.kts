@@ -155,6 +155,9 @@ dependencies {
     implementation("androidx.tvprovider:tvprovider:1.0.0")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
 
+    // QR of the phone remote (encoder; the tests use its reader).
+    implementation("com.google.zxing:core:3.6.0")
+
     // Testing
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:5.5.0")
