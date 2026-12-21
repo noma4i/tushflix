@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.util.AttributeSet
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -54,6 +55,7 @@ class SeasonActivity : TushflixActivity() {
     private lateinit var infoColumn: InfoColumn
     private var episodeAdapter: EpisodeCardsAdapter? = null
     private var focusedEpisodeId: Int? = null
+    private val chipsLayout by lazy { LinearLayoutManager(this, RecyclerView.HORIZONTAL, false) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,7 +66,7 @@ class SeasonActivity : TushflixActivity() {
         list = findViewById(R.id.screen_list)
         emptyView = findViewById(R.id.screen_empty)
         infoColumn = InfoColumn(this)
-        chips.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
+        chips.layoutManager = chipsLayout
         list.layoutManager = GridLayoutManager(this, GRID_COLUMNS, RecyclerView.VERTICAL, false)
         attachTouchFocusSync(list)
         NavigationDim.attach(list)
@@ -128,7 +130,37 @@ class SeasonActivity : TushflixActivity() {
         chips.adapter = chipsAdapter
         emptyView.fadeVisible(false)
         select(start.first, focusEpisode = start.second)
+        showChip(start.first)
         return true
+    }
+
+    /** Puts the chip of season [index] on the screen with the chip before it. */
+    private fun showChip(index: Int) {
+        val target = chipScrollTarget(index, seasons.size)
+        val offset = if (target == 0) 0 else resources.getDimensionPixelSize(R.dimen.list_fade_edge)
+        chipsLayout.scrollToPositionWithOffset(target, offset)
+    }
+
+    /** UP from the first grid row goes to the selected chip: the focus of a chip selects its season. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+            val card = list.focusedChild
+            if (card != null && list.getChildAdapterPosition(card) in 0 until GRID_COLUMNS) {
+                focusSelectedChip()
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun focusSelectedChip() {
+        val chip = chips.findViewHolderForAdapterPosition(selected)?.itemView
+        if (chip != null) {
+            chip.requestFocus()
+            return
+        }
+        showChip(selected)
+        chips.post { chips.findViewHolderForAdapterPosition(selected)?.itemView?.requestFocus() }
     }
 
     /** Later stored rows: watched and progress state of changed episodes rebinds in place. */
@@ -206,6 +238,10 @@ internal fun pickStartPosition(watched: List<List<Boolean>>): Pair<Int, Int> {
     val next = last + 1
     return if (next < watched.size && watched[next].isNotEmpty()) next to 0 else last to 0
 }
+
+/** First chip the season row shows: the one before [selected], so both are on the screen. */
+internal fun chipScrollTarget(selected: Int, count: Int): Int =
+    (selected - 1).coerceAtMost(count - 1).coerceAtLeast(0)
 
 /**
  * Episode a season row opens at (R3.6): the one after the last watched; nothing watched: the first;
