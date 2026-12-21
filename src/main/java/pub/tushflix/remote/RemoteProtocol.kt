@@ -2,6 +2,7 @@ package pub.tushflix.remote
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 
 /** Messages of protocol v1 (spec 12 P5). A missing value is an absent field, never null or "". */
 internal val RemoteJson = Json {
@@ -28,6 +29,8 @@ data class PhoneMessage(
     val m: String,
     val r: Long? = null,
     val name: String? = null,
+    /** With `pair`: the id this phone holds for this room. Any JSON: a wrong type must not fail the pairing. */
+    val was: JsonElement? = null,
     val src: String? = null,
     val page: Int? = null,
     val q: String? = null,

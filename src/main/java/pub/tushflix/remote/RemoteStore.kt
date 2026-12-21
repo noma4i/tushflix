@@ -41,15 +41,18 @@ class RemoteStore(
         runCatching { Json.decodeFromString(serializer, raw) }.getOrNull()
     }.orEmpty()
 
-    /** Stores a new phone; with [MAX_PHONES] stored the one used longest ago leaves. */
-    fun addPhone(name: String): RemotePhone {
+    /**
+     * Stores a new phone in place of the record [replaces], when that is stored; then with [MAX_PHONES]
+     * stored the one used longest ago leaves. One write.
+     */
+    fun addPhone(name: String, replaces: String? = null): RemotePhone {
         val phone = RemotePhone(
             id = RemoteCrypto.randomId(PHONE_ID_BYTES),
             key = RemoteCrypto.randomId(RemoteCrypto.KEY_BYTES),
             name = name.take(MAX_NAME),
             lastUsed = clock(),
         )
-        val stored = phones()
+        val stored = phones().filterNot { it.id == replaces }
         val kept = stored.sortedByDescending { it.lastUsed }.take(MAX_PHONES - 1).mapTo(HashSet()) { it.id }
         save(stored.filter { it.id in kept } + phone)
         return phone

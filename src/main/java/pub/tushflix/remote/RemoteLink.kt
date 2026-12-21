@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.Request
@@ -167,12 +168,17 @@ class RemoteLink(
     /** Forgets one phone: its open pages are told at once; room, socket and other phones stay. */
     fun forgetPhone(id: String) = post {
         store.removePhone(id)
+        if (dropSessions(id)) publish() else publishPhones()
+    }
+
+    /** The open pages of the forgotten phone [id] are told so; true when there were any. */
+    private fun dropSessions(id: String): Boolean {
         val gone = sessions.filterValues { it.phoneId == id }.keys.toList()
         gone.forEach { cid ->
             send(TvFrame(cid, e = "unknown"))
             sessions.remove(cid)
         }
-        if (gone.isEmpty()) publishPhones() else publish()
+        return gone.isNotEmpty()
     }
 
     private fun post(block: () -> Unit) {
@@ -363,7 +369,10 @@ class RemoteLink(
         if (message.s != session.sid || message.n <= session.received) return
         session.received = message.n
         if (keyId == PAIR) {
-            if (message.m == "pair" && session.phoneId == null) pair(cid, session, message.name.orEmpty())
+            if (message.m == "pair" && session.phoneId == null) {
+                val was = (message.was as? JsonPrimitive)?.takeIf { it.isString }?.content
+                pair(cid, session, message.name.orEmpty(), was)
+            }
             return
         }
         session.phoneId = keyId
@@ -372,8 +381,10 @@ class RemoteLink(
         if (message.m != "pair") answer(cid, session, key, message)
     }
 
-    private fun pair(cid: Int, session: Session, name: String) {
-        val phone = store.addPhone(name)
+    /** [was] is the record this phone replaces; a value that is no stored id changes nothing. */
+    private fun pair(cid: Int, session: Session, name: String, was: String?) {
+        val phone = store.addPhone(name, replaces = was)
+        if (was != null) dropSessions(was)
         session.phoneId = phone.id
         sendBox(cid, session, pairKey, "paired") {
             put("id", phone.id)

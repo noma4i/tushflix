@@ -156,6 +156,41 @@ class RemoteLinkTest {
         assertEquals(1, tv.ready.phones)
     }
 
+    /** Pairs on [cid] with the raw JSON [was]; returns the new id. */
+    private fun Harness.pairAgain(cid: Int, was: String): String {
+        val sid = openPhone(cid)
+        send(cid, "p", pairKey, """{"s":"$sid","n":1,"m":"pair","name":"again","was":$was}""")
+        return answer(pairKey)["id"]!!.jsonPrimitive.content
+    }
+
+    @Test
+    fun `was replaces the record of that phone, tells its open page and keeps the others`() {
+        val tv = Harness().start()
+        val others = (1..7).map { tv.pair(it).first }
+        val old = tv.pair(8).first
+        tv.socket.sent.clear()
+
+        val new = tv.pairAgain(9, "\"$old\"")
+
+        assertEquals(others + new, tv.store.phones().map { it.id })
+        assertTrue(TvFrame(8, e = "unknown") in tv.socket.frames())
+        assertEquals(1, tv.socket.frames().count { it.e != null })
+        assertEquals(others + new, tv.link.phones.value.filter { it.connected }.map { it.id })
+    }
+
+    @Test
+    fun `an unknown or malformed was pairs and removes nothing`() {
+        val tv = Harness().start()
+        val first = tv.pair(1).first
+
+        val added = listOf("\"nobody\"", "5", "null", "{\"id\":\"$first\"}").mapIndexed { index, was ->
+            tv.pairAgain(2 + index, was)
+        }
+
+        assertEquals(listOf(first) + added, tv.store.phones().map { it.id })
+        assertTrue(tv.socket.frames().none { it.e != null })
+    }
+
     @Test
     fun `the list follows open, frame and close and never holds a key`() {
         val tv = Harness().start()
