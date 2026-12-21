@@ -123,7 +123,9 @@ h1 { margin: 0; }
 footer { padding-top: 5rem; padding-bottom: 3rem; }
 footer a { display: inline-block; padding-block: 0.25rem; }
 
-.lost { display: grid; justify-items: center; align-content: center; min-height: 100vh; text-align: center; }
+.lost { display: grid; gap: 1.5rem; justify-items: center; align-content: center; min-height: 100vh; text-align: center; }
+.lost h1 { text-wrap: balance; }
+.lost p { margin: 0; }
 
 @media (min-width: 40rem) {
   .repo { top: 0.75rem; right: 1.25rem; }

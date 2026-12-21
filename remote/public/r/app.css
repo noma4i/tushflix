@@ -29,6 +29,7 @@ button:disabled { opacity: 0.6; }
 }
 
 .bar { display: flex; align-items: center; gap: var(--gap); min-height: 56px; padding-top: env(safe-area-inset-top); }
+.bar:not(:has(.brand)) { margin-bottom: 8px; }
 .brand { height: 28px; margin-right: auto; }
 .bar-title { font-size: 20px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .icon-button { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; }
@@ -99,7 +100,7 @@ button:disabled { opacity: 0.6; }
 .original { color: var(--muted); }
 .facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin-top: 8px; font-size: 14px; }
 .play { width: 100%; max-width: 420px; }
-.plot { margin-top: 20px; max-width: 70ch; white-space: pre-line; }
+.plot { margin: 20px 0 12px; max-width: 70ch; white-space: pre-line; }
 
 #status {
   position: fixed;
@@ -114,8 +115,7 @@ button:disabled { opacity: 0.6; }
   background: var(--bg);
   text-align: center;
 }
-.status-mark { width: 120px; height: 157px; }
-.status-mark.status-scan { width: var(--scan-width); height: var(--scan-height); }
+.status-mark { width: var(--scan-width); height: var(--scan-height); }
 /* The loader takes the box of the scan picture and the empty title keeps 2 lines: scan -> connecting does not jump. */
 .status-loader { width: 128px; height: var(--scan-height); object-fit: contain; }
 #status h1:empty { min-height: 2.8em; }

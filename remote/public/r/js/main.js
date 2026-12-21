@@ -15,13 +15,13 @@ const statusHint = document.getElementById('status-hint');
 const statusMark = document.getElementById('status-mark');
 const statusLoader = document.getElementById('status-loader');
 statusLoader.alt = t.loading;
-const can = ['icons/mark.svg', 'Tushflix'];
+const picture = ['icons/qr-tv.svg', t.scanPicture];
 const screens = {
-  scan: [t.scanTitle, '', 'icons/qr-tv.svg', t.scanPicture],
-  off: [t.offTitle, t.offHint, ...can],
-  lost: [t.lostTitle, t.lostHint, ...can],
-  silent: [t.silentTitle, t.silentHint, ...can],
-  connecting: ['', '', ...can],
+  scan: [t.scanTitle, '', ...picture],
+  off: [t.offTitle, t.offHint, ...picture],
+  lost: [t.lostTitle, t.lostHint, ...picture],
+  silent: [t.silentTitle, t.silentHint, ...picture],
+  connecting: ['', '', ...picture],
 };
 
 let nav;
@@ -33,7 +33,6 @@ function showState(state) {
   app.inert = !ready;
   if (!ready) {
     [statusTitle.textContent, statusHint.textContent, statusMark.src, statusMark.alt] = screens[state];
-    statusMark.classList.toggle('status-scan', state === 'scan');
     statusMark.hidden = state === 'connecting';
     statusLoader.hidden = state !== 'connecting';
     document.activeElement?.blur();

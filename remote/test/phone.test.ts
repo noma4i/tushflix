@@ -38,7 +38,6 @@ function byId(id: string) {
 }
 
 const scanPicture = { src: "icons/qr-tv.svg", alt: t.scanPicture as string };
-const can = { src: "icons/mark.svg", alt: "Tushflix" };
 
 describe("phone page picture", () => {
   beforeAll(async () => {
@@ -52,18 +51,16 @@ describe("phone page picture", () => {
 
   it("shows the TV with the QR code on the first scan screen", () => {
     expect(byId("status-mark")).toMatchObject({ ...scanPicture, hidden: false });
-    expect(byId("status-mark").classList.contains("status-scan")).toBe(true);
   });
 
   it.each([
-    { state: "scan", picture: scanPicture, hidden: false },
-    { state: "connecting", picture: can, hidden: true },
-    { state: "off", picture: can, hidden: false },
-    { state: "lost", picture: can, hidden: false },
-    { state: "silent", picture: can, hidden: false },
-  ])("state $state", ({ state, picture, hidden }) => {
+    { state: "scan", hidden: false },
+    { state: "connecting", hidden: true },
+    { state: "off", hidden: false },
+    { state: "lost", hidden: false },
+    { state: "silent", hidden: false },
+  ])("state $state", ({ state, hidden }) => {
     page.show(state);
-    expect(byId("status-mark")).toMatchObject({ ...picture, hidden });
-    expect(byId("status-mark").classList.contains("status-scan")).toBe(state === "scan");
+    expect(byId("status-mark")).toMatchObject({ ...scanPicture, hidden });
   });
 });
