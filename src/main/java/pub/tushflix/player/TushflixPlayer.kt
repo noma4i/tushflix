@@ -13,6 +13,8 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -89,7 +91,25 @@ class TushflixPlayer(
     private var audioAttributes: AudioAttributes? = null
 
     fun initialize() {
-        val renderers = DefaultRenderersFactory(context)
+        // Own audio sink: decoded multichannel PCM is folded by the app (spec W4.7.12).
+        // Processors do not run for passthrough, so AC3 and EAC3 stay direct.
+        val renderers = object : DefaultRenderersFactory(context) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean,
+            ): AudioSink {
+                val fold = StereoFoldProcessor(
+                    shouldFold = { foldForCurrentOutput(context) },
+                    log = { android.util.Log.i(TAG, it) },
+                )
+                return DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(enableFloatOutput)
+                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                    .setAudioProcessors(arrayOf(fold))
+                    .build()
+            }
+        }
         renderers.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
         renderers.setEnableDecoderFallback(false)
 
