@@ -26,6 +26,13 @@
         android:name="android.hardware.touchscreen"
         android:required="false" />
 
+    <!-- Whether the launcher has the "show this channel" dialog -->
+    <queries>
+        <intent>
+            <action android:name="android.media.tv.action.REQUEST_CHANNEL_BROWSABLE" />
+        </intent>
+    </queries>
+
     <application
         android:name=".TushflixApp"
         android:allowBackup="true"
@@ -173,6 +180,9 @@
             <intent-filter>
                 <action android:name="android.media.tv.action.INITIALIZE_PROGRAMS" />
                 <action android:name="android.media.tv.action.PREVIEW_PROGRAM_ADDED_TO_WATCH_NEXT" />
+                <action android:name="android.media.tv.action.WATCH_NEXT_PROGRAM_BROWSABLE_DISABLED" />
+                <action android:name="android.media.tv.action.PREVIEW_PROGRAM_BROWSABLE_DISABLED" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </receiver>
 

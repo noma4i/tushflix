@@ -79,7 +79,7 @@ class TushflixApp : Application() {
         apiClient.setAuthToken(authRepository.getAccessToken())
         HomeChannelsWorker.schedule(this)
         appScope.launch {
-            HomeChannelsSync.publish(this@TushflixApp, requestBrowsable = true)
+            HomeChannelsSync.publish(this@TushflixApp)
         }
         Prefetch.start(this)
         watchBackgroundReturn()

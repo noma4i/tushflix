@@ -112,7 +112,7 @@ object Prefetch {
             step(catalogKey(source)) { syncCatalog(app, source, Ttl.START_WINDOW) }
         }
         userSteps.forEach { (name, block) -> step(name) { block(app) } }
-        HomeChannelsSync.publish(app)
+        HomeChannelsSync.refreshAndPublish(app)
     }
 
     /** Step names of [runAll] in run order: the home feeds, the library sections, then the user lists. */

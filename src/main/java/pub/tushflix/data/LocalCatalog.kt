@@ -37,6 +37,9 @@ object Ttl {
 
     /** kino.pub stream URL tokens expire 24 h after the item fetch; playback needs a row fetched within 12 h. */
     const val STREAM_URLS = 12 * HOUR
+
+    /** Home screen trailers need a detail younger than 12 h; the 3 h job refetches before it gets there. */
+    const val TRAILER = 9 * HOUR
     const val BOOKMARKS = 2 * MINUTE
     const val WATCHING = 15 * MINUTE
     const val CATALOG = 15 * MINUTE

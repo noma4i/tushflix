@@ -12,6 +12,16 @@ import pub.tushflix.TushflixApp
 import pub.tushflix.auth.SessionState
 import pub.tushflix.databinding.ActivityLaunchBinding
 
+/** A `tushflix://item/<id>` link; [playMediaId] set = play that media at once (`?play=<mediaId>`). */
+internal data class ItemLink(val itemId: Int, val playMediaId: Int?)
+
+/** Null = not an item link: a normal launch. */
+internal fun itemLink(scheme: String?, host: String?, lastSegment: String?, play: String?): ItemLink? {
+    if (scheme != "tushflix" || host != "item") return null
+    val itemId = lastSegment?.toIntOrNull()?.takeIf { it > 0 } ?: return null
+    return ItemLink(itemId, play?.toIntOrNull()?.takeIf { it >= 0 })
+}
+
 /**
  * Launcher activity (singleTop, exported). Shows the logo, then after
  * [SPLASH_MIN_MS] renews the session and navigates: needs activation -> ActivateActivity,
@@ -46,25 +56,24 @@ class LaunchActivity : androidx.appcompat.app.AppCompatActivity() {
             startActivity(Intent(this, ActivateActivity::class.java))
         } else {
             app.startSession()
-            val itemId = linkedItemId()
+            val data = intent?.data
+            val link = itemLink(data?.scheme, data?.host, data?.lastPathSegment, data?.getQueryParameter("play"))
             val root = Intent(this, RootActivity::class.java)
-            if (itemId == null) {
+            if (link == null) {
                 startActivity(root)
             } else {
-                // Task stack: RootActivity at the bottom, InfoActivity on top.
-                startActivities(
-                    arrayOf(root, Intent(this, InfoActivity::class.java).putExtra("item_id", itemId)),
-                )
+                // Task stack: RootActivity at the bottom, InfoActivity on it; a play link adds the player,
+                // so BACK from the player is the item page.
+                val stack = mutableListOf(root, Intent(this, InfoActivity::class.java).putExtra("item_id", link.itemId))
+                link.playMediaId?.let { mediaId ->
+                    stack += Intent(this, PlayerActivity::class.java)
+                        .putExtra("item_id", link.itemId)
+                        .putExtra("video_id", mediaId)
+                }
+                startActivities(stack.toTypedArray())
             }
         }
         finish()
-    }
-
-    /** Item id from a `tushflix://item/<id>` link, or null for a normal launch. */
-    private fun linkedItemId(): Int? {
-        val data = intent?.data ?: return null
-        if (data.scheme != "tushflix" || data.host != "item") return null
-        return data.lastPathSegment?.toIntOrNull()?.takeIf { it > 0 }
     }
 
     override fun onNewIntent(intent: Intent) {

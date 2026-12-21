@@ -25,6 +25,7 @@ class HomeChannelsWorker(
             SessionState.Valid -> {
                 app.apiClient.setAuthToken(app.authRepository.getAccessToken())
                 HomeChannelsSync.refreshAndPublish(app)
+                HomeChannelsSync.refreshDetails(app)
                 Result.success()
             }
             SessionState.Offline -> Result.retry()
@@ -34,15 +35,15 @@ class HomeChannelsWorker(
 
     companion object {
         private const val UNIQUE_NAME = "tvhome_sync"
-        private const val PERIOD_HOURS = 6L
+        private const val PERIOD_HOURS = 3L
 
-        /** Unique periodic work, network required. KEEP leaves a scheduled job as it is. */
+        /** Unique periodic work, network required. UPDATE changes the period of an older scheduled job. */
         fun schedule(context: Context) {
             val request = PeriodicWorkRequestBuilder<HomeChannelsWorker>(PERIOD_HOURS, TimeUnit.HOURS)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build()
             WorkManager.getInstance(context)
-                .enqueueUniquePeriodicWork(UNIQUE_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+                .enqueueUniquePeriodicWork(UNIQUE_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
         }
     }
 }
