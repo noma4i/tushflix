@@ -259,7 +259,10 @@ export class Link {
     this.#received = 0;
     if (!this.#code) return this.#becomeReady();
     this.#setState('connecting');
-    this.#post({ m: 'pair', name: this.#deps.name });
+    // An identity of this room is this phone's older record: the TV replaces it.
+    const held = this.#deps.store.load();
+    const was = held?.room === this.#code.room ? { was: held.id } : {};
+    this.#post({ m: 'pair', name: this.#deps.name, ...was });
     this.#pairTimer = setTimeout(() => this.#pairingFailed(), PAIR_TIMEOUT);
   }
 

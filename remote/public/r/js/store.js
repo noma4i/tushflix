@@ -73,8 +73,11 @@ export function createStore(storage) {
       copy(() => storage.setItem(KEY, JSON.stringify(pairing)));
     },
     clear() {
+      const gone = held;
       held = null;
-      copy(() => storage.removeItem(KEY));
+      // Another tab of this browser may have stored a newer identity since: that one stays.
+      const stored = saved();
+      if (stored?.id === gone?.id && stored?.room === gone?.room) copy(() => storage.removeItem(KEY));
     },
   };
 }
