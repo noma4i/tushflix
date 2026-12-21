@@ -1,4 +1,4 @@
-# Tushflix
+# Tushflix — Кинопаб для Android TV и Google TV
 
 <p align="center"><img src="design/brand/tushflix-logo-readme.png" width="380" alt="Tushflix — место, где тушат сериалы"></p>
 
@@ -284,7 +284,7 @@ Tushflix хранит всё у себя: ряды, карточки, серии
 Мы проверяем приложение на Sony BRAVIA с Android 12. Один файл APK
 подходит и для 32-битных, и для 64-битных устройств.
 
-## Как установить
+## Как установить Кинопаб на телевизор
 
 1. Скачай `tushflix-<версия>.apk` из раздела
    [Releases](https://github.com/noma4i/tushflix/releases).
