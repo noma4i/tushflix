@@ -41,7 +41,7 @@ internal class EpisodeInfoColumn(activity: FragmentActivity) {
         create(inflater, SUBTITLE_TAGS) { res.getString(R.string.episode_subs_more, it) }
     }
 
-    private val badgeBackground = ContextCompat.getColor(activity, R.color.meta_badge_bg)
+    private val badgeBackground = ContextCompat.getColor(activity, R.color.tushflix_card_bg)
     private val watchedBackground = ContextCompat.getColor(activity, R.color.tushflix_accent)
 
     fun bind(info: EpisodeInfo) {
@@ -49,6 +49,7 @@ internal class EpisodeInfoColumn(activity: FragmentActivity) {
         title.text = info.title
         title.isVisible = info.title.isNotBlank()
         length.bind(info.length?.let(::lengthText), icon = true)
+        length.view.backgroundTintList = ColorStateList.valueOf(badgeBackground)
         bindState(info)
         badges.isVisible = info.length != null || info.watched || info.timeText != null
         progress.progress = info.percent
