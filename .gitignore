@@ -5,6 +5,7 @@ build/
 local.properties
 secrets.properties
 keystore.properties
+deploy.properties
 *.keystore
 obfuscation.map
 .DS_Store

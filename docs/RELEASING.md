@@ -1,35 +1,37 @@
 # Releasing
 
-Releases run from a local script. No GitHub Actions publish a release. Tags are `x.y.z` without `v`.
+Releases run from local scripts. No GitHub Actions publish a release. Tags are `x.y.z` without `v`.
 One universal release APK (armeabi-v7a + arm64-v8a) and one debug APK. No per-ABI APKs.
 
-## Before the release
+## Release
 
-1. Set `versionName` to `x.y.z` and `versionCode` to `major*10000 + minor*100 + patch` in `build.gradle.kts`. Example: 1.0.0 = 10000.
-2. Add `## x.y.z - YYYY-MM-DD` to `CHANGELOG.md` with `### Added`, `### Changed` or `### Fixed` lists.
-3. Commit both with the message `Release x.y.z`. The range since the previous tag holds exactly one such commit.
-4. Check out `master` with a clean tree.
-
-## Prepare
+Write the changes under `## Unreleased` in `CHANGELOG.md` and commit. Check out `master` with a clean tree.
 
 ```bash
 make release VERSION=x.y.z
-```
-
-`scripts/release.sh x.y.z --prepare` checks the version, the clean tree, the `master` branch, the `CHANGELOG.md` heading and the `Release x.y.z` commit.
-It runs `./gradlew clean testDebugUnitTest assembleRelease assembleDebug` through `build-slot`.
-It verifies the release APK certificate with `apksigner` against the `keystore.properties` alias certificate.
-It writes `target/release-x.y.z/` with `tushflix-x.y.z.apk`, `tushflix-x.y.z-debug.apk`, `SHA256SUMS` and `NOTES.md` (the `CHANGELOG.md` section).
-
-## Publish
-
-```bash
+# device check of the APK in target/release-x.y.z/
 make release-publish VERSION=x.y.z
 ```
 
-`scripts/release.sh x.y.z --publish` needs the prepared stage and checks `SHA256SUMS`.
-It creates the annotated tag `x.y.z` (`Tushflix x.y.z`), pushes the tag and runs `gh release create` with both APKs and `SHA256SUMS`.
+`make release` (`scripts/release.sh x.y.z --prepare`):
 
-## Local files
+- When `versionName` differs, commits `Release x.y.z`: `versionName`, `versionCode` (`major*10000 + minor*100 + patch`), the `CHANGELOG.md` heading with the date, the version and APK link in `remote/public/index.html`. `x.y.z` must be greater than the last tag.
+- Runs `./gradlew clean testDebugUnitTest assembleRelease assembleDebug` through `build-slot`. A rerun after a failed build uses the existing commit.
+- Verifies the release APK certificate with `apksigner` against the `keystore.properties` alias.
+- Writes `target/release-x.y.z/`: both APKs, `SHA256SUMS`, `NOTES.md`, `COMMIT`.
 
-`keystore.properties` (keys `storeFile`, `storePassword`, `keyAlias`, `keyPassword`) and `secrets.properties` stay local and gitignored.
+`make release-publish` (`--publish`) needs `HEAD` at the commit of the stage. It pushes `master`, tags, creates the GitHub release with both APKs and `SHA256SUMS`, deploys the site and checks that the live page shows `x.y.z`.
+Each step skips itself when done: run it again to finish an interrupted publish.
+
+## Site without a release
+
+```bash
+make site
+```
+
+`scripts/site.sh` deploys `remote/` with wrangler. It needs a clean `remote/` and a published GitHub release for the version on the page.
+
+## Local files (gitignored)
+
+- `keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) and `secrets.properties`.
+- `deploy.properties`, from `deploy.properties.example`. The Cloudflare key and e-mail come from the 1Password item at deploy time (fields `credential`, `notesPlain`).
