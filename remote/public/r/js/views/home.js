@@ -1,11 +1,11 @@
 import t from '../config/locales/ru.js';
-import { button, el, icon, loadInto } from './dom.js';
+import { button, el, emptyState, icon, loadInto } from './dom.js';
 import { pagedGrid } from './grid.js';
 
 function folders(link, nav) {
   const box = el('div');
   const load = loadInto(box, () => link.request('bookmarks'), (data) => {
-    if (!data.folders.length) return box.append(el('p', 'note', t.bookmarksEmpty));
+    if (!data.folders.length) return box.append(emptyState(t.bookmarksEmpty));
     const list = el('ul', 'rows');
     for (const folder of data.folders) {
       const row = button('row', undefined, () => nav.go({ v: 'folder', id: folder.id, title: folder.t }));

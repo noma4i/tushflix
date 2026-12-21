@@ -38,10 +38,21 @@ export function backButton(nav) {
   return node;
 }
 
-export function failure(retry) {
+/** The block in place of content: a picture and the line that says the same. */
+function note(picture, ...content) {
   const node = el('div', 'note');
-  node.append(el('p', '', t.loadFailed), button('button', t.retry, retry));
+  if (picture) node.append(icon(picture, 'note-picture'));
+  node.append(...content);
   return node;
+}
+
+export function emptyState(text) {
+  return note('empty-search', el('p', '', text));
+}
+
+/** Under cards that are already shown the picture is left out. */
+export function failure(retry, { picture = true } = {}) {
+  return note(picture && '500', el('p', '', t.loadFailed), button('button', t.retry, retry));
 }
 
 /** Fills the box from one request; resume() repeats a failed request. */

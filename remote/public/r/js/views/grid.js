@@ -1,5 +1,5 @@
 import t from '../config/locales/ru.js';
-import { button, el, failure, image } from './dom.js';
+import { button, el, emptyState, failure, image } from './dom.js';
 
 function card(item, onOpen) {
   const node = button('card', undefined, () => onOpen(item));
@@ -39,10 +39,10 @@ export function pagedGrid({ load, onOpen, emptyText }) {
       page += 1;
       done = !data.more;
       tail.replaceChildren();
-      if (done && !seen.size) tail.append(el('p', 'note', emptyText));
+      if (done && !seen.size) tail.append(emptyState(emptyText));
     } catch {
       failed = true;
-      tail.replaceChildren(failure(resume));
+      tail.replaceChildren(failure(resume, { picture: !seen.size }));
     }
     busy = false;
     if (!done && !failed) {

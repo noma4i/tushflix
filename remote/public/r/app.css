@@ -103,6 +103,8 @@ button:disabled { opacity: 0.6; }
 .play { width: 100%; max-width: 420px; }
 .plot { margin: 20px 0 12px; max-width: 70ch; white-space: pre-line; }
 
+.note-picture { display: block; width: min(160px, 70%); height: 160px; margin: 0 auto 8px; object-fit: contain; }
+
 #status {
   position: fixed;
   inset: 0;
