@@ -1,0 +1,77 @@
+package pub.tushflix.ui
+
+import androidx.media3.common.Player
+
+/** Reserve ahead below which a falling reserve counts, and how long it must fall (W4.7.14 a). */
+private const val LOW_RESERVE_MS = 30_000L
+private const val FALLING_MS = 5_000L
+
+/** A wait for data this long after the first picture counts (W4.7.14 b). */
+private const val WAITING_MS = 1_000L
+
+/** The sign stays this long after the last slow sample, so it does not flicker. */
+private const val HOLD_MS = 3_000L
+
+/** The buffered position may stop a little short of the duration when the film is loaded to its end. */
+private const val END_SLACK_MS = 1_000L
+
+/**
+ * The player at one moment. [playbackState] is a `Player.STATE_*` value, [firstPictureShown] the first
+ * READY of the media, [epoch] changes with every new media and every seek.
+ */
+internal data class NetworkSlowSample(
+    val elapsedMs: Long,
+    val playbackState: Int,
+    val playWhenReady: Boolean,
+    val isLoading: Boolean,
+    val positionMs: Long,
+    val bufferedMs: Long,
+    val durationMs: Long,
+    val firstPictureShown: Boolean,
+    val waitingForNetwork: Boolean,
+    val countdownActive: Boolean,
+    val epoch: Int,
+) {
+    val reserveMs: Long get() = bufferedMs - positionMs
+    val loadingWhilePlaying: Boolean get() = playbackState == Player.STATE_READY && isLoading
+    val restLoaded: Boolean get() = durationMs > 0 && bufferedMs >= durationMs - END_SLACK_MS
+}
+
+/** W4.7.14: decides from one sample per second whether the slow network sign is up. */
+internal class NetworkSlowMonitor {
+    private var previous: NetworkSlowSample? = null
+    private var fallingSinceMs: Long? = null
+    private var waitingSinceMs: Long? = null
+    private var slowAtMs: Long? = null
+
+    fun reset() {
+        previous = null
+        fallingSinceMs = null
+        waitingSinceMs = null
+        slowAtMs = null
+    }
+
+    /** True while the sign is up. */
+    fun update(sample: NetworkSlowSample): Boolean {
+        if (previous?.epoch != sample.epoch) reset()
+        val never = !sample.firstPictureShown || !sample.playWhenReady || sample.countdownActive || sample.restLoaded
+        if (never) {
+            reset()
+            return false
+        }
+        val now = sample.elapsedMs
+        val before = previous
+        val falling = before != null && before.loadingWhilePlaying && sample.loadingWhilePlaying &&
+            sample.reserveMs < before.reserveMs
+        fallingSinceMs = if (falling) fallingSinceMs ?: before?.elapsedMs else null
+        waitingSinceMs = if (sample.playbackState == Player.STATE_BUFFERING) waitingSinceMs ?: now else null
+        previous = sample
+
+        val runsOut = sample.reserveMs < LOW_RESERVE_MS && lasted(fallingSinceMs, now, FALLING_MS)
+        if (sample.waitingForNetwork || lasted(waitingSinceMs, now, WAITING_MS) || runsOut) slowAtMs = now
+        return slowAtMs?.let { now - it < HOLD_MS } == true
+    }
+
+    private fun lasted(sinceMs: Long?, now: Long, durationMs: Long): Boolean =
+        sinceMs != null && now - sinceMs >= durationMs
+}

@@ -151,6 +151,9 @@ class PlayerActivity : TushflixActivity() {
     private var controllerShown = false
     private val startOverlay = StartOverlay()
 
+    /** A new media or a seek: the slow network measure starts anew (W4.7.14). */
+    private var mediaEpoch = 0
+
     /** W4.7.13: the latest stored row of the item, the gate to the next episode and the picks it keeps. */
     private var loadedItem: Item? = null
     /** When the stream URLs of [loadedItem] were fetched; a progress mark later zeroes the row's time. */
@@ -488,6 +491,7 @@ class PlayerActivity : TushflixActivity() {
     private fun holdOverlay() {
         applySeek(seekHold.cancel())
         startOverlay.reset()
+        mediaEpoch++
         binding.playerView.controllerAutoShow = false
         binding.playerView.useController = false
     }
@@ -527,6 +531,11 @@ class PlayerActivity : TushflixActivity() {
         val can = loaderView.can
         if (!run) can.pauseAnimation() else if (!can.isAnimating) can.playAnimation()
     }
+
+    /** Null while no media is open. */
+    private fun slowSample(): NetworkSlowSample? = player?.getPlayer()?.takeIf { it.mediaItemCount > 0 }?.networkSlowSample(
+        SystemClock.elapsedRealtime(), startOverlay.allowed(), waitingForNetwork, countdown.active, mediaEpoch,
+    )
 
     /** Small centered text shown while the player waits for the network; always on top of the video. */
     private fun setUpOfflineNotice() {
@@ -590,6 +599,7 @@ class PlayerActivity : TushflixActivity() {
         releaseJob = null
         registerNetworkCallback()
         HomeChannelsSync.videoOnScreen = true
+        binding.networkSlowSign.start(::slowSample)
         if (!stopped) return
         stopped = false
         syncLoader()
@@ -612,6 +622,7 @@ class PlayerActivity : TushflixActivity() {
         applySeek(seekHold.cancel())
         HomeChannelsSync.videoOnScreen = false
         syncLoader()
+        binding.networkSlowSign.stop()
         unregisterNetworkCallback()
         stopCountdown()
         // The next episode has not reached the player yet: a stopped screen starts nothing, onStart builds anew.
@@ -784,6 +795,9 @@ class PlayerActivity : TushflixActivity() {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_READY) releaseOverlay()
                 syncLoader()
+            }
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) mediaEpoch++
             }
             override fun onTracksChanged(tracks: Tracks) {
                 applyPicks(p)
