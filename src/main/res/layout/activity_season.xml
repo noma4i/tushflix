@@ -72,83 +72,13 @@
             android:baselineAligned="false"
             android:orientation="horizontal">
 
-            <LinearLayout
+            <include
                 android:id="@+id/episode_info"
+                layout="@layout/view_episode_info"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_marginEnd="@dimen/space_lg"
-                android:layout_weight="36"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/episode_info_label"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textColor="@color/tushflix_text_muted"
-                    android:textSize="15sp" />
-
-                <TextView
-                    android:id="@+id/episode_info_title"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_sm"
-                    android:ellipsize="end"
-                    android:maxLines="3"
-                    android:textColor="@color/tushflix_text"
-                    android:textSize="28sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/episode_info_duration"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_md"
-                    android:textColor="@color/tushflix_text"
-                    android:textSize="@dimen/text_meta" />
-
-                <TextView
-                    android:id="@+id/episode_info_watch"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_sm"
-                    android:textColor="@color/tushflix_text"
-                    android:textSize="@dimen/text_meta" />
-
-                <ProgressBar
-                    android:id="@+id/episode_info_progress"
-                    style="?android:attr/progressBarStyleHorizontal"
-                    android:layout_width="match_parent"
-                    android:layout_height="4dp"
-                    android:layout_marginTop="@dimen/space_xs"
-                    android:max="100"
-                    android:progressBackgroundTint="@color/tushflix_chip_bg"
-                    android:progressTint="@color/tushflix_accent"
-                    android:visibility="gone" />
-
-                <TextView
-                    android:id="@+id/episode_info_audio"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_md"
-                    android:textColor="@color/tushflix_text_muted"
-                    android:textSize="@dimen/text_meta" />
-
-                <TextView
-                    android:id="@+id/episode_info_subs"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_sm"
-                    android:textColor="@color/tushflix_text_muted"
-                    android:textSize="@dimen/text_meta" />
-
-                <TextView
-                    android:id="@+id/episode_info_quality"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_sm"
-                    android:textColor="@color/tushflix_text_muted"
-                    android:textSize="@dimen/text_meta" />
-            </LinearLayout>
+                android:layout_weight="36" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/screen_list"

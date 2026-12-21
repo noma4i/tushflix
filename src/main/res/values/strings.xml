@@ -186,8 +186,13 @@
     <string name="episode_info_label">Сезон %1$d · Серия %2$d</string>
     <string name="episode_watched">Просмотрено</string>
     <string name="episode_progress_text">%1$s из %2$s</string>
-    <string name="episode_info_audio">Звук:\n%1$s</string>
-    <string name="episode_info_subs">Субтитры: %1$s</string>
+    <string name="episode_info_audio">Звук</string>
+    <string name="episode_info_subs">Субтитры</string>
+    <string name="episode_audio_more">ещё %1$d</string>
+    <string name="episode_subs_more">+%1$d</string>
+    <string name="duration_minutes">%1$d мин</string>
+    <string name="duration_hours">%1$d ч</string>
+    <string name="duration_hours_minutes">%1$d ч %2$d мин</string>
     <string name="episodes_empty">Эпизодов нет</string>
     <string name="similar_title">Похожие</string>
     <string name="episodes_section">Серии</string>

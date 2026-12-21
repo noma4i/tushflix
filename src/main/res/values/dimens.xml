@@ -81,6 +81,11 @@
     <dimen name="component_row_min_height">64dp</dimen>
     <dimen name="component_row_icon">24dp</dimen>
 
+    <!-- Info column of the seasons screen (spec 07 W4.8.2). -->
+    <dimen name="episode_info_block_gap">12dp</dimen>
+    <dimen name="episode_info_badge_height">28dp</dimen>
+    <dimen name="episode_info_header_icon">14dp</dimen>
+
     <!-- On/off switch (spec 07 R1.2a). -->
     <dimen name="switch_width">44dp</dimen>
     <dimen name="switch_height">26dp</dimen>

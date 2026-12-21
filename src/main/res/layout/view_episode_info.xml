@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Focused-episode column of the seasons screen (spec 07 W4.8.2). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/episode_info_label"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="@color/tushflix_text_muted"
+        android:textSize="15sp" />
+
+    <TextView
+        android:id="@+id/episode_info_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_xs"
+        android:ellipsize="end"
+        android:maxLines="3"
+        android:textColor="@color/tushflix_text"
+        android:textSize="28sp"
+        android:textStyle="bold" />
+
+    <LinearLayout
+        android:id="@+id/episode_info_badges"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/episode_info_block_gap"
+        android:orientation="horizontal">
+
+        <include
+            android:id="@+id/episode_info_length"
+            layout="@layout/component_meta_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/episode_info_badge_height"
+            android:layout_marginEnd="@dimen/space_sm" />
+
+        <include
+            android:id="@+id/episode_info_watch"
+            layout="@layout/component_meta_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/episode_info_badge_height" />
+    </LinearLayout>
+
+    <ProgressBar
+        android:id="@+id/episode_info_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:layout_marginTop="@dimen/space_sm"
+        android:max="100"
+        android:progressBackgroundTint="@color/tushflix_chip_bg"
+        android:progressTint="@color/tushflix_accent"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/episode_info_audio"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/episode_info_block_gap"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="@dimen/episode_info_header_icon"
+                android:layout_height="@dimen/episode_info_header_icon"
+                android:layout_marginEnd="@dimen/space_xs"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_track_audio"
+                android:tint="@color/tushflix_text_muted" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/episode_info_audio"
+                android:textColor="@color/tushflix_text_muted"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/episode_info_audio_lines"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+        <TextView
+            android:id="@+id/episode_info_audio_more"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_xs"
+            android:textColor="@color/tushflix_text_muted"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/episode_info_subs"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/episode_info_block_gap"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="@dimen/episode_info_header_icon"
+                android:layout_height="@dimen/episode_info_header_icon"
+                android:layout_marginEnd="@dimen/space_xs"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_track_subtitles"
+                android:tint="@color/tushflix_text_muted" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/episode_info_subs"
+                android:textColor="@color/tushflix_text_muted"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <pub.tushflix.ui.TagLine
+            android:id="@+id/episode_info_subs_tags"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_xs" />
+    </LinearLayout>
+</LinearLayout>
