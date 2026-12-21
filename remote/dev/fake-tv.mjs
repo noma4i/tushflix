@@ -1,7 +1,10 @@
-// TV side of protocol v1 with sample data: node remote/dev/fake-tv.mjs [host:port]  (default localhost:8787)
+// TV side of protocol v1 with sample data: node remote/dev/fake-tv.mjs [host:port] [mode]  (default localhost:8787)
+// Modes show the states of the page: empty = nothing in any list, fail = every request fails,
+// fail-more = lists fail after their first page, unknown = the paired phone is told it was removed.
 import { open, seal, toBase64Url } from '../public/r/js/crypto.js';
 
 const host = process.argv[2] ?? 'localhost:8787';
+const mode = process.argv[3];
 const random = (bytes) => toBase64Url(crypto.getRandomValues(new Uint8Array(bytes)));
 const room = random(16);
 const token = random(32);
@@ -60,6 +63,9 @@ const answers = {
   },
 };
 
+const nothing = () => ({ items: [], more: false });
+const emptyAnswers = { list: nothing(), search: nothing(), bookmarks: { folders: [] } };
+
 const socket = new WebSocket(`ws://${host}/api/ws/${room}?r=tv`, { headers: { Authorization: `Bearer ${token}` } });
 let queue = Promise.resolve();
 
@@ -82,7 +88,7 @@ async function receive({ e, c, k, b }) {
   }
   const session = sessions.get(c);
   if (!session) return;
-  const key = k === 'p' ? pairKey : phones.get(k);
+  const key = k === 'p' ? pairKey : mode !== 'unknown' && phones.get(k);
   if (!key) {
     socket.send(JSON.stringify({ c, e: 'unknown' }));
     return;
@@ -100,8 +106,9 @@ async function receive({ e, c, k, b }) {
     process.stdout.write(`paired ${message.name}\n`);
     return;
   }
-  const data = answers[message.m]?.(message);
-  await reply(c, data ? { m: 'ok', r: message.r, d: data } : { m: 'err', r: message.r, code: 'not_found' });
+  const failed = mode === 'fail' || (mode === 'fail-more' && message.page > 1);
+  const data = failed ? undefined : (mode === 'empty' && emptyAnswers[message.m]) || answers[message.m]?.(message);
+  await reply(c, data ? { m: 'ok', r: message.r, d: data } : { m: 'err', r: message.r, code: failed ? 'failed' : 'not_found' });
 }
 
 socket.onopen = () => process.stdout.write(`http://${host}/r/#${room}.${pairKey}\n`);
