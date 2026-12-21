@@ -27,6 +27,15 @@
         <item name="backgroundTint">@color/button_bg_secondary</item>
     </style>
 
+    <!-- Dialog button bar: the bar itself puts no gap between the buttons. -->
+    <style name="Widget.Tushflix.Button.Primary.Dialog">
+        <item name="android:layout_marginStart">@dimen/space_sm</item>
+    </style>
+
+    <style name="Widget.Tushflix.Button.Secondary.Dialog">
+        <item name="android:layout_marginStart">@dimen/space_sm</item>
+    </style>
+
     <!-- AlertDialog (W4.1): card_bg panel, 16 dp corners, custom item layouts, themed buttons. -->
     <style name="Theme.Tushflix.Dialog" parent="Theme.MaterialComponents.Dialog.Alert">
         <item name="colorPrimary">@color/tushflix_accent</item>
@@ -37,9 +46,9 @@
         <item name="android:textColorPrimary">@color/tushflix_text</item>
         <item name="android:textColorSecondary">@color/tushflix_text_muted</item>
         <item name="android:windowTitleStyle">@style/Widget.Tushflix.DialogTitle</item>
-        <item name="buttonBarPositiveButtonStyle">@style/Widget.Tushflix.Button.Primary</item>
-        <item name="buttonBarNegativeButtonStyle">@style/Widget.Tushflix.Button.Secondary</item>
-        <item name="buttonBarNeutralButtonStyle">@style/Widget.Tushflix.Button.Secondary</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.Tushflix.Button.Primary.Dialog</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.Tushflix.Button.Secondary.Dialog</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Widget.Tushflix.Button.Secondary.Dialog</item>
     </style>
 
     <!-- Search field overlay: no teal; cursor, composing underline and handles are white. -->
