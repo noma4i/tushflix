@@ -39,13 +39,12 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
 
-        <!-- 180dp disc minus 26dp padding = 128dp animation; its 200x192 canvas stays inside the circle. -->
+        <!-- The drawing fills radius 66 of the 200x192 canvas, so the empty canvas corners may cross the disc edge. -->
         <com.airbnb.lottie.LottieAnimationView
             android:id="@id/exo_buffering"
-            android:layout_width="180dp"
-            android:layout_height="180dp"
+            android:layout_width="144dp"
+            android:layout_height="144dp"
             android:layout_gravity="center"
-            android:padding="26dp"
             android:background="@drawable/player_buffering_bg"
             app:lottie_rawRes="@raw/tushflix_loading"
             app:lottie_loop="true"
