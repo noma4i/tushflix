@@ -1,5 +1,6 @@
 package pub.tushflix.ui
 
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.net.ConnectivityManager
 import android.net.Network
@@ -155,6 +156,25 @@ class PlayerActivity : TushflixActivity() {
         setUpOfflineNotice()
         binding.playerView.controllerShowTimeoutMs = CONTROLLER_TIMEOUT_MS
 
+        createPlayer()
+        startSource()
+    }
+
+    /**
+     * singleTop: a start on top of a running player (phone remote) replaces its source. The old player
+     * reports its position and is released first, so one player exists at a time.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        player?.pause()
+        releasePlayer()
+        rememberedPositionMs = null
+        playWhenReadyAtStop = null
+        waitingForNetwork = false
+        offlineView.visibility = View.GONE
+        // A stopped screen builds the new player in onStart.
+        if (stopped) return
         createPlayer()
         startSource()
     }

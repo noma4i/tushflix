@@ -27,6 +27,8 @@ import pub.tushflix.data.TokenStore
 import pub.tushflix.data.shouldPrefetchOnStart
 import pub.tushflix.media.Images
 import pub.tushflix.media.MediaLayerSetup
+import pub.tushflix.remote.RemoteLink
+import pub.tushflix.remote.startRemote
 import pub.tushflix.tvhome.HomeChannelsSync
 import pub.tushflix.tvhome.HomeChannelsWorker
 
@@ -45,6 +47,10 @@ class TushflixApp : Application() {
 
     val localCatalog: LocalCatalog by lazy { LocalCatalog(ApiClient.json) }
 
+    /** The phone remote, spec 12. */
+    lateinit var remote: RemoteLink
+        private set
+
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val sessionStarted = AtomicBoolean(false)
 
@@ -60,6 +66,7 @@ class TushflixApp : Application() {
         authRepository = AuthRepository(TokenStore(this), apiClient.auth)
         apiClient.setSessionHandler(SessionGuard(authRepository, ::openActivation))
         if (authRepository.isTokenValid()) startSession()
+        remote = startRemote(this)
     }
 
     /**

@@ -38,6 +38,13 @@ import pub.tushflix.ui.components.PillStyle
 import pub.tushflix.ui.components.PosterCard
 import pub.tushflix.ui.components.PosterCardModel
 
+/** The fields of a stored history row that the tabs read. */
+internal val HISTORY_FIELDS = HistoryFields<DbHistoryEntry>(
+    apiId = { it.apiId },
+    itemType = { it.itemType },
+    lastSeen = { it.lastSeen },
+)
+
 /**
  * Watch history, local-first, in tabs (spec 07-ui-redesign W5.8). Rows stream from the DBlayer store
  * and the stream edits the list in place; a REST page upserts into the store. Page 1 is skipped
@@ -178,7 +185,7 @@ class HistoryActivity : TushflixActivity() {
 
     /** The visible tabs of the stored rows; a selected tab that vanished falls back to the "all" tab. */
     private fun submitTabs() {
-        shownTabs = visibleTabs(rows, FIELDS)
+        shownTabs = visibleTabs(rows, HISTORY_FIELDS)
         if (tab !in shownTabs) {
             tab = HistoryTab.ALL
             markedTab = tab
@@ -253,7 +260,7 @@ class HistoryActivity : TushflixActivity() {
 
     /** The first delivery of a tab fixes its card order; later ones keep it (spec L6.8). */
     private fun submitRows() {
-        val tabRows = historyRows(rows, tab, FIELDS)
+        val tabRows = historyRows(rows, tab, HISTORY_FIELDS)
         val ordered = orderForDisplay(visibleKeys[tab].orEmpty(), tabRows) { it.apiId }
         visibleKeys[tab] = ordered.map { it.apiId }
         displayed = ordered
@@ -414,11 +421,6 @@ class HistoryActivity : TushflixActivity() {
         const val GRID_COLUMNS = 6
         const val FILL_TARGET = 24
         const val MAX_FILL_PAGES = 10
-        val FIELDS = HistoryFields<DbHistoryEntry>(
-            apiId = { it.apiId },
-            itemType = { it.itemType },
-            lastSeen = { it.lastSeen },
-        )
     }
 }
 
