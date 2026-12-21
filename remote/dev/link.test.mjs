@@ -12,7 +12,9 @@ const PAIRING = { room: ROOM, id: 'phone1', key: PHONE_KEY, tv: 'TV' };
 
 class MockSocket {
   static all = [];
-  readyState = 1;
+  static initialState = 1;
+  readyState = MockSocket.initialState;
+  pings = 0;
   frames = [];
   waiting = [];
 
@@ -21,7 +23,10 @@ class MockSocket {
   }
 
   send(data) {
-    if (data === 'ping') return;
+    if (data === 'ping') {
+      this.pings += 1;
+      return;
+    }
     const frame = JSON.parse(data);
     const waiter = this.waiting.shift();
     if (waiter) waiter(frame);
@@ -43,6 +48,8 @@ class MockSocket {
 
 function setup(saved) {
   MockSocket.all = [];
+  MockSocket.initialState = 1;
+  const hooks = {};
   const values = new Map();
   const store = createStore({
     getItem: (key) => values.get(key) ?? null,
@@ -59,16 +66,22 @@ function setup(saved) {
     url: (room) => `ws://test/${room}`,
     WebSocket: MockSocket,
     document: page,
-    onState: () => {
+    onState: (state) => {
       for (const waiter of waiting.splice(0)) waiter();
+      hooks.onState?.(state);
     },
     onCodeUsed: () => codesUsed++,
   });
   async function reach(state) {
     while (link.state !== state) await new Promise((resolve) => waiting.push(resolve));
   }
-  return { link, store, page, reach, codesUsed: () => codesUsed, socket: () => MockSocket.all.at(-1) };
+  return { link, store, page, reach, hooks, codesUsed: () => codesUsed, socket: () => MockSocket.all.at(-1) };
 }
+
+/** Lets the queued frames run; setImmediate is not mocked. */
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+const sentBy = async (socket) => open(PHONE_KEY, ROOM, 'p2t', (await socket.next()).b);
 
 function greet(socket, sid) {
   socket.deliver({ e: 'hello', c: 1, tv: true });
@@ -156,7 +169,10 @@ test('a request fails on a TV error, after 35 s of silence and when the TV leave
   await assert.rejects(refused, { code: 'not_found' });
 
   const silent = link.request('item', { id: 9 });
-  context.mock.timers.tick(35000);
+  context.mock.timers.tick(5000);
+  socket().onmessage({ data: 'pong' });
+  await flush();
+  context.mock.timers.tick(30000);
   await assert.rejects(silent, { code: 'timeout' });
 
   const interrupted = link.request('item', { id: 9 });
@@ -230,4 +246,134 @@ test('an old QR code leaves a stored phone paired', async (context) => {
   assert.equal(MockSocket.all.length, 2);
   assert.equal(codesUsed(), 1);
   assert.deepEqual(store.load(), PAIRING);
+});
+
+test('a socket that does not open is dropped at 6 s, the pause stops at 4 s and late events are ignored', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const { link, reach, socket } = setup(PAIRING);
+  MockSocket.initialState = 0;
+  link.start(null);
+  const first = socket();
+
+  context.mock.timers.tick(5999);
+  assert.equal(link.state, 'connecting');
+  context.mock.timers.tick(1);
+  assert.deepEqual([link.state, first.readyState], ['lost', 3]);
+
+  for (const [index, pause] of [1000, 2000, 4000, 4000].entries()) {
+    if (index) context.mock.timers.tick(6000);
+    context.mock.timers.tick(pause - 1);
+    assert.equal(MockSocket.all.length, index + 1);
+    context.mock.timers.tick(1);
+    assert.equal(MockSocket.all.length, index + 2);
+  }
+
+  greet(first, 'old');
+  first.onclose();
+  await flush();
+  assert.deepEqual([link.state, MockSocket.all.length], ['lost', 5]);
+
+  socket().readyState = 1;
+  greet(socket(), 'sid1');
+  await reach('ready');
+});
+
+test('a TV announced without a session drops the socket at 6 s', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const { link, socket } = setup(PAIRING);
+  link.start(null);
+  socket().deliver({ e: 'hello', c: 1, tv: true });
+  await flush();
+
+  context.mock.timers.tick(5999);
+  assert.equal(link.state, 'connecting');
+  context.mock.timers.tick(1);
+
+  assert.equal(link.state, 'lost');
+});
+
+test('a silent request on a dead socket pings, reconnects and is sent again, play is not', async (context) => {
+  const { link, reach, socket } = await ready(context);
+  const first = socket();
+  const list = link.request('list', { src: 'hot', page: 1 });
+  const { r } = await sentBy(first);
+  const play = link.request('play', { id: 9 });
+  await sentBy(first);
+  const refused = assert.rejects(play, { code: 'offline' });
+
+  context.mock.timers.tick(5000);
+  assert.equal(first.pings, 1);
+  context.mock.timers.tick(3000);
+  assert.equal(MockSocket.all.length, 2);
+  await refused;
+
+  greet(socket(), 'sid2');
+  await reach('ready');
+  assert.deepEqual(await sentBy(socket()), { s: 'sid2', n: 1, m: 'list', r, src: 'hot', page: 1 });
+  await fromTv(socket(), PHONE_KEY, { s: 'sid2', n: 1, m: 'ok', r, d: 'late' });
+  assert.equal(await list, 'late');
+  assert.equal(socket().frames.length, 0);
+});
+
+test('a pong keeps the socket and the request waits on', async (context) => {
+  const { link, socket } = await ready(context);
+  const answer = link.request('item', { id: 9 });
+  const { r } = await sentBy(socket());
+
+  context.mock.timers.tick(5000);
+  socket().onmessage({ data: 'pong' });
+  await flush();
+  context.mock.timers.tick(15000);
+  await fromTv(socket(), PHONE_KEY, { s: 'sid1', n: 1, m: 'ok', r, d: 'slow' });
+
+  assert.equal(await answer, 'slow');
+  assert.equal(MockSocket.all.length, 1);
+});
+
+test('a screen that throws stops neither the retry nor the next frames', async (context) => {
+  const reported = context.mock.method(console, 'error', () => {});
+  const { link, reach, hooks, socket } = await ready(context);
+  hooks.onState = () => {
+    throw new Error('screen');
+  };
+
+  socket().onclose();
+  await reach('lost');
+  context.mock.timers.tick(1000);
+  greet(socket(), 'sid2');
+  await reach('ready');
+  const answer = link.request('bookmarks');
+  const { r } = await sentBy(socket());
+  await fromTv(socket(), PHONE_KEY, { s: 'sid2', n: 1, m: 'ok', r, d: 'alive' });
+
+  assert.equal(await answer, 'alive');
+  // lost, connecting after hello, ready
+  assert.equal(reported.mock.callCount(), 3);
+});
+
+test('a request that cannot be encrypted does not stop the next one', async (context) => {
+  const reported = context.mock.method(console, 'error', () => {});
+  const { link, store, socket } = await ready(context);
+  store.save({ ...PAIRING, key: '!' });
+  link.request('bookmarks').catch(() => {});
+  store.save(PAIRING);
+
+  const answer = link.request('bookmarks');
+  const { r } = await sentBy(socket());
+  await fromTv(socket(), PHONE_KEY, { s: 'sid1', n: 1, m: 'ok', r, d: 'next' });
+
+  assert.equal(await answer, 'next');
+  assert.equal(reported.mock.callCount(), 1);
+});
+
+test('a hidden page closes the socket and a shown one connects again', async (context) => {
+  const { link, socket } = await ready(context);
+
+  link.suspend();
+  assert.equal(socket().readyState, 3);
+  context.mock.timers.tick(60000);
+  assert.equal(MockSocket.all.length, 1);
+  link.resume();
+
+  assert.equal(MockSocket.all.length, 2);
 });
