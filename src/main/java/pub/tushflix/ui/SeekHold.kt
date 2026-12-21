@@ -8,7 +8,6 @@ internal const val SEEK_BACK = -1
 /** A press without a hold commits this long after it; presses inside the window add up. */
 internal const val SEEK_COMMIT_DELAY_MS = 700L
 
-private const val PRESS_STEP_MS = 15_000L
 private const val HOLD_START_MS = 400L
 private const val HOLD_PERIOD_MS = 200L
 private const val FASTER_AFTER_MS = 2_000L
@@ -28,11 +27,13 @@ internal data class SeekStatus(
 /**
  * Seek with the arrows (W4.7.11): collects presses and holds into one target. A key down for
  * [HOLD_START_MS] is a hold: it adds one step then and one per [HOLD_PERIOD_MS] of [clock] time, whatever
- * the key repeat rate of the remote is.
+ * the key repeat rate of the remote is. [step] is read at the first press of a seek.
  */
-internal class SeekHold(private val clock: () -> Long) {
+internal class SeekHold(private val clock: () -> Long, private val step: () -> Long) {
     var counting = false
         private set
+
+    private var stepMs = 0L
 
     private var baseMs = 0L
     private var targetMs = 0L
@@ -49,11 +50,12 @@ internal class SeekHold(private val clock: () -> Long) {
             baseMs = positionMs
             targetMs = positionMs
             this.durationMs = durationMs
+            stepMs = step()
         }
         pressedAtMs = clock()
         heldDirection = direction
         holdSteps = 0
-        move(direction * PRESS_STEP_MS)
+        move(direction * stepMs)
         return status(SeekState.COUNTING)
     }
 
@@ -100,15 +102,15 @@ internal class SeekHold(private val clock: () -> Long) {
     private fun stepAtMs(index: Int): Long = HOLD_START_MS + index * HOLD_PERIOD_MS
 
     private fun holdStepMs(heldMs: Long): Long = when {
-        heldMs > FASTEST_AFTER_MS -> PRESS_STEP_MS * 4
-        heldMs > FASTER_AFTER_MS -> PRESS_STEP_MS * 2
-        else -> PRESS_STEP_MS
+        heldMs > FASTEST_AFTER_MS -> stepMs * 4
+        heldMs > FASTER_AFTER_MS -> stepMs * 2
+        else -> stepMs
     }
 
     /** Stops at 0 and before the end; a position already past the end limit is not pulled back. */
-    private fun move(stepMs: Long) {
+    private fun move(byMs: Long) {
         val last = maxOf(baseMs, durationMs - END_MARGIN_MS)
-        targetMs = (targetMs + stepMs).coerceIn(0L, last)
+        targetMs = (targetMs + byMs).coerceIn(0L, last)
     }
 
     private fun status(state: SeekState) = SeekStatus(state, targetMs - baseMs, targetMs, durationMs)

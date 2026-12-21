@@ -201,6 +201,8 @@
     <string name="update_install_failed">Не удалось установить</string>
     <string name="settings_player">Плеер</string>
     <string name="settings_next_episode">Включать следующую серию</string>
+    <string name="settings_seek_step">Шаг перемотки</string>
+    <string name="settings_seek_step_seconds">%1$d секунд</string>
     <string name="update_section">Обновления</string>
     <string name="update_check_on_start">Проверять при запуске</string>
     <string name="update_check_now">Проверить сейчас</string>
@@ -246,8 +248,8 @@
     <string name="player_notice_audio">Озвучка: %1$s</string>
     <string name="player_notice_subtitles">Субтитры: %1$s</string>
     <string name="player_notice_quality">Качество: %1$s</string>
-    <string name="player_rewind">Назад на 15 секунд</string>
-    <string name="player_forward">Вперёд на 15 секунд</string>
+    <string name="player_rewind">Назад</string>
+    <string name="player_forward">Вперёд</string>
     <string name="player_seek_target">%1$s из %2$s</string>
     <string name="next_header">Следующая серия</string>
     <string name="next_stopped">Остановлено</string>

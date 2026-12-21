@@ -8,7 +8,8 @@ import org.junit.Test
 class SeekHoldTest {
 
     private var now = 10_000L
-    private val seek = SeekHold { now }
+    private var step = SEEK_STEP_DEFAULT_SECONDS * 1000L
+    private val seek = SeekHold({ now }) { step }
     private val duration = 7_326_000L
     private val position = 600_000L
 
@@ -21,13 +22,13 @@ class SeekHoldTest {
     }
 
     @Test
-    fun onePressAdds15SecondsAndCommitsAfterTheWindow() {
+    fun onePressAddsOneStepAndCommitsAfterTheWindow() {
         val released = tap()
-        assertEquals(SeekStatus(SeekState.COUNTING, 15_000, position + 15_000, duration), released)
+        assertEquals(SeekStatus(SeekState.COUNTING, 10_000, position + 10_000, duration), released)
         now += 599
         assertEquals(SeekState.COUNTING, seek.tick().state)
         now += 1
-        assertEquals(SeekStatus(SeekState.COMMIT, 15_000, position + 15_000, duration), seek.tick())
+        assertEquals(SeekStatus(SeekState.COMMIT, 10_000, position + 10_000, duration), seek.tick())
         assertEquals(SeekState.IDLE, seek.tick().state)
     }
 
@@ -37,7 +38,7 @@ class SeekHoldTest {
         now += 300
         tap()
         now += 300
-        assertEquals(45_000, tap().deltaMs)
+        assertEquals(30_000, tap().deltaMs)
     }
 
     @Test
@@ -46,32 +47,53 @@ class SeekHoldTest {
         now += 200
         tap()
         now += 200
-        assertEquals(15_000, tap(SEEK_BACK).deltaMs)
+        assertEquals(10_000, tap(SEEK_BACK).deltaMs)
     }
 
     @Test
     fun holdRunsOnByItsOwnClock() {
         press()
         now += 400
-        assertEquals(30_000, seek.tick().deltaMs)
+        assertEquals(20_000, seek.tick().deltaMs)
         now += 2_100
-        assertEquals(210_000, seek.repeat().deltaMs)
+        assertEquals(140_000, seek.repeat().deltaMs)
         now += 3_500
-        assertEquals(900_000, seek.tick().deltaMs)
+        assertEquals(600_000, seek.tick().deltaMs)
+    }
+
+    @Test
+    fun pressHoldAndGrowthUseTheStepOfTheSetting() {
+        step = 5_000
+        assertEquals(5_000, press().deltaMs)
+        now += 400
+        assertEquals(10_000, seek.tick().deltaMs)
+        now += 2_100
+        assertEquals(70_000, seek.tick().deltaMs)
+        now += 3_500
+        assertEquals(300_000, seek.tick().deltaMs)
+    }
+
+    @Test
+    fun aNewStepIsUsedFromTheNextSeek() {
+        tap()
+        step = 30_000
+        assertEquals(20_000, tap().deltaMs)
+        seek.commit()
+        assertEquals(30_000, tap().deltaMs)
     }
 
     @Test
     fun keyUpBefore400MsIsOnePress() {
         press()
         now += 390
-        assertEquals(SeekStatus(SeekState.COUNTING, 15_000, position + 15_000, duration), seek.release(SEEK_FORWARD))
+        assertEquals(SeekStatus(SeekState.COUNTING, 10_000, position + 10_000, duration), seek.release(SEEK_FORWARD))
     }
 
     @Test
     fun keyUpAt400MsIsAHoldAndCommits() {
         press()
         now += 400
-        assertEquals(SeekStatus(SeekState.COMMIT, 30_000, position + 30_000, duration), seek.release(SEEK_FORWARD))
+        assertEquals(SeekStatus(SeekState.COMMIT, 20_000, position + 20_000, duration), seek.release(SEEK_FORWARD))
     }
 
     @Test
@@ -80,7 +102,7 @@ class SeekHoldTest {
         now += 400
         val released = seek.release(SEEK_FORWARD)
         assertEquals(SeekState.COMMIT, released.state)
-        assertEquals(position + 30_000, released.targetMs)
+        assertEquals(position + 20_000, released.targetMs)
         assertEquals(SeekState.IDLE, seek.release(SEEK_FORWARD).state)
         now += 1_000
         assertEquals(SeekState.IDLE, seek.tick().state)
@@ -92,7 +114,7 @@ class SeekHoldTest {
         press(SEEK_FORWARD)
         assertEquals(SeekState.COUNTING, seek.release(SEEK_BACK).state)
         now += 400
-        assertEquals(15_000, seek.tick().deltaMs)
+        assertEquals(10_000, seek.tick().deltaMs)
     }
 
     @Test
@@ -102,7 +124,7 @@ class SeekHoldTest {
         val held = seek.tick()
         assertEquals(0, held.targetMs)
         assertEquals(-20_000, held.deltaMs)
-        assertEquals(15_000, press(SEEK_FORWARD).targetMs)
+        assertEquals(10_000, press(SEEK_FORWARD).targetMs)
     }
 
     @Test
@@ -131,7 +153,7 @@ class SeekHoldTest {
     fun commitSeeksAtOnce() {
         tap()
         assertTrue(seek.counting)
-        assertEquals(SeekStatus(SeekState.COMMIT, 15_000, position + 15_000, duration), seek.commit())
+        assertEquals(SeekStatus(SeekState.COMMIT, 10_000, position + 10_000, duration), seek.commit())
         assertEquals(SeekState.IDLE, seek.commit().state)
     }
 

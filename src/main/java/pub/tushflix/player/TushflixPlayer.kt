@@ -57,12 +57,13 @@ import kotlin.math.abs
 class TushflixPlayer(
     private val context: Context,
     private val apiClient: ApiClient,
+    /** Step of the on-screen rewind and forward buttons, the same as of the arrows. */
+    private val seekStepMs: Long,
 ) : Player.Listener {
 
     companion object {
         private const val TAG = "TushflixPlayer"
         private const val PROGRESS_REPORT_MS = 30_000L
-        private const val SEEK_INCREMENT_MS = 15_000L
         // Equal on purpose: loading goes on after every played segment, the reserve never drains to one.
         // A kino.pub segment is 10 s on average and up to 20 s, so 60 s is 3 segments or more ahead.
         private const val MIN_BUFFER_MS = 60_000
@@ -150,8 +151,8 @@ class TushflixPlayer(
                 DefaultMediaSourceFactory(dataSourceFactory).setLoadErrorHandlingPolicy(NetworkRetryPolicy()),
             )
             .setAudioAttributes(audioAttributes, true)
-            .setSeekBackIncrementMs(SEEK_INCREMENT_MS)
-            .setSeekForwardIncrementMs(SEEK_INCREMENT_MS)
+            .setSeekBackIncrementMs(seekStepMs)
+            .setSeekForwardIncrementMs(seekStepMs)
             .setLoadControl(loadControl)
             .build()
 

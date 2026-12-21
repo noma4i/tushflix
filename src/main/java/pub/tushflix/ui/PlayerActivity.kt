@@ -163,7 +163,7 @@ class PlayerActivity : TushflixActivity() {
     private var subtitlesButton: View? = null
     private var qualityButton: View? = null
 
-    private val seekHold = SeekHold(SystemClock::uptimeMillis)
+    private val seekHold = SeekHold(SystemClock::uptimeMillis) { playerPrefs.seekStepMs }
     private val seekTick = Runnable { applySeek(seekHold.tick()) }
     private val countdown = NextCountdown(SystemClock::uptimeMillis)
     private val countdownTick = Runnable { onCountdownTick() }
@@ -236,7 +236,7 @@ class PlayerActivity : TushflixActivity() {
 
     private fun createPlayer() {
         val app = application as TushflixApp
-        player = TushflixPlayer(this, app.apiClient).apply {
+        player = TushflixPlayer(this, app.apiClient, playerPrefs.seekStepMs).apply {
             onError = { error ->
                 if (isNetworkError(error)) {
                     waitForNetwork()
