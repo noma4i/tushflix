@@ -58,11 +58,6 @@ object HomeChannelsSync {
         }
     }
 
-    fun afterSignIn(app: TushflixApp) {
-        HomeChannelsWorker.schedule(app)
-        scope.launch { refreshAndPublish(app) }
-    }
-
     fun afterSignOut(app: TushflixApp) {
         scope.launch { HomeChannels.guardProvider("home sign-out") { channels(app).clearPrograms() } }
     }

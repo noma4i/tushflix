@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import pub.tushflix.TushflixApp
 
 /** What the launcher's INITIALIZE_PROGRAMS broadcast triggers. */
@@ -55,7 +56,8 @@ class InitializeProgramsReceiver : BroadcastReceiver() {
     private suspend fun initialize(app: TushflixApp) {
         val channels = HomeChannelsSync.channels(app)
         if (initializeAction(app.authRepository.isTokenValid()) == InitializeAction.FULL_SYNC) {
-            HomeChannelsSync.refreshAndPublish(app)
+            // A broadcast must finish in time: a slow network is left to the periodic job.
+            withTimeoutOrNull(REFRESH_BUDGET_MS) { HomeChannelsSync.refreshAndPublish(app) }
         }
         // A sync without a session creates nothing: ensure the default channel in both cases.
         Log.i(TAG, "initialize programs: channels=${channels.ensureChannels(listOf(HomeChannel.NEW))}")
@@ -63,5 +65,6 @@ class InitializeProgramsReceiver : BroadcastReceiver() {
 
     private companion object {
         const val TAG = "InitPrograms"
+        const val REFRESH_BUDGET_MS = 8_000L
     }
 }

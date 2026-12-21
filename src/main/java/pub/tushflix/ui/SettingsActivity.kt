@@ -45,6 +45,7 @@ import pub.tushflix.media.formatSize
 import pub.tushflix.media.policyFreeBytes
 import pub.tushflix.media.stepMb
 import pub.tushflix.model.User
+import pub.tushflix.tvhome.HomeChannelsSync
 import pub.tushflix.ui.components.ChoiceDialog
 import pub.tushflix.ui.components.ListRow
 import pub.tushflix.ui.components.ListRowModel
@@ -132,7 +133,8 @@ class SettingsActivity : TushflixActivity() {
         findViewById<View>(R.id.settings_unlink).setOnClickListener { confirmUnlink() }
 
         RemoteSettings(this, findViewById(R.id.settings_remote_rows))
-        cache = CacheSection(this, findViewById(R.id.settings_cache_rows)).also { it.build() }
+        HomeScreenSettings(this, findViewById(R.id.settings_home_rows))
+        cache = CacheSection(this,findViewById(R.id.settings_cache_rows)).also { it.build() }
         startAccount(userRow, subRow)
     }
 
@@ -370,6 +372,7 @@ class SettingsActivity : TushflixActivity() {
     private fun leaveToActivation() {
         val app = application as TushflixApp
         app.authRepository.clearTokens()
+        HomeChannelsSync.afterSignOut(app)
         startActivity(Intent(this, ActivateActivity::class.java))
         finish()
     }

@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.model.Item
+import pub.tushflix.tvhome.ChannelVisibility
 import pub.tushflix.ui.components.FocusDelay
 import pub.tushflix.ui.components.ImageSizes
 
@@ -35,6 +36,8 @@ class RootActivity : TushflixActivity() {
     private lateinit var heroPlot: TextView
     private lateinit var rail: NavRail
     private lateinit var remoteOverlay: RemoteOverlay
+
+    private lateinit var channelVisibility: ChannelVisibility
 
     private var heroRequest: Disposable? = null
     private var shownItemId: Int? = null
@@ -59,11 +62,17 @@ class RootActivity : TushflixActivity() {
         rail = findViewById(R.id.nav_rail)
         rail.bindOverlay(findViewById(R.id.nav_dim), findViewById(R.id.nav_shadow))
         remoteOverlay = RemoteOverlay(this, rail)
+        channelVisibility = ChannelVisibility(this)
         if (savedInstanceState == null) {
             supportFragmentManager.beginTransaction()
                 .replace(R.id.rows_container, HomeRowsFragment())
                 .commit()
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        channelVisibility.askOnForeground()
     }
 
     override fun onResume() {

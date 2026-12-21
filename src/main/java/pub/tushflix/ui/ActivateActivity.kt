@@ -25,6 +25,7 @@ import pub.tushflix.TushflixApp
 import pub.tushflix.api.DeviceCode
 import pub.tushflix.api.Token
 import pub.tushflix.databinding.ActivityActivateBinding
+import pub.tushflix.tvhome.HomeChannelsWorker
 
 /**
  * Activation screen (singleTop). Device code flow: show URL + user_code,
@@ -149,7 +150,9 @@ class ActivateActivity : TushflixActivity() {
             // Device notify/info is best effort; tokens are saved either way.
         }
         app.authRepository.saveTokens(token, deviceId)
+        // Prefetch publishes the home screen rows when the lists are in; the job keeps them fresh.
         Prefetch.start(app)
+        HomeChannelsWorker.schedule(app)
         startActivity(Intent(this, RootActivity::class.java))
         finish()
     }

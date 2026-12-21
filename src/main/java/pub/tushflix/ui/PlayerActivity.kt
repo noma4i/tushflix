@@ -417,6 +417,7 @@ class PlayerActivity : TushflixActivity() {
         releaseJob?.cancel()
         releaseJob = null
         registerNetworkCallback()
+        HomeChannelsSync.videoOnScreen = true
         if (!stopped) return
         stopped = false
         syncLoader()
@@ -432,6 +433,7 @@ class PlayerActivity : TushflixActivity() {
     /** Pauses and saves the position; the player is released at once on finish, else after 60 s stopped. */
     override fun onStop() {
         stopped = true
+        HomeChannelsSync.videoOnScreen = false
         syncLoader()
         unregisterNetworkCallback()
         player?.let { current ->
