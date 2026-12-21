@@ -83,7 +83,7 @@ footer a { display: inline-block; padding-block: 0.25rem; }
 }
 
 @media (min-width: 62rem) {
-  .hero { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); min-height: min(90vh, 52rem); }
+  .hero { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
   .feature { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 3rem; }
   .feature:nth-of-type(even) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
   .feature:nth-of-type(even) .feature-text { order: 2; }
