@@ -74,6 +74,7 @@ class InfoActivity : TushflixActivity() {
     )
     private var currentItem: Item? = null
     private var detailShown = false
+    private var detailFailed = false
     private lateinit var sections: ItemSections
     private var hasSimilar = false
     private var shownBackdropUrl: String? = null
@@ -257,7 +258,7 @@ class InfoActivity : TushflixActivity() {
     private fun showSections() {
         val item = currentItem
         val wasEmpty = sections.isEmpty
-        sections.submit(itemSections(item?.seasons, item?.videos, hasSimilar))
+        sections.submit(itemSections(item?.seasons, item?.videos, hasSimilar, detailShown || detailFailed))
         if (wasEmpty == sections.isEmpty) return
         val peek = if (sections.isEmpty) 0 else resources.getDimensionPixelSize(R.dimen.section_peek)
         peekAnimator?.cancel()
@@ -314,6 +315,8 @@ class InfoActivity : TushflixActivity() {
             }
             contentReady()
             if (synced.isFailure && !detailShown) {
+                detailFailed = true
+                showSections()
                 Toast.makeText(applicationContext, R.string.error_server, Toast.LENGTH_LONG).show()
             }
         }

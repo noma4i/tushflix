@@ -57,7 +57,8 @@ internal class ItemSections(
             val height = if (episodes == null) R.dimen.similar_row_height else R.dimen.episode_row_height
             list.updateLayoutParams { this.height = list.resources.getDimensionPixelSize(height) }
             list.layoutManager = layout
-            list.applyEdgeFade(FadeAxis.Horizontal)
+            // Full screen width with inner padding: cards scroll under it, so the fade sits on the view edge.
+            list.applyEdgeFade(FadeAxis.Horizontal, atViewEdge = true)
             (list.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
             bindHeader()
         }
@@ -94,7 +95,10 @@ internal class ItemSections(
             if (section.kind != SectionKind.SIMILAR) {
                 val count = section.episodes.size
                 text.append("   ").append(
-                    res.getQuantityString(R.plurals.series_count, count, count),
+                    res.getString(
+                        russianPlural(count, R.string.series_count_one, R.string.series_count_few, R.string.series_count_many),
+                        count,
+                    ),
                     ForegroundColorSpan(header.context.getColor(R.color.tushflix_text_muted)),
                     Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
                 )

@@ -23,12 +23,13 @@ enum class FadeAxis { Vertical, Horizontal, Both }
  * A leanback grid never draws the platform fading edge: its layout manager reports no scroll range, so
  * `View.getRightFadingEdgeStrength` and its siblings return 0. A grid gets [GridEdgeFade] instead, which
  * fades the view edge itself (not the padding edge) and only on an edge that hides content.
+ * [atViewEdge] gives the same to a RecyclerView whose cards scroll under its padding.
  */
-fun View.applyEdgeFade(axis: FadeAxis) {
+fun View.applyEdgeFade(axis: FadeAxis, atViewEdge: Boolean = false) {
     val length = resources.getDimensionPixelSize(R.dimen.list_fade_edge)
     val vertical = axis != FadeAxis.Horizontal
     val horizontal = axis != FadeAxis.Vertical
-    if (this is BaseGridView) {
+    if (this is BaseGridView || (atViewEdge && this is RecyclerView)) {
         replaceGridFade(GridEdgeFade(vertical, horizontal, length))
         return
     }

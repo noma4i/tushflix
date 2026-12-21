@@ -15,9 +15,16 @@ internal data class ItemSection(
 
 /**
  * Sections of the item screen (R3.6): one per season that has episodes, last season first; without
- * seasons, several videos make one section; similar items are always last.
+ * seasons, several videos make one section; similar items are always last. No section before
+ * [detailKnown] (the item detail arrived or its load failed): seasons never land above a shown row.
  */
-internal fun itemSections(seasons: List<Season>?, videos: List<Episode>?, hasSimilar: Boolean): List<ItemSection> {
+internal fun itemSections(
+    seasons: List<Season>?,
+    videos: List<Episode>?,
+    hasSimilar: Boolean,
+    detailKnown: Boolean,
+): List<ItemSection> {
+    if (!detailKnown) return emptyList()
     val result = mutableListOf<ItemSection>()
     if (!seasons.isNullOrEmpty()) {
         seasons.mapIndexed { index, season ->

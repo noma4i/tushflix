@@ -11,7 +11,17 @@ class ItemSectionsTest {
     private val episode = Episode(id = 1)
 
     private fun keys(seasons: List<Season>?, videos: List<Episode>?, similar: Boolean): List<String> =
-        itemSections(seasons, videos, similar).map { it.key }
+        itemSections(seasons, videos, similar, detailKnown = true).map { it.key }
+
+    @Test
+    fun sectionsWaitForTheItemDetail() {
+        val seasons = listOf(Season(number = 1, episodes = listOf(episode)))
+        // Similar arrived first: nothing is shown until the detail is known.
+        assertEquals(emptyList<ItemSection>(), itemSections(null, null, hasSimilar = true, detailKnown = false))
+        assertEquals(listOf("season:1", "similar"), keys(seasons, null, true))
+        // Detail failed: similar alone.
+        assertEquals(listOf("similar"), keys(null, null, true))
+    }
 
     @Test
     fun sectionOrder() {
