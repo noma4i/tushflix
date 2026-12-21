@@ -15,6 +15,15 @@
         app:player_layout_id="@layout/player_surface"
         app:show_buffering="always" />
 
+    <!-- Countdown to the next episode (W4.7.13): covers the player and its overlay. -->
+    <pub.tushflix.ui.NextCountdownView
+        android:id="@+id/next_countdown"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/tushflix_background"
+        android:clickable="true"
+        android:visibility="gone" />
+
     <!-- Seek counter (W4.7.11): lower center, above the time bar of an open overlay. -->
     <pub.tushflix.ui.SeekCounterView
         android:id="@+id/seek_counter"

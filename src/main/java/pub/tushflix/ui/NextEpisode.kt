@@ -44,6 +44,11 @@ internal class NextEpisodeGate {
         return next
     }
 
+    /** The next episode goes to the player: until it arrives, the player is between two episodes. */
+    fun switching() {
+        advanced = true
+    }
+
     /** The player is gone: nothing plays. */
     fun reset() {
         playing = 0

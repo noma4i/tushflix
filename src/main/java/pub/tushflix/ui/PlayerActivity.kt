@@ -160,6 +160,8 @@ class PlayerActivity : TushflixActivity() {
 
     private val seekHold = SeekHold(SystemClock::uptimeMillis)
     private val seekTick = Runnable { applySeek(seekHold.tick()) }
+    private val countdown = NextCountdown(SystemClock::uptimeMillis)
+    private val countdownTick = Runnable { onCountdownTick() }
 
     /** Keys whose down was handled here: their repeats and up must not reach the PlayerView. */
     private val eatenKeys = HashSet<Int>()
@@ -167,6 +169,12 @@ class PlayerActivity : TushflixActivity() {
     /** BACK (W4.7.7): anything visible is hidden at once, playback continues; with nothing visible the player closes. */
     private val backHandler = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
+            // W4.7.13: BACK stops a counting countdown; on the stopped screen it leaves the player.
+            when (countdown.state) {
+                is CountdownState.Counting -> return stopCountdown()
+                is CountdownState.Stopped -> return finish()
+                CountdownState.Hidden -> Unit
+            }
             // W4.7.11: BACK during the counter drops the seek and closes the counter only.
             if (seekHold.counting) {
                 applySeek(seekHold.cancel())
@@ -189,6 +197,7 @@ class PlayerActivity : TushflixActivity() {
         onBackPressedDispatcher.addCallback(this, backHandler)
         setUpController()
         setUpOfflineNotice()
+        binding.nextCountdown.onStartClick = { countdown.start()?.let(::startNext) }
         binding.playerView.controllerShowTimeoutMs = CONTROLLER_TIMEOUT_MS
 
         createPlayer()
@@ -203,6 +212,8 @@ class PlayerActivity : TushflixActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         player?.pause()
+        countdown.reset()
+        renderCountdown()
         releasePlayer()
         loadedItem = null
         picks = ViewerPicks()
@@ -355,18 +366,31 @@ class PlayerActivity : TushflixActivity() {
     }
 
     /**
-     * W4.7.13: STATE_ENDED of an episode starts the next one in the same player. The ended one has already
-     * reported its position. The new video_id goes into the intent, so a later re-create continues with it.
+     * W4.7.13: STATE_ENDED of an episode opens the countdown to the next one. The ended media stays in the
+     * player under it, and it has already reported its position.
      */
     private fun playNextEpisode() {
         val next = nextEpisode.ended(loadedItem, playerPrefs.nextEpisode, stopped) ?: return
+        hideAll()
+        holdOverlay()
+        countdown.ended(next)
+        renderCountdown()
+    }
+
+    /**
+     * Starts [next] after the countdown or its button, in the same player. The new video_id goes into the
+     * intent, so a later re-create continues with it.
+     */
+    private fun startNext(next: PickedMedia) {
         val videoId = next.media?.id ?: return
         intent.putExtra("video_id", videoId)
         rememberedPositionMs = null
         playWhenReadyAtStop = null
-        closeTrackPanel()
+        renderCountdown()
+        // A stopped screen released the player.
+        if (player == null) createPlayer() else player?.unload()
         holdOverlay()
-        player?.unload()
+        nextEpisode.switching()
         player?.getPlayer()?.let { p ->
             p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().clearOverrides().build()
         }
@@ -375,6 +399,54 @@ class PlayerActivity : TushflixActivity() {
             getString(R.string.episode_info_label, season, number)
         }?.let(::showNotice)
         loadAndPlay(intent.getIntExtra("item_id", 0))
+    }
+
+    private fun stopCountdown() {
+        countdown.stop()
+        renderCountdown()
+    }
+
+    private fun onCountdownTick() {
+        val next = countdown.tick()
+        if (next != null) {
+            startNext(next)
+        } else if (countdown.state is CountdownState.Counting) {
+            binding.nextCountdown.setSeconds(countdown.secondsLeft())
+            binding.nextCountdown.postDelayed(countdownTick, countdown.msToNextSecond())
+        }
+    }
+
+    /** One place for what a [CountdownState] does: the view, its timer and the screen lock. */
+    private fun renderCountdown() {
+        val view = binding.nextCountdown
+        view.removeCallbacks(countdownTick)
+        val state = countdown.state
+        // The PlayerView holds the screen on by itself; the stopped screen lets the TV sleep.
+        binding.playerView.keepScreenOn = state !is CountdownState.Stopped
+        if (state is CountdownState.Counting) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        when (state) {
+            CountdownState.Hidden -> {
+                if (view.isVisible) binding.playerView.requestFocus()
+                view.hide()
+            }
+            is CountdownState.Counting -> {
+                view.showCounting(nextLabels(state.next), countdown.secondsLeft(), countdown.remainingMs())
+                view.postDelayed(countdownTick, countdown.msToNextSecond())
+            }
+            is CountdownState.Stopped -> view.showStopped(nextLabels(state.next))
+        }
+    }
+
+    private fun nextLabels(next: PickedMedia): NextLabels {
+        val number = next.media?.number ?: 0
+        val line = episodeLine(next.season?.number, number, next.media?.title) { season, episode ->
+            getString(R.string.episode_info_label, season, episode)
+        }
+        return NextLabels(splitTitle(loadedItem?.title).first, line.orEmpty(), number)
     }
 
     /** The picks of the viewer, applied once to the tracks of the next episode. */
@@ -513,6 +585,8 @@ class PlayerActivity : TushflixActivity() {
         if (!stopped) return
         stopped = false
         syncLoader()
+        // The stopped screen starts nothing; its button builds the player.
+        if (countdown.active) return
         if (player == null) {
             createPlayer()
             startSource()
@@ -531,6 +605,7 @@ class PlayerActivity : TushflixActivity() {
         HomeChannelsSync.videoOnScreen = false
         syncLoader()
         unregisterNetworkCallback()
+        stopCountdown()
         // The next episode has not reached the player yet: a stopped screen starts nothing, onStart builds anew.
         val betweenEpisodes = nextEpisode.advanced && player?.getPlayer()?.mediaItemCount == 0
         player?.let { current ->
@@ -549,7 +624,8 @@ class PlayerActivity : TushflixActivity() {
                 }
             }
         }
-        if (betweenEpisodes) {
+        // Under the stopped countdown screen the ended media is covered: it is unloaded with the player.
+        if (betweenEpisodes || countdown.active) {
             rememberedPositionMs = null
             playWhenReadyAtStop = null
             releasePlayer()
@@ -577,6 +653,7 @@ class PlayerActivity : TushflixActivity() {
      */
     private fun onPlayerKey(event: KeyEvent): Boolean {
         val code = event.keyCode
+        if (countdown.active) return onCountdownKey(event)
         val direction = when (code) {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> SEEK_BACK
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> SEEK_FORWARD
@@ -601,6 +678,26 @@ class PlayerActivity : TushflixActivity() {
         }
         if (handled) eatenKeys.add(code)
         return handled
+    }
+
+    /**
+     * W4.7.13: the countdown takes every key but the system ones, with its repeats and up, so nothing
+     * reaches the PlayerView under it.
+     */
+    private fun onCountdownKey(event: KeyEvent): Boolean {
+        val code = event.keyCode
+        if (event.action == KeyEvent.ACTION_UP) return eatenKeys.remove(code) || countdown.consumes(backKeyCode(code))
+        if (event.repeatCount > 0 && code in eatenKeys) return true
+        eatenKeys.remove(code)
+        if (!countdown.consumes(backKeyCode(code))) return false
+        if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount > 0) return true
+        eatenKeys.add(code)
+        when (countdown.press(backKeyCode(code))) {
+            CountdownKey.STOPPED -> renderCountdown()
+            CountdownKey.START -> countdown.start()?.let(::startNext)
+            CountdownKey.EAT, CountdownKey.PASS -> Unit
+        }
+        return true
     }
 
     private fun startSeek(code: Int, direction: Int): Boolean {
@@ -1000,6 +1097,7 @@ class PlayerActivity : TushflixActivity() {
     override fun onDestroy() {
         noticeView.removeCallbacks(fadeOutNotice)
         noticeView.animate().cancel()
+        binding.nextCountdown.removeCallbacks(countdownTick)
         releasePlayer()
         super.onDestroy()
     }
