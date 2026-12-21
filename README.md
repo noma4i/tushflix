@@ -156,9 +156,16 @@ Tushflix видно ещё до запуска. В ряду «Play Next» леж
 Если дорожка 5.1, а телевизор или колонка играют только стерео, приложение само
 сводит каналы: голоса остаются громкими и разборчивыми.
 
-Пока видео грузится, по центру крутится наша банка с тушёнкой.
+Фильм включается почти сразу: пока открыта его страница, приложение уже
+готовит начало. Если ещё грузится, по центру крутится наша банка с тушёнкой.
 
 ![Загрузка видео](screenshots/28-player-loader.png)
+
+При перемотке и догрузке картинка темнеет и крутится красный круг. Если сеть
+не успевает за фильмом, в правом верхнем углу мигает банка без связи. В режиме
+«Авто» качество само снижается, а когда сеть вернётся, поднимется обратно.
+
+![Плохое соединение](screenshots/38-player-slow.png)
 
 ![Кнопки плеера](screenshots/06-player-tracks.png)
 
@@ -262,7 +269,7 @@ Tushflix хранит всё у себя: ряды, карточки, серии
 | <a href="screenshots/14-activation.png"><img src="screenshots/14-activation.png" width="260" alt="Вход по коду"></a><br>Вход по коду | <a href="screenshots/23-catalog.png"><img src="screenshots/23-catalog.png" width="260" alt="Раздел библиотеки"></a><br>Раздел библиотеки | <a href="screenshots/24-cache.png"><img src="screenshots/24-cache.png" width="260" alt="Кэш"></a><br>Кэш |
 | <a href="screenshots/25-new-episodes.png"><img src="screenshots/25-new-episodes.png" width="260" alt="Новые эпизоды"></a><br>Новые эпизоды | <a href="screenshots/26-newest.png"><img src="screenshots/26-newest.png" width="260" alt="Новинки"></a><br>Новинки | <a href="screenshots/30-serial-seasons.png"><img src="screenshots/30-serial-seasons.png" width="260" alt="Серии по сезонам"></a><br>Серии по сезонам |
 | <a href="screenshots/31-remote-qr.png"><img src="screenshots/31-remote-qr.png" width="260" alt="Пульт с телефона"></a><br>Пульт с телефона | <a href="screenshots/32-settings-remote.png"><img src="screenshots/32-settings-remote.png" width="260" alt="Телефоны"></a><br>Телефоны | <a href="screenshots/36-player-seek.png"><img src="screenshots/36-player-seek.png" width="260" alt="Перемотка"></a><br>Перемотка |
-| <a href="screenshots/37-next-episode.png"><img src="screenshots/37-next-episode.png" width="260" alt="Следующая серия"></a><br>Следующая серия | | |
+| <a href="screenshots/37-next-episode.png"><img src="screenshots/37-next-episode.png" width="260" alt="Следующая серия"></a><br>Следующая серия | <a href="screenshots/38-player-slow.png"><img src="screenshots/38-player-slow.png" width="260" alt="Плохое соединение"></a><br>Плохое соединение | |
 
 ## Приватность
 
