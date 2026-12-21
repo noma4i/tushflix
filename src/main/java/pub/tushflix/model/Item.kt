@@ -91,9 +91,6 @@ data class Item(
     @SerialName("views")
     val views: Int? = 0,
 
-    @SerialName("comments")
-    val comments: Int? = 0,
-
     @SerialName("posters")
     val posters: Posters? = Posters(),
 

@@ -87,13 +87,14 @@ object Prefetch {
             ?: "catalog:${source.type}:${source.genre.orEmpty()}:${source.sort.orEmpty()}"
 
     /**
-     * Prunes the stored item details, then starts [runAll] on the app scope; a failure of one step never
-     * stops the next one.
+     * Prunes the stored item details and deletes the lists of removed features, then starts [runAll] on
+     * the app scope; a failure of one step never stops the next one.
      */
     fun start(app: TushflixApp) {
         scope.launch {
             DblayerStore.ready.await()
             step("prune items") { app.localCatalog.pruneItems() }
+            step("prune comments") { app.localCatalog.pruneLists("comments:", 0) }
             runAll(app)
         }
     }

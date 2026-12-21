@@ -152,17 +152,11 @@ class InfoActivity : TushflixActivity() {
                 putExtra("item_id", currentItem?.id ?: 0)
             })
         }
-        binding.btnComments.setOnClickListener {
-            startActivity(Intent(this, CommentsActivity::class.java).apply {
-                putExtra("item_id", currentItem?.id ?: 0)
-            })
-        }
 
         bindActionLabel(binding.btnBookmark) { getString(R.string.add_bookmark) }
         bindActionLabel(binding.btnWatchlist) {
             getString(if (watchlistOn) R.string.watchlist_remove else R.string.watchlist_add)
         }
-        bindActionLabel(binding.btnComments) { getString(R.string.comments_title) }
 
         similarAdapter = ComponentAdapter(
             component = PosterCard(CardWidth.FIXED),

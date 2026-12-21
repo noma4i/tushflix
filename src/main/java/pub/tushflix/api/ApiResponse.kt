@@ -51,13 +51,6 @@ data class SingleItemResponse(
 // --- List wrappers ---
 
 @Serializable
-data class CommentsResponse(
-    val status: Int?,
-    val item: pub.tushflix.model.CommentItem?,
-    val comments: List<pub.tushflix.model.Comment>?
-)
-
-@Serializable
 data class GenresResponse(
     val status: Int?,
     val items: List<pub.tushflix.model.Genre>?

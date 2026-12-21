@@ -164,11 +164,6 @@ class MainRepository(
             parameter("id", id.toString())
         }.body()
 
-    suspend fun getItemComments(id: Int): CommentsResponse =
-        client.get("${ApiClient.BASE_URL}/api/v1/items/comments") {
-            parameter("id", id.toString())
-        }.body()
-
     /** Server response shape is free-form here; kept untyped. */
     suspend fun getTrailerUrl(sid: String): HttpResponse =
         client.get("${ApiClient.BASE_URL}/api/v1/items/trailer") {

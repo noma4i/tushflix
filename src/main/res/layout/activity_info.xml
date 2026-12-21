@@ -288,20 +288,6 @@
                 app:icon="@drawable/ic_nav_watching"
                 app:iconPadding="0dp"
                 app:iconSize="24dp" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_comments"
-                style="@style/Widget.Tushflix.Button.Secondary"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_marginStart="12dp"
-                android:contentDescription="@string/comments_title"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                app:cornerRadius="24dp"
-                app:icon="@drawable/ic_comments"
-                app:iconPadding="0dp"
-                app:iconSize="24dp" />
         </LinearLayout>
         </FrameLayout>
 

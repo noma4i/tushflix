@@ -136,7 +136,7 @@
     <string name="size_mb">МБ</string>
     <string name="size_gb">ГБ</string>
 
-    <!-- Seasons, episodes, comments, watching, filter, speedtest -->
+    <!-- Seasons, episodes, watching, filter, speedtest -->
     <string name="seasons_title">Сезоны</string>
     <string name="season_row">Сезон %1$s</string>
     <string name="episodes_count">%1$d эп.</string>
@@ -149,9 +149,7 @@
     <string name="episode_info_audio">Звук:\n%1$s</string>
     <string name="episode_info_subs">Субтитры: %1$s</string>
     <string name="episodes_empty">Эпизодов нет</string>
-    <string name="comments_title">Комментарии</string>
     <string name="similar_title">Похожие</string>
-    <string name="comments_empty">Комментариев нет</string>
     <string name="isee_title">Смотрю</string>
     <string name="isee_empty">Список просмотра пуст</string>
     <string name="filter_title">Фильтр</string>

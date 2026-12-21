@@ -1,7 +1,6 @@
 package pub.tushflix.ui
 
 import android.view.MotionEvent
-import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -9,13 +8,10 @@ import pub.tushflix.R
 import pub.tushflix.model.Collection
 import pub.tushflix.model.Item
 import pub.tushflix.ui.components.CardWidth
-import pub.tushflix.ui.components.Component
 import pub.tushflix.ui.components.ComponentHolder
 import pub.tushflix.ui.components.EpisodeRow
 import pub.tushflix.ui.components.EpisodeRowModel
 import pub.tushflix.ui.components.ImageSizes
-import pub.tushflix.ui.components.ListRow
-import pub.tushflix.ui.components.ListRowModel
 import pub.tushflix.ui.components.PosterCard
 import pub.tushflix.ui.components.PosterCardModel
 import pub.tushflix.ui.components.WideTile
@@ -46,53 +42,6 @@ fun attachTouchFocusSync(list: RecyclerView) {
         }
     })
 }
-
-/**
- * Focusable row list: title + meta line from [toRow], click by position. It reads [rows] as given:
- * a screen that edits the list tells the adapter through its notify calls.
- */
-class SimpleRowAdapter<T>(
-    private val rows: List<T>,
-    private val toRow: (T) -> Pair<String, String>,
-    private val onClick: (Int) -> Unit,
-    private val maxWidthPx: Int = 0,
-) : RecyclerView.Adapter<ComponentHolder>() {
-
-    private val component: Component<Pair<String, String>> = ListRowPairs
-
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ComponentHolder {
-        val view = component.create(parent)
-        if (maxWidthPx > 0) {
-            val available = parent.width - parent.paddingLeft - parent.paddingRight
-            if (available > maxWidthPx) view.layoutParams.width = maxWidthPx
-        }
-        return ComponentHolder(view)
-    }
-
-    override fun getItemCount(): Int = rows.size
-
-    override fun onBindViewHolder(holder: ComponentHolder, position: Int) {
-        component.bind(holder.itemView, toRow(rows[position]))
-        holder.itemView.setOnClickListener { onClick(position) }
-    }
-}
-
-/** Title and meta pair on the [ListRow] component: the meta is the subtitle. */
-private object ListRowPairs : Component<Pair<String, String>> {
-    private val row = ListRow()
-
-    override fun create(parent: ViewGroup): View = row.create(parent)
-
-    override fun bind(view: View, model: Pair<String, String>) =
-        row.bind(view, ListRowModel(key = model.first, title = model.first, subtitle = model.second))
-}
-
-/** Rows that are title and meta pairs already. */
-fun SimpleRowAdapter(
-    rows: List<Pair<String, String>>,
-    maxWidthPx: Int = 0,
-    onClick: (Int) -> Unit,
-): SimpleRowAdapter<Pair<String, String>> = SimpleRowAdapter(rows, { it }, onClick, maxWidthPx)
 
 /** Grid of 16:9 collection tiles: image with scrim, title and watchers; click by position. Reads [items] as given. */
 class CollectionTilesAdapter(

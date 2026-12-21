@@ -6,7 +6,7 @@ import kotlinx.serialization.json.JsonElement
 
 /**
  * Extra models: History (different shape from catalog Item),
- * Bookmark folders, Collections, Comments, TV channels, SubtitleLang.
+ * Bookmark folders, Collections, TV channels, SubtitleLang.
  *
  * Key differences between history and catalog API:
  * - files[].file (not url)
@@ -60,7 +60,6 @@ data class HistoryItem(
     @SerialName("rating_votes") val ratingVotes: String? = "",
     @SerialName("rating_percentage") val ratingPercentage: String? = "",
     @SerialName("views") val views: Int? = 0,
-    @SerialName("comments") val comments: Int? = 0,
     @SerialName("posters") val posters: Posters? = Posters(),
     @SerialName("trailer") val trailer: HistoryTrailer? = null,
     @SerialName("finished") val finished: Boolean? = false,
@@ -165,42 +164,6 @@ data class Collection(
     @SerialName("created") val created: String? = "",
     @SerialName("updated") val updated: String? = "",
     @SerialName("posters") val posters: Posters? = null
-)
-
-// --- Comments ---
-
-/**
- * Comment user. Maps to v5/o1.
- */
-@Serializable
-data class CommentUser(
-    @SerialName("id") val id: Int? = 0,
-    @SerialName("name") val name: String? = "",
-    @SerialName("avatar") val avatar: String? = ""
-)
-
-/**
- * Comment on an item. Maps to v5/l.
- */
-@Serializable
-data class Comment(
-    @SerialName("id") val id: Int? = 0,
-    @SerialName("depth") val depth: Int? = 0,
-    @SerialName("unread") val unread: Boolean? = false,
-    @SerialName("deleted") val deleted: Boolean? = false,
-    @SerialName("message") val message: String? = "",
-    @SerialName("created") val created: String? = "",
-    @SerialName("rating") val rating: String? = "",
-    @SerialName("user") val user: CommentUser? = null
-)
-
-/**
- * Comment item (the item being commented on). Maps to v5/m.
- */
-@Serializable
-data class CommentItem(
-    @SerialName("id") val id: Int? = 0,
-    @SerialName("title") val title: String? = ""
 )
 
 // --- TV channel ---
