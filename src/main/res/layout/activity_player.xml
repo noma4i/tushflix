@@ -24,13 +24,13 @@
         android:clickable="true"
         android:visibility="gone" />
 
-    <!-- Seek counter (W4.7.11): lower center, above the time bar of an open overlay. -->
+    <!-- Seek counter (W4.7.11): above the loading ring, which stands in the center of the screen. -->
     <pub.tushflix.ui.SeekCounterView
         android:id="@+id/seek_counter"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="192dp"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="132dp"
         android:background="@drawable/seek_counter_bg"
         android:paddingHorizontal="24dp"
         android:paddingVertical="12dp"

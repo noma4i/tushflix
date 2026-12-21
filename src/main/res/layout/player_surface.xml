@@ -59,7 +59,7 @@
                     app:lottie_autoPlay="false" />
             </FrameLayout>
 
-            <!-- A wait after the first picture: the dim and the ring fade as one view. The ring stands above the seek counter. -->
+            <!-- A wait after the first picture: the dim and the ring fade as one view. -->
             <pub.tushflix.ui.PlayerRingView
                 android:id="@+id/loader_ring"
                 android:layout_width="match_parent"
@@ -71,7 +71,6 @@
                     android:layout_width="56dp"
                     android:layout_height="56dp"
                     android:layout_gravity="center"
-                    android:layout_marginBottom="112dp"
                     android:importantForAccessibility="no"
                     android:src="@drawable/player_loader" />
             </pub.tushflix.ui.PlayerRingView>
