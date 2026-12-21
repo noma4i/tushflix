@@ -8,6 +8,13 @@ import android.view.ViewGroup
 import androidx.core.widget.NestedScrollView
 
 /**
+ * Offset that puts a section with [sectionTop] (content coordinates) [margin] below the top, never
+ * past the end of the content.
+ */
+fun sectionScrollOffset(sectionTop: Int, margin: Int, contentHeight: Int, viewport: Int): Int =
+    (sectionTop - margin).coerceIn(0, (contentHeight - viewport).coerceAtLeast(0))
+
+/**
  * Vertical scroll of a first page and a section below it (spec 07 R3.5). The first child of the
  * content is as high as the viewport minus [peek], so [peek] px of the section show at rest. Focus
  * alone decides the offset: focus on the first page shows the top, focus below it shows the end.

@@ -203,6 +203,13 @@ internal fun pickStartPosition(watched: List<List<Boolean>>): Pair<Int, Int> {
     return if (next < watched.size && watched[next].isNotEmpty()) next to 0 else last to 0
 }
 
+/**
+ * Episode a season row opens at (R3.6): the one after the last watched; nothing watched: the first;
+ * the last one watched: the last.
+ */
+internal fun startEpisodeIndex(watched: List<Boolean>): Int =
+    (watched.indexOfLast { it } + 1).coerceAtMost(watched.lastIndex).coerceAtLeast(0)
+
 internal fun durationText(seconds: Long): String {
     if (seconds <= 0) return ""
     return "%d:%02d".format(seconds / 60, seconds % 60)
