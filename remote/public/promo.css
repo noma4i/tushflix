@@ -76,6 +76,9 @@ h1 { margin: 0; }
 .button:hover { border-color: var(--cream); }
 .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 
+.actions .button { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; height: 2.75rem; padding: 0 1.25rem; font-size: 1rem; }
+.version { font-size: 0.875rem; font-weight: 400; opacity: 0.85; }
+
 /* Out of the flow, so the hero keeps its place. */
 .repo { position: absolute; top: 0.25rem; right: 0.75rem; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0.75rem; font-size: 0.875rem; }
 .stars:not([hidden]) { display: inline-flex; align-items: center; gap: 0.3rem; }
