@@ -16,7 +16,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import androidx.annotation.DimenRes
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
@@ -76,9 +75,11 @@ class NavRail @JvmOverloads constructor(
     private val labels = mutableListOf<TextView>()
     private val headers = mutableListOf<TextView>()
     private val items = LinearLayout(context).apply { orientation = VERTICAL }
-    private val brandText = LinearLayout(context).apply {
-        orientation = VERTICAL
+    private val brandName = ImageView(context).apply {
+        setImageResource(R.drawable.brand_wordmark)
+        scaleType = ImageView.ScaleType.FIT_START
         visibility = View.GONE
+        isFocusable = false
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     private var homePill: View? = null
@@ -148,7 +149,7 @@ class NavRail @JvmOverloads constructor(
 
     /**
      * Brand row at the rail top; not focusable. The mark is centered in the collapsed width (stays put when the rail
-     * widens). Name and slogan start at the collapsed width and show with the labels.
+     * widens). The name starts at the collapsed width and shows with the labels.
      */
     private fun addBrandRow() {
         val size = resources.getDimensionPixelSize(R.dimen.nav_rail_mark)
@@ -164,29 +165,14 @@ class NavRail @JvmOverloads constructor(
         row.addView(mark, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, size, Gravity.START).apply {
             marginStart = (collapsedWidth - size) / 2
         })
-        // A fixed width: the drawables keep their size while the rail width animates and clips them.
-        val textWidth = expandedWidth - collapsedWidth
-        row.addView(brandText, FrameLayout.LayoutParams(textWidth, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL).apply {
+        // A fixed width: the name keeps its size while the rail width animates and clips it.
+        val nameHeight = resources.getDimensionPixelSize(R.dimen.nav_rail_wordmark)
+        row.addView(brandName, FrameLayout.LayoutParams(expandedWidth - collapsedWidth, nameHeight, Gravity.CENTER_VERTICAL).apply {
             marginStart = collapsedWidth
         })
-        addBrandLine(R.drawable.brand_wordmark, R.dimen.nav_rail_wordmark, 0)
-        addBrandLine(R.drawable.brand_tagline, R.dimen.nav_rail_tagline, resources.getDimensionPixelSize(R.dimen.nav_rail_brand_gap))
         addView(row, LayoutParams(LayoutParams.MATCH_PARENT, size).apply {
             topMargin = gap
             bottomMargin = gap
-        })
-    }
-
-    private fun addBrandLine(@DrawableRes drawable: Int, @DimenRes height: Int, top: Int) {
-        val line = ImageView(context).apply {
-            setImageResource(drawable)
-            adjustViewBounds = true
-            scaleType = ImageView.ScaleType.FIT_START
-            isFocusable = false
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
-        brandText.addView(line, LayoutParams(LayoutParams.WRAP_CONTENT, resources.getDimensionPixelSize(height)).apply {
-            topMargin = top
         })
     }
 
@@ -361,7 +347,7 @@ class NavRail @JvmOverloads constructor(
     private fun setExpanded(expanded: Boolean) {
         if (expanded == isExpanded) return
         isExpanded = expanded
-        brandText.visibility = if (expanded) View.VISIBLE else View.GONE
+        brandName.visibility = if (expanded) View.VISIBLE else View.GONE
         labels.forEach { it.visibility = if (expanded) View.VISIBLE else View.GONE }
         headers.forEach { it.visibility = if (expanded) View.VISIBLE else View.GONE }
         applyBadge()
