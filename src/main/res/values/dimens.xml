@@ -40,6 +40,12 @@
     <!-- Item screen: height the similar row takes from page 1; the poster tops show this minus card_spacing. -->
     <dimen name="similar_peek">40dp</dimen>
 
+    <dimen name="section_header_height">36dp</dimen>
+    <!-- 16:9 card 240 x 135 plus card_spacing above and below. -->
+    <dimen name="episode_row_height">147dp</dimen>
+    <!-- Poster card 198, title 2 lines, meta line, card_spacing above and below. -->
+    <dimen name="similar_row_height">276dp</dimen>
+
     <dimen name="info_poster_width">260dp</dimen>
     <dimen name="history_poster_width">76dp</dimen>
     <dimen name="history_poster_height">114dp</dimen>

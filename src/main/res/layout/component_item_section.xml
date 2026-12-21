@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One section below page 1 of the item screen: header and a horizontal card row.
+     The row height is set in ItemSections, so the section height never depends on the bound cards. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/section_header"
+        android:layout_width="wrap_content"
+        android:layout_height="@dimen/section_header_height"
+        android:layout_marginStart="@dimen/screen_margin_h"
+        android:gravity="center_vertical"
+        android:singleLine="true"
+        android:textColor="@color/tushflix_text"
+        android:textSize="@dimen/text_meta"
+        android:textStyle="bold" />
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/section_list"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/episode_row_height"
+        android:layout_marginStart="@dimen/screen_margin_h"
+        android:layout_marginEnd="@dimen/screen_margin_h"
+        android:clipChildren="false"
+        android:clipToPadding="false" />
+</LinearLayout>

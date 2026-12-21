@@ -30,6 +30,19 @@ class PagedScrollView(context: Context, attrs: AttributeSet?) : NestedScrollView
 
     private val content: ViewGroup get() = getChildAt(0) as ViewGroup
 
+    /** Called after every scroll step and layout pass. */
+    var onMoved: (() -> Unit)? = null
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        onMoved?.invoke()
+    }
+
+    override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
+        super.onScrollChanged(l, t, oldl, oldt)
+        onMoved?.invoke()
+    }
+
     var peek: Int = 0
         set(value) {
             if (field == value) return
