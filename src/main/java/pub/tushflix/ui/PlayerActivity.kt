@@ -26,6 +26,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import androidx.media3.ui.PlayerControlView
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Job
@@ -75,6 +76,19 @@ internal class StartOverlay {
 
 internal fun overlayAllowed(sawReady: Boolean): Boolean = sawReady
 
+internal enum class OkAction { COMMIT_SEEK, TOGGLE, PASS }
+
+/**
+ * What OK does (W4.7.5, W4.7.11): a counted seek is committed; over the bare video playback toggles; else
+ * the focused view gets the key. Before the first READY nothing changes (W4.7.9).
+ */
+internal fun okAction(ready: Boolean, counting: Boolean, panelOpen: Boolean, overlayShown: Boolean): OkAction = when {
+    !ready -> OkAction.PASS
+    counting -> OkAction.COMMIT_SEEK
+    panelOpen || overlayShown -> OkAction.PASS
+    else -> OkAction.TOGGLE
+}
+
 /** Track panel row: a [value] makes a page entry row (value and chevron), else CHECK shows on the picked row. */
 internal fun trackRowModel(label: String, selected: Boolean, value: String?) = ListRowModel(
     key = label,
@@ -105,6 +119,7 @@ class PlayerActivity : TushflixActivity() {
         private const val NOTICE_FADE_OUT_MS = 300L
         private const val NOTICE_TOTAL_MS = 3000L
         private const val SEEK_TICK_MS = 50L
+        private val OK_KEYS = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
         private val NETWORK_ERROR_CODES = setOf(
             PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
@@ -139,8 +154,8 @@ class PlayerActivity : TushflixActivity() {
     private val seekHold = SeekHold(SystemClock::uptimeMillis)
     private val seekTick = Runnable { applySeek(seekHold.tick()) }
 
-    /** Keys whose down went to the seek: their repeats and up must not reach the PlayerView. */
-    private val seekKeys = HashSet<Int>()
+    /** Keys whose down was handled here: their repeats and up must not reach the PlayerView. */
+    private val eatenKeys = HashSet<Int>()
 
     /** BACK (W4.7.7): anything visible is hidden at once, playback continues; with nothing visible the player closes. */
     private val backHandler = object : OnBackPressedCallback(true) {
@@ -448,7 +463,7 @@ class PlayerActivity : TushflixActivity() {
     override fun onStop() {
         stopped = true
         // A stopped screen may never get the key up: the pending seek is dropped.
-        seekKeys.clear()
+        eatenKeys.clear()
         applySeek(seekHold.cancel())
         HomeChannelsSync.videoOnScreen = false
         syncLoader()
@@ -483,13 +498,13 @@ class PlayerActivity : TushflixActivity() {
         syncLoader()
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean = onSeekKey(event) || super.dispatchKeyEvent(event)
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = onPlayerKey(event) || super.dispatchKeyEvent(event)
 
     /**
      * W4.7.11: LEFT/RIGHT seek while the overlay is hidden or the time bar has the focus; the media keys
-     * seek with any focus; OK commits a pending seek. Nothing before the first READY or with the track panel.
+     * seek with any focus. Nothing before the first READY or with the track panel. OK follows [okAction].
      */
-    private fun onSeekKey(event: KeyEvent): Boolean {
+    private fun onPlayerKey(event: KeyEvent): Boolean {
         val code = event.keyCode
         val direction = when (code) {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> SEEK_BACK
@@ -497,35 +512,54 @@ class PlayerActivity : TushflixActivity() {
             else -> null
         }
         if (event.action == KeyEvent.ACTION_UP) {
-            if (!seekKeys.remove(code)) return false
+            if (!eatenKeys.remove(code)) return false
             if (direction != null) applySeek(if (event.isCanceled) seekHold.cancel() else seekHold.release(direction))
             return true
         }
         if (event.action != KeyEvent.ACTION_DOWN) return false
         if (event.repeatCount > 0) {
-            if (code !in seekKeys) return false
+            if (code !in eatenKeys) return false
             applySeek(seekHold.repeat())
             return true
         }
-        seekKeys.remove(code)
-        if (!startOverlay.allowed() || panel != null) return false
-        val status = when {
-            direction != null -> {
-                val mediaKey = code == KeyEvent.KEYCODE_MEDIA_REWIND || code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
-                val timeBarFocused = binding.playerView.findViewById<View>(R.id.exo_progress).isFocused
-                if (!mediaKey && controllerShown && !timeBarFocused) return false
-                val exo = player?.getPlayer() ?: return false
-                seekHold.press(direction, exo.currentPosition, exo.duration)
-            }
-            code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER ||
-                code == KeyEvent.KEYCODE_NUMPAD_ENTER -> seekHold.commit()
-            else -> return false
+        eatenKeys.remove(code)
+        val handled = when {
+            direction != null -> startSeek(code, direction)
+            code in OK_KEYS -> onOk()
+            else -> false
         }
+        if (handled) eatenKeys.add(code)
+        return handled
+    }
+
+    private fun startSeek(code: Int, direction: Int): Boolean {
+        if (!startOverlay.allowed() || panel != null) return false
+        val mediaKey = code == KeyEvent.KEYCODE_MEDIA_REWIND || code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
+        val timeBarFocused = binding.playerView.findViewById<View>(R.id.exo_progress).isFocused
+        if (!mediaKey && controllerShown && !timeBarFocused) return false
+        val exo = player?.getPlayer() ?: return false
+        val status = seekHold.press(direction, exo.currentPosition, exo.duration)
         if (status.state == SeekState.IDLE) return false
-        seekKeys.add(code)
         // An open overlay stays for the seek: this restarts its auto-hide.
         if (controllerShown) binding.playerView.showController()
         applySeek(status)
+        return true
+    }
+
+    private fun onOk(): Boolean {
+        when (okAction(startOverlay.allowed(), seekHold.counting, panel != null, controllerShown)) {
+            OkAction.PASS -> return false
+            OkAction.COMMIT_SEEK -> {
+                if (controllerShown) binding.playerView.showController()
+                applySeek(seekHold.commit())
+            }
+            OkAction.TOGGLE -> {
+                val exo = player?.getPlayer() ?: return false
+                Util.handlePlayPauseButtonAction(exo)
+                binding.playerView.showController()
+                binding.playerView.findViewById<View>(androidx.media3.ui.R.id.exo_play_pause).requestFocus()
+            }
+        }
         return true
     }
 
