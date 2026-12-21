@@ -1,5 +1,6 @@
 package pub.tushflix.ui
 
+import android.graphics.Rect
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -8,7 +9,6 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
-import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -43,6 +43,7 @@ class PhonesActivity : TushflixActivity() {
         list.layoutManager = LinearLayoutManager(this)
         list.itemAnimator = null
         list.adapter = adapter
+        list.addItemDecoration(GapAbove(resources.getDimensionPixelSize(R.dimen.space_xs)))
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { link.phones.collect(::show) }
         }
@@ -109,6 +110,16 @@ class PhonesActivity : TushflixActivity() {
     }
 }
 
+/**
+ * A gap between items only. A space below the last item stays outside the focus scroll and keeps
+ * the bottom fade over that item.
+ */
+private class GapAbove(private val gap: Int) : RecyclerView.ItemDecoration() {
+    override fun getItemOffsets(outRect: Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
+        if (parent.getChildAdapterPosition(view) > 0) outRect.top = gap
+    }
+}
+
 /** Rows and group headers of [PhonesActivity]; headers take no focus. */
 private class PhonesAdapter(private val onClick: (PhoneListItem) -> Unit) : RecyclerView.Adapter<ComponentHolder>() {
 
@@ -152,9 +163,6 @@ private class PhonesAdapter(private val onClick: (PhoneListItem) -> Unit) : Recy
         val resources = parent.resources
         // Shorter than a settings row: 7 and more rows stay on the screen.
         view.minimumHeight = resources.getDimensionPixelSize(R.dimen.phone_row_height)
-        view.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-            bottomMargin = resources.getDimensionPixelSize(R.dimen.space_xs)
-        }
         val holder = ComponentHolder(view)
         view.setOnClickListener {
             holder.bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION }?.let { onClick(items[it]) }
