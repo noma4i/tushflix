@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Black badge of the episode number, flush with the top left corner of a tile (spec 07 W4.8.4). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#e60b0b0f" />
+    <corners android:bottomRightRadius="8dp" />
+</shape>

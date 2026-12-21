@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- WideTile component: 16:9 tile, image (or card_bg + icon), eased bottom scrim, kicker + title + meta,
+<!-- WideTile component: 16:9 tile, image (or card_bg + icon), eased bottom scrim, kicker badge top-left, title + meta,
      watched ribbon top-right, progress on the bottom edge, focus stroke through the duplicateParentState chain.
      The width is set by WideTile.create: FIXED = wide_tile_width, FILL = match_parent. -->
 <pub.tushflix.ui.components.RatioFrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -42,37 +42,44 @@
         android:layout_height="match_parent"
         android:background="@drawable/episode_card_scrim" />
 
+    <!-- The number of the episode: a small black badge in the top left corner. -->
+    <TextView
+        android:id="@+id/wt_kicker"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:background="@drawable/tile_kicker_bg"
+        android:ellipsize="end"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:paddingStart="10dp"
+        android:paddingTop="5dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="4dp"
+        android:textColor="@color/tushflix_brand_cream"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|start"
         android:orientation="vertical"
-        android:padding="@dimen/space_md">
-
-        <TextView
-            android:id="@+id/wt_kicker"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:shadowColor="#cc000000"
-            android:shadowDy="1"
-            android:shadowRadius="4"
-            android:textColor="#ccffffff"
-            android:textSize="13sp"
-            android:visibility="gone" />
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="10dp">
 
         <TextView
             android:id="@+id/wt_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
-            android:maxLines="2"
+            android:maxLines="3"
             android:shadowColor="#cc000000"
             android:shadowDy="1"
             android:shadowRadius="4"
             android:textColor="@color/tushflix_text"
-            android:textSize="16sp"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
         <TextView
