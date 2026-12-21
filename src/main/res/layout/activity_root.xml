@@ -48,6 +48,32 @@
             android:focusable="false"
             android:importantForAccessibility="no"
             android:src="@drawable/brand_tagline" />
+
+        <!-- Phone remote: bottom edge 164dp, inside hero_height. -->
+        <FrameLayout
+            android:id="@+id/remote_corner"
+            android:layout_width="wrap_content"
+            android:layout_height="80dp"
+            android:layout_marginTop="8dp">
+
+            <FrameLayout
+                android:id="@+id/remote_qr_frame"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end"
+                android:background="@drawable/remote_qr_frame"
+                android:padding="4dp"
+                android:visibility="invisible">
+
+                <ImageView
+                    android:id="@+id/remote_qr"
+                    android:layout_width="72dp"
+                    android:layout_height="72dp"
+                    android:background="@color/tushflix_brand_cream"
+                    android:contentDescription="@string/remote_qr_description"
+                    android:scaleType="center" />
+            </FrameLayout>
+        </FrameLayout>
     </LinearLayout>
 
     <LinearLayout
@@ -144,4 +170,6 @@
         android:layout_width="@dimen/nav_rail_collapsed"
         android:layout_height="match_parent"
         android:layout_gravity="start" />
+
+    <include layout="@layout/remote_overlay" />
 </FrameLayout>
