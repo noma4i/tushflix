@@ -23,13 +23,13 @@ class LibraryMenuTest {
         val rows = railRows()
         assertEquals(
             listOf(
-                R.string.search_title, R.string.nav_home,
+                R.string.search_title, R.string.nav_home, R.string.history_title,
                 R.string.nav_section_library,
                 R.string.nav_new, R.string.nav_movies, R.string.nav_serials, R.string.nav_anime,
                 R.string.nav_concerts, R.string.nav_documovies, R.string.nav_docuserials,
                 R.string.nav_tvshows, R.string.nav_sport,
                 R.string.nav_section_more,
-                R.string.nav_watching, R.string.bookmarks_title, R.string.history_title,
+                R.string.nav_watching, R.string.bookmarks_title,
                 R.string.nav_new_episodes, R.string.collections_title,
                 R.string.filter_title, R.string.settings_title,
             ),
@@ -43,7 +43,7 @@ class LibraryMenuTest {
         val rows = railRows()
         val libraryAt = rows.indexOf(RailRow.Header(R.string.nav_section_library))
         val moreAt = rows.indexOf(RailRow.Header(R.string.nav_section_more))
-        assertEquals(RailRow.Entry(NavTarget.HOME), rows[libraryAt - 1])
+        assertEquals(RailRow.Entry(NavTarget.HISTORY), rows[libraryAt - 1])
         assertEquals(RailRow.Entry(NavTarget.NEWEST), rows[libraryAt + 1])
         assertEquals(RailRow.Entry(NavTarget.SPORT), rows[moreAt - 1])
         assertEquals(RailRow.Entry(NavTarget.WATCHING), rows[moreAt + 1])

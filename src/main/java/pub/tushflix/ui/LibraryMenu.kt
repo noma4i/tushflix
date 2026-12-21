@@ -98,13 +98,14 @@ fun moveInRail(order: RailOrder, target: NavTarget, up: Boolean): RailOrder {
 fun homeKeyStays(keyCode: Int, onFirstRow: Boolean): Boolean = onFirstRow && keyCode == KeyEvent.KEYCODE_DPAD_UP
 
 /**
- * Rail rows in screen order: the phone remote when [remote] is on, 2 top items, each section
+ * Rail rows in screen order: the phone remote when [remote] is on, 3 top items, each section
  * (header + its items), then 2 bottom items.
  */
 fun railRows(order: RailOrder = defaultRailOrder(), remote: Boolean = false): List<RailRow> = buildList {
     if (remote) add(RailRow.Entry(NavTarget.REMOTE))
     add(RailRow.Entry(NavTarget.SEARCH))
     add(RailRow.Entry(NavTarget.HOME))
+    add(RailRow.Entry(NavTarget.HISTORY))
     add(RailRow.Header(NavSection.LIBRARY.header))
     order.library.forEach { add(RailRow.Entry(it)) }
     add(RailRow.Header(NavSection.MORE.header))

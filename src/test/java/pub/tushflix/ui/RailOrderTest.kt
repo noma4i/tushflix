@@ -20,7 +20,7 @@ import pub.tushflix.ui.NavTarget.WATCHING
 class RailOrderTest {
 
     private val library = listOf(NEWEST, MOVIES, SERIALS, ANIME, CONCERTS, DOCUMOVIES, DOCUSERIALS, TVSHOWS, SPORT)
-    private val more = listOf(WATCHING, BOOKMARKS, HISTORY, NEW_EPISODES, COLLECTIONS)
+    private val more = listOf(WATCHING, BOOKMARKS, NEW_EPISODES, COLLECTIONS)
 
     @Test
     fun resolveNullIsTheSpecOrder() {
@@ -39,7 +39,26 @@ class RailOrderTest {
             listOf(SPORT, MOVIES, NEWEST, SERIALS, ANIME, CONCERTS, DOCUMOVIES, DOCUSERIALS, TVSHOWS),
             order.library,
         )
-        assertEquals(listOf(HISTORY, WATCHING, BOOKMARKS, NEW_EPISODES, COLLECTIONS), order.more)
+        assertEquals(listOf(WATCHING, BOOKMARKS, NEW_EPISODES, COLLECTIONS), order.more)
+    }
+
+    @Test
+    fun resolveDropsHistoryStoredInEitherSection() {
+        listOf(NavSection.LIBRARY, NavSection.MORE).forEach { section ->
+            val names = mapOf(
+                NavSection.LIBRARY to library.reversed().map { it.name },
+                NavSection.MORE to more.reversed().map { it.name },
+            )
+            val stored = names + (section to listOf("HISTORY") + names.getValue(section))
+            assertEquals(RailOrder(library.reversed(), more.reversed()), resolveRailOrder(stored))
+        }
+    }
+
+    @Test
+    fun historyCannotBeMoved() {
+        val order = defaultRailOrder()
+        assertEquals(order, moveInRail(order, HISTORY, up = true))
+        assertEquals(order, moveInRail(order, HISTORY, up = false))
     }
 
     @Test
@@ -59,7 +78,7 @@ class RailOrderTest {
         assertEquals(listOf(MOVIES, NEWEST) + library.drop(2), moveInRail(order, MOVIES, up = true).library)
         assertEquals(listOf(NEWEST, SERIALS, MOVIES) + library.drop(3), moveInRail(order, MOVIES, up = false).library)
         assertEquals(listOf(BOOKMARKS, WATCHING) + more.drop(2), moveInRail(order, BOOKMARKS, up = true).more)
-        assertEquals(listOf(WATCHING, HISTORY, BOOKMARKS) + more.drop(3), moveInRail(order, BOOKMARKS, up = false).more)
+        assertEquals(listOf(WATCHING, NEW_EPISODES, BOOKMARKS) + more.drop(3), moveInRail(order, BOOKMARKS, up = false).more)
     }
 
     @Test
@@ -90,16 +109,21 @@ class RailOrderTest {
     @Test
     fun railRowsKeepFixedItemsAndHeaders() {
         val order = moveInRail(defaultRailOrder(), SPORT, up = false)
-        val rows = railRows(order)
-        assertEquals(RailRow.Entry(NavTarget.SEARCH), rows[0])
-        assertEquals(RailRow.Entry(NavTarget.HOME), rows[1])
-        assertEquals(RailRow.Header(NavSection.LIBRARY.header), rows[2])
-        val moreAt = rows.indexOf(RailRow.Header(NavSection.MORE.header))
-        assertEquals(RailRow.Entry(NEWEST), rows[3])
-        assertEquals(RailRow.Entry(TVSHOWS), rows[moreAt - 1])
-        assertEquals(RailRow.Entry(SPORT), rows[moreAt + 1])
-        assertEquals(RailRow.Entry(NavTarget.FILTER), rows[rows.size - 2])
-        assertEquals(RailRow.Entry(NavTarget.SETTINGS), rows.last())
-        assertEquals(2 + 1 + 8 + 1 + 6 + 2, rows.size)
+        listOf(false, true).forEach { remote ->
+            val all = railRows(order, remote)
+            if (remote) assertEquals(RailRow.Entry(NavTarget.REMOTE), all.first())
+            val rows = if (remote) all.drop(1) else all
+            assertEquals(RailRow.Entry(NavTarget.SEARCH), rows[0])
+            assertEquals(RailRow.Entry(NavTarget.HOME), rows[1])
+            assertEquals(RailRow.Entry(HISTORY), rows[2])
+            assertEquals(RailRow.Header(NavSection.LIBRARY.header), rows[3])
+            val moreAt = rows.indexOf(RailRow.Header(NavSection.MORE.header))
+            assertEquals(RailRow.Entry(NEWEST), rows[4])
+            assertEquals(RailRow.Entry(TVSHOWS), rows[moreAt - 1])
+            assertEquals(RailRow.Entry(SPORT), rows[moreAt + 1])
+            assertEquals(RailRow.Entry(NavTarget.FILTER), rows[rows.size - 2])
+            assertEquals(RailRow.Entry(NavTarget.SETTINGS), rows.last())
+            assertEquals(3 + 1 + 8 + 1 + 5 + 2, rows.size)
+        }
     }
 }
