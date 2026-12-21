@@ -13,7 +13,7 @@ private val TAG_PATTERN = Regex("""^(\d{1,4})\.(\d{1,2})\.(\d{1,2})$""")
 private val LIST_LINE = Regex("""^\s*(?:[-*+]|\d+\.)\s+(.+)$""")
 private val HEADING = Regex("""^\s*#{1,6}\s+(.+)$""")
 private const val REMOVED_HEADING = "Removed"
-private val LINK =Regex("""!?\[([^\]]*)]\([^)]*\)""")
+private val LINK = Regex("""!?\[([^\]]*)]\([^)]*\)""")
 private val EMPHASIS = Regex("""\*\*|__|`""")
 
 /** The answer of the "latest release" request, the used fields. */
