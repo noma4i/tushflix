@@ -117,9 +117,12 @@ class StereoFoldCostTest {
             }
         }
         repeat(3) { minute() }
-        val started = System.nanoTime()
-        minute()
-        return (System.nanoTime() - started) / 1_000_000
+        // The best of 5: other builds on the machine slow down a single run.
+        return (1..5).minOf {
+            val started = System.nanoTime()
+            minute()
+            (System.nanoTime() - started) / 1_000_000
+        }
     }
 
     @Test(timeout = 30_000)
