@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Series row of the "new episodes" list view: play icon, title + original title, last episode title,
+     sNNeMM, update date. Fixed height: a late episode never moves the rows. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="@dimen/component_row_min_height"
+    android:layout_marginBottom="@dimen/row_gap"
+    android:background="@drawable/list_row_bg"
+    android:focusable="true"
+    android:focusableInTouchMode="true"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="@dimen/space_md"
+    android:paddingEnd="@dimen/space_md">
+
+    <ImageView
+        android:layout_width="@dimen/component_row_icon"
+        android:layout_height="@dimen/component_row_icon"
+        android:layout_marginEnd="@dimen/space_md"
+        android:importantForAccessibility="no"
+        android:src="@drawable/ic_play" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/er_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/list_row_text"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/er_original"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/tushflix_text_muted"
+            android:textSize="15sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/er_episode"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/space_md"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textSize="@dimen/text_meta" />
+
+    <TextView
+        android:id="@+id/er_code"
+        android:layout_width="80dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/space_md"
+        android:maxLines="1"
+        android:textSize="@dimen/text_meta" />
+
+    <TextView
+        android:id="@+id/er_date"
+        android:layout_width="120dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/space_md"
+        android:gravity="end"
+        android:maxLines="1"
+        android:textColor="@color/tushflix_text_muted"
+        android:textSize="@dimen/text_meta" />
+</LinearLayout>

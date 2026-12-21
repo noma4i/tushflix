@@ -8,23 +8,30 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewTreeObserver
 import android.widget.TextView
+import androidx.core.view.doOnPreDraw
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import java.util.TimeZone
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import kotlinx.coroutines.withContext
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
+import pub.tushflix.data.CatalogView
 import pub.tushflix.data.DblayerStore
+import pub.tushflix.data.NewEpisodesViewStore
 import pub.tushflix.data.Prefetch
 import pub.tushflix.data.Ttl
 import pub.tushflix.data.catalogPage
 import pub.tushflix.model.Item
 import pub.tushflix.ui.components.CardWidth
 import pub.tushflix.ui.components.ComponentAdapter
+import pub.tushflix.ui.components.ComponentHolder
 import pub.tushflix.ui.components.NavigationDim
 import pub.tushflix.ui.components.Pill
 import pub.tushflix.ui.components.PillModel
@@ -36,13 +43,28 @@ import pub.tushflix.ui.components.PillStyle
  * L6.12, or newest, L6.14; each tab is one source and is selected when it gets focus).
  * Page 1 comes from the stored list (spec 08-local-first L6.10) and is edited in place; pages 2+ of
  * 50 load from REST as the focus nears the end, are appended and never stored. Card -> InfoActivity.
+ * New episodes only: a pill before the tabs switches between the grid and a list of series rows with
+ * their last episode (L6.12a).
  */
 class CatalogActivity : TushflixActivity() {
 
     private lateinit var list: RecyclerView
     private lateinit var emptyView: TextView
     private lateinit var adapter: ItemCardsAdapter
+    private lateinit var rowsAdapter: EpisodeRowsAdapter
     private lateinit var source: CatalogSource
+    private var view = CatalogView.GRID
+
+    /** Null on every screen without the view switch. */
+    private var viewStore: NewEpisodesViewStore? = null
+    private var episodes: EpisodeLoader? = null
+
+    /** The adapter of the chosen view. */
+    private val content: RecyclerView.Adapter<ComponentHolder> get() = if (view == CatalogView.LIST) rowsAdapter else adapter
+    private val columns: Int get() = if (view == CatalogView.LIST) 1 else COLUMNS
+
+    /** Tab-row position of the first tab: 1 behind the view switch. */
+    private val tabOffset: Int get() = if (viewStore != null) 1 else 0
     private var tabsAdapter: ComponentAdapter<PillModel>? = null
     private var tabsRow: RecyclerView? = null
     private var tabs: List<Pair<Int, CatalogSource>> = emptyList()
@@ -81,6 +103,15 @@ class CatalogActivity : TushflixActivity() {
     private var failed = false
 
     private val focusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ -> loadNextIfNeeded() }
+    private val layoutListener = ViewTreeObserver.OnGlobalLayoutListener { updateEpisodeWindow() }
+
+    /** Sends the applier steps to the adapter of the view shown at that time. */
+    private val notifier = object : ListNotifier {
+        override fun inserted(index: Int) = content.notifyItemInserted(index)
+        override fun changed(index: Int) = content.notifyItemChanged(index)
+        override fun removed(index: Int, count: Int) = content.notifyItemRangeRemoved(index, count)
+        override fun moved(from: Int, to: Int) = content.notifyItemMoved(from, to)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -94,18 +125,93 @@ class CatalogActivity : TushflixActivity() {
         findViewById<TextView>(R.id.screen_title).text = intent.getStringExtra(EXTRA_TITLE).orEmpty()
         list = findViewById(R.id.screen_list)
         emptyView = findViewById(R.id.screen_empty)
-        list.layoutManager = GridLayoutManager(this, COLUMNS)
-        adapter = ItemCardsAdapter(shown) { id ->
-            startActivity(Intent(this, InfoActivity::class.java).apply { putExtra("item_id", id) })
-        }
-        list.adapter = adapter
+        adapter = ItemCardsAdapter(shown, onClick = ::openItem)
+        val tabSet = intent.getStringExtra(EXTRA_TAB_SET)
+        if (tabSet == TAB_SET_NEW_EPISODES) setUpViewSwitch()
+        applyView()
         attachTouchFocusSync(list)
         NavigationDim.attach(list)
         list.viewTreeObserver.addOnGlobalFocusChangeListener(focusListener)
-        TAB_SETS[intent.getStringExtra(EXTRA_TAB_SET)]?.let { setUpTabs(it) }
+        TAB_SETS[tabSet]?.let { setUpTabs(it) }
         lifecycleScope.launch {
             DblayerStore.ready.await()
             start()
+        }
+    }
+
+    private fun openItem(id: Int) {
+        startActivity(Intent(this, InfoActivity::class.java).apply { putExtra("item_id", id) })
+    }
+
+    /** Restores the chosen view and builds the list view with its episode loader. */
+    private fun setUpViewSwitch() {
+        val app = application as TushflixApp
+        val store = NewEpisodesViewStore(this)
+        viewStore = store
+        view = store.load()
+        val loader = EpisodeLoader(
+            lifecycleScope,
+            watch = { id, emit ->
+                app.localCatalog.itemStream(id.toLong(), this).projection.collect { delivery ->
+                    val row = delivery.rows.firstOrNull() ?: return@collect
+                    try {
+                        emit(withContext(Dispatchers.Default) { EpisodeCell(lastEpisode(app.localCatalog.decodeItem(row.payload))) })
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.e(TAG, "decode failed item=$id", e)
+                    }
+                }
+            },
+            sync = { id ->
+                syncStoredItem(app.localCatalog, app.apiClient, id, Ttl.ITEM)
+                    .onFailure { Log.e(TAG, "episode load failed item=$id", it) }
+            },
+            onChanged = { id -> rowsAdapter.episodeArrived(id) },
+        )
+        episodes = loader
+        val months = resources.getStringArray(R.array.history_months_short).asList()
+        rowsAdapter = EpisodeRowsAdapter(
+            shown,
+            cellOf = loader::cell,
+            dateOf = { updateDateText(it.updatedAt, TimeZone.getDefault(), months) },
+            onClick = ::openItem,
+        )
+        list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) = updateEpisodeWindow()
+        })
+        list.viewTreeObserver.addOnGlobalLayoutListener(layoutListener)
+    }
+
+    /** Tells the loader which rows are on screen; none outside the list view. */
+    private fun updateEpisodeWindow() {
+        val loader = episodes ?: return
+        val layout = list.layoutManager as? LinearLayoutManager
+        if (view != CatalogView.LIST || list.adapter !== rowsAdapter || layout == null) {
+            loader.show(emptyList())
+            return
+        }
+        val window = episodeWindow(layout.findFirstVisibleItemPosition(), layout.findLastVisibleItemPosition(), shown.size)
+        loader.show(window.mapNotNull { index -> shown[index].id?.takeIf { it > 0 } })
+    }
+
+    /** Puts the layout and adapter of the chosen view on the list. */
+    private fun applyView() {
+        list.layoutManager = if (view == CatalogView.LIST) LinearLayoutManager(this) else GridLayoutManager(this, COLUMNS)
+        list.adapter = content
+    }
+
+    /** Switches grid and list over the same cards, through the crossfade. */
+    private fun toggleView() {
+        val store = viewStore ?: return
+        val first = (list.layoutManager as LinearLayoutManager).findFirstVisibleItemPosition()
+        view = if (view == CatalogView.GRID) CatalogView.LIST else CatalogView.GRID
+        store.save(view)
+        submitTabs()
+        crossfade.swap(list) {
+            applyView()
+            list.scrollToPosition(first.coerceAtLeast(0))
+            render()
         }
     }
 
@@ -116,14 +222,19 @@ class CatalogActivity : TushflixActivity() {
             Pill(),
             { it.key },
             { model ->
-                val key = model.key as Int
-                mark(key)
-                tabSwitch.click(key)
+                val key = model.key as? Int
+                if (key == null) {
+                    toggleView()
+                } else {
+                    mark(key)
+                    tabSwitch.click(key)
+                }
             },
             onFocus = { model ->
-                val key = model.key as Int
-                mark(key)
-                tabSwitch.focus(key)
+                (model.key as? Int)?.let { key ->
+                    mark(key)
+                    tabSwitch.focus(key)
+                }
             },
         )
         tabs = set
@@ -135,6 +246,10 @@ class CatalogActivity : TushflixActivity() {
         row.visibility = View.VISIBLE
         source = tabs[selectedTab].second
         submitTabs()
+        // The view switch stands first; the screen still opens on the selected tab.
+        if (viewStore != null) {
+            row.doOnPreDraw { row.findViewHolderForAdapterPosition(tabOffset + selectedTab)?.itemView?.requestFocus() }
+        }
     }
 
     /**
@@ -144,14 +259,14 @@ class CatalogActivity : TushflixActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val row = tabsRow
         if (row != null && event.action == KeyEvent.ACTION_DOWN) {
-            if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && row.findFocus() != null && adapter.itemCount > 0) {
+            if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && row.findFocus() != null && content.itemCount > 0) {
                 list.scrollToPosition(0)
                 val first = list.findViewHolderForAdapterPosition(0)?.itemView
                 if (first != null && first.requestFocus()) return true
             }
             val position = list.focusedPosition()
-            if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP && position != null && position < COLUMNS) {
-                val selected = row.findViewHolderForAdapterPosition(selectedTab)?.itemView
+            if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP && position != null && position < columns) {
+                val selected = row.findViewHolderForAdapterPosition(tabOffset + selectedTab)?.itemView
                 if (selected != null && selected.requestFocus()) return true
             }
         }
@@ -159,10 +274,21 @@ class CatalogActivity : TushflixActivity() {
     }
 
     private fun submitTabs() {
-        tabsAdapter?.submit(
-            tabs.mapIndexed { index, (label, _) ->
-                PillModel(key = index, label = getString(label), style = PillStyle.SECONDARY, selected = index == markedTab)
-            },
+        val pills = tabs.mapIndexed { index, (label, _) ->
+            PillModel(key = index, label = getString(label), style = PillStyle.SECONDARY, selected = index == markedTab)
+        }
+        tabsAdapter?.submit(listOfNotNull(viewPill()) + pills)
+    }
+
+    /** The view switch: the icon and description of the view shown now. */
+    private fun viewPill(): PillModel? {
+        if (viewStore == null) return null
+        val list = view == CatalogView.LIST
+        return PillModel(
+            key = VIEW_KEY,
+            iconRes = if (list) R.drawable.ic_view_list else R.drawable.ic_view_grid,
+            label = getString(if (list) R.string.view_list else R.string.view_grid),
+            style = PillStyle.ICON,
         )
     }
 
@@ -183,7 +309,7 @@ class CatalogActivity : TushflixActivity() {
         page1.clear()
         tail.clear()
         tailIds.clear()
-        adapter.notifyItemRangeRemoved(0, removed)
+        content.notifyItemRangeRemoved(0, removed)
         page = 1
         totalPages = null
         loading = false
@@ -200,6 +326,8 @@ class CatalogActivity : TushflixActivity() {
 
     override fun onDestroy() {
         list.viewTreeObserver.removeOnGlobalFocusChangeListener(focusListener)
+        list.viewTreeObserver.removeOnGlobalLayoutListener(layoutListener)
+        episodes?.show(emptyList())
         crossfade.drop()
         super.onDestroy()
     }
@@ -210,7 +338,7 @@ class CatalogActivity : TushflixActivity() {
         val shownSource = source
         sourceJob = Job(lifecycleScope.coroutineContext[Job])
         val scope = lifecycleScope + sourceJob
-        val applier = ProjectionApplier(adapter.asNotifier(), { app.localCatalog.decodeItem(it.payload) }, ::entryKey, page1)
+        val applier = ProjectionApplier(notifier,{ app.localCatalog.decodeItem(it.payload) }, ::entryKey, page1)
         val stream = app.localCatalog.listStream(Prefetch.catalogKey(shownSource), scope)
         scope.launch {
             stream.projection.collect { projection ->
@@ -232,23 +360,32 @@ class CatalogActivity : TushflixActivity() {
     private fun render() {
         if (shown.isNotEmpty()) {
             emptyView.visibility = View.GONE
-            if (list.adapter !== adapter) list.adapter = adapter
+            if (list.adapter !== content) list.adapter = content
             contentBound()
             return
         }
         if (!delivered && !synced) return
         if (!synced) {
-            if (list.adapter !is PlaceholderCardsAdapter) {
-                list.adapter = PlaceholderCardsAdapter(CardWidth.FILL, PLACEHOLDERS)
-            }
+            showPlaceholders()
             contentBound()
             return
         }
         if (!delivered) return
-        if (list.adapter !== adapter) list.adapter = adapter
+        if (list.adapter !== content) list.adapter = content
         emptyView.setText(if (failed) R.string.error_server else R.string.search_empty)
         emptyView.visibility = View.VISIBLE
         contentBound()
+    }
+
+    /** Empty blocks of the chosen view, kept when already shown. */
+    private fun showPlaceholders() {
+        if (view == CatalogView.LIST) {
+            if (list.adapter !is PlaceholderAdapter) {
+                list.adapter = PlaceholderAdapter(R.layout.component_episode_row, PLACEHOLDERS)
+            }
+        } else if (list.adapter !is PlaceholderCardsAdapter) {
+            list.adapter = PlaceholderCardsAdapter(CardWidth.FILL, PLACEHOLDERS)
+        }
     }
 
     /** The first delivery of the shown source is decided: the first frame may draw, the old tab snapshot may fade. */
@@ -295,7 +432,7 @@ class CatalogActivity : TushflixActivity() {
         if (added.isEmpty()) return
         val start = shown.size
         tail.addAll(added)
-        adapter.notifyItemRangeInserted(start, added.size)
+        content.notifyItemRangeInserted(start, added.size)
     }
 
     companion object {
@@ -309,6 +446,7 @@ class CatalogActivity : TushflixActivity() {
         private const val COLUMNS = 6
         private const val PLACEHOLDERS = 18
         private const val TAG = "TushflixCatalog"
+        private const val VIEW_KEY = "view"
 
         /** The intent that opens the grid of [source] under [title]; [tabSet] (a [TAB_SETS] key) shows its tab row. */
         fun intent(context: Context, title: String, source: CatalogSource, tabSet: String? = null): Intent =

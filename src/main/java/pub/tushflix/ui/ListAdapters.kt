@@ -11,6 +11,8 @@ import pub.tushflix.model.Item
 import pub.tushflix.ui.components.CardWidth
 import pub.tushflix.ui.components.Component
 import pub.tushflix.ui.components.ComponentHolder
+import pub.tushflix.ui.components.EpisodeRow
+import pub.tushflix.ui.components.EpisodeRowModel
 import pub.tushflix.ui.components.ImageSizes
 import pub.tushflix.ui.components.ListRow
 import pub.tushflix.ui.components.ListRowModel
@@ -150,6 +152,45 @@ class ItemCardsAdapter(
     }
 
     override fun onViewRecycled(holder: ComponentHolder) = card.unbind(holder.itemView)
+}
+
+/**
+ * The series rows of the list view over [items]; [cellOf] gives the last episode of an item id,
+ * [episodeArrived] refreshes it in place. Click by item id.
+ */
+class EpisodeRowsAdapter(
+    private val items: List<Item>,
+    private val cellOf: (Int) -> EpisodeCell?,
+    private val dateOf: (Item) -> String,
+    private val onClick: (Int) -> Unit,
+) : RecyclerView.Adapter<ComponentHolder>() {
+
+    private val row = EpisodeRow()
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ComponentHolder = ComponentHolder(row.create(parent))
+
+    override fun getItemCount(): Int = items.size
+
+    override fun onBindViewHolder(holder: ComponentHolder, position: Int) {
+        val item = items[position]
+        val (title, original) = splitTitle(item.title)
+        row.bind(holder.itemView, EpisodeRowModel(title, original, cellOf(item.id ?: 0), dateOf(item)))
+        holder.itemView.setOnClickListener { onClick(item.id ?: 0) }
+    }
+
+    override fun onBindViewHolder(holder: ComponentHolder, position: Int, payloads: MutableList<Any>) {
+        if (payloads.isEmpty() || payloads.any { it != EPISODE }) return onBindViewHolder(holder, position)
+        row.bindCell(holder.itemView, cellOf(items[position].id ?: 0))
+    }
+
+    fun episodeArrived(id: Int) {
+        val position = items.indexOfFirst { it.id == id }
+        if (position >= 0) notifyItemChanged(position, EPISODE)
+    }
+
+    private companion object {
+        const val EPISODE = "episode"
+    }
 }
 
 /** The adapter position of the row that holds focus, or null. */

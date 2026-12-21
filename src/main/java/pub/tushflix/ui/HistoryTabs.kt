@@ -58,7 +58,7 @@ fun historyCardMeta(
     year: Int?,
 ): String {
     val cal = Calendar.getInstance(zone).apply { timeInMillis = lastSeen * 1000L }
-    val date = "${cal.get(Calendar.DAY_OF_MONTH)} ${shortMonths[cal.get(Calendar.MONTH)]}"
+    val date = shortDate(cal, shortMonths)
     val tail = when {
         season > 0 -> "s%02de%02d".format(season, episode)
         year != null && year > 0 -> year.toString()
@@ -66,3 +66,7 @@ fun historyCardMeta(
     }
     return "$date \u00b7 $tail"
 }
+
+/** "d MMM" of the day of [cal]; [shortMonths] holds the 12 short month names. */
+fun shortDate(cal: Calendar, shortMonths: List<String>): String =
+    "${cal.get(Calendar.DAY_OF_MONTH)} ${shortMonths[cal.get(Calendar.MONTH)]}"
