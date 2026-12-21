@@ -38,7 +38,7 @@ sealed interface Answer {
 
 private const val MAX_PARALLEL = 4
 private const val MAX_PENDING = 16
-private const val TIMEOUT_MS = 10_000L
+private const val TIMEOUT_MS = 30_000L
 private const val MAX_PAGE = 200
 private const val MAX_QUERY = 100
 private const val MAX_PLOT = 4_000

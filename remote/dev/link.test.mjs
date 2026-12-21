@@ -147,7 +147,7 @@ test('frames with a wrong direction, session, key or an old number are dropped',
   assert.equal(await answer, 'real');
 });
 
-test('a request fails on a TV error, after 15 s of silence and when the TV leaves', async (context) => {
+test('a request fails on a TV error, after 35 s of silence and when the TV leaves', async (context) => {
   const { link, socket } = await ready(context);
 
   const refused = link.request('item', { id: 9 });
@@ -156,7 +156,7 @@ test('a request fails on a TV error, after 15 s of silence and when the TV leave
   await assert.rejects(refused, { code: 'not_found' });
 
   const silent = link.request('item', { id: 9 });
-  context.mock.timers.tick(15000);
+  context.mock.timers.tick(35000);
   await assert.rejects(silent, { code: 'timeout' });
 
   const interrupted = link.request('item', { id: 9 });

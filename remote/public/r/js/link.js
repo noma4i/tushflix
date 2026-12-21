@@ -1,6 +1,6 @@
 import { open, seal } from './crypto.js';
 
-const REQUEST_TIMEOUT = 15000;
+const REQUEST_TIMEOUT = 35000;
 const PAIR_TIMEOUT = 15000;
 const PING_EVERY = 25000;
 const PONG_WAIT = 5000;
