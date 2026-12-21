@@ -28,7 +28,7 @@
         android:layout_height="match_parent"
         android:background="@drawable/hero_scrim_bottom" />
 
-    <!-- R3.5: the first page is as high as the screen; the similar section continues below it. -->
+    <!-- R3.5, R3.6: the first page is as high as the screen minus the peek; sections continue below it. -->
     <pub.tushflix.ui.components.PagedScrollView
         android:id="@+id/info_scroll"
         android:layout_width="match_parent"
@@ -342,33 +342,17 @@
             android:textColor="@color/tushflix_text"
             android:textSize="14sp"
             android:visibility="gone" />
-
-        <!-- Fills the 40 dp under the action row; the text sits above the bottom edge fade. -->
-        <TextView
-            android:id="@+id/similar_header"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:layout_gravity="bottom|start"
-            android:paddingStart="@dimen/screen_margin_h"
-            android:paddingTop="2dp"
-            android:text="@string/similar_title"
-            android:textColor="@color/tushflix_text"
-            android:textSize="@dimen/text_meta"
-            android:textStyle="bold"
-            android:visibility="gone" />
     </FrameLayout>
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/similar_list"
+        <!-- R3.6: seasons (last first), then similar; rows are added by ItemSections. -->
+        <LinearLayout
+            android:id="@+id/item_sections"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/screen_margin_h"
-            android:layout_marginEnd="@dimen/screen_margin_h"
-            android:layout_marginBottom="@dimen/screen_margin_v"
             android:clipChildren="false"
             android:clipToPadding="false"
-            android:fadingEdgeLength="@dimen/list_fade_edge"
-            android:requiresFadingEdge="horizontal"
+            android:orientation="vertical"
+            android:paddingBottom="@dimen/screen_margin_v"
             android:visibility="gone" />
     </LinearLayout>
     </pub.tushflix.ui.components.PagedScrollView>

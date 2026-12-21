@@ -37,8 +37,10 @@
     <dimen name="button_height">44dp</dimen>
     <dimen name="button_corner">22dp</dimen>
 
-    <!-- Item screen: height the similar row takes from page 1; the poster tops show this minus card_spacing. -->
-    <dimen name="similar_peek">40dp</dimen>
+    <!-- Item screen. Peek = what the first section takes from page 1: its header plus 36 dp of the row. -->
+    <dimen name="section_peek">72dp</dimen>
+    <!-- Bottom inset of page 1: without sections, and the minimum with them. -->
+    <dimen name="info_bottom_margin">40dp</dimen>
 
     <dimen name="section_header_height">36dp</dimen>
     <!-- 16:9 card 240 x 135 plus card_spacing above and below. -->

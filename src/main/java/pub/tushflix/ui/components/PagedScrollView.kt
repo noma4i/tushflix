@@ -6,6 +6,7 @@ import android.util.AttributeSet
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.widget.NestedScrollView
+import pub.tushflix.R
 
 /**
  * Offset that puts a section with [sectionTop] (content coordinates) [margin] below the top, never
@@ -15,10 +16,11 @@ fun sectionScrollOffset(sectionTop: Int, margin: Int, contentHeight: Int, viewpo
     (sectionTop - margin).coerceIn(0, (contentHeight - viewport).coerceAtLeast(0))
 
 /**
- * Vertical scroll of a first page and a section below it (spec 07 R3.5). The first child of the
- * content is as high as the viewport minus [peek], so [peek] px of the section show at rest. Focus
- * alone decides the offset: focus on the first page shows the top, focus below it shows the end.
- * The scroll view itself never takes focus.
+ * Vertical scroll of a first page and sections below it (spec 07 R3.5, R3.6). The content has two
+ * children: the first page, as high as the viewport minus [peek], and the container of the sections,
+ * so [peek] px of the first section show at rest. Focus alone decides the offset: focus on the first
+ * page shows the top, focus in a section shows that section near the top. The scroll view itself
+ * never takes focus.
  */
 class PagedScrollView(context: Context, attrs: AttributeSet?) : NestedScrollView(context, attrs) {
 
@@ -30,11 +32,19 @@ class PagedScrollView(context: Context, attrs: AttributeSet?) : NestedScrollView
 
     private val content: ViewGroup get() = getChildAt(0) as ViewGroup
 
+    private var target = 0
+
     /** Called after every scroll step and layout pass. */
     var onMoved: (() -> Unit)? = null
 
+    /** A section inserted above the focused one moves it: the offset follows. */
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
+        val next = findFocus()?.let(::offsetFor)
+        if (next != null && next != target) {
+            target = next
+            scrollTo(0, next)
+        }
         onMoved?.invoke()
     }
 
@@ -56,15 +66,20 @@ class PagedScrollView(context: Context, attrs: AttributeSet?) : NestedScrollView
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
-    /** No minimal scroll to the focused view: [requestChildFocus] picks one of the two offsets. */
+    /** No minimal scroll to the focused view: [requestChildFocus] picks the offset. */
     override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect): Int = 0
 
     override fun requestChildFocus(child: View, focused: View) {
         super.requestChildFocus(child, focused)
-        val rect = Rect()
-        focused.getDrawingRect(rect)
-        offsetDescendantRectToMyCoords(focused, rect)
-        val below = rect.top >= content.getChildAt(0).height
-        smoothScrollTo(0, if (below) content.height - height else 0)
+        target = offsetFor(focused)
+        smoothScrollTo(0, target)
+    }
+
+    private fun offsetFor(focused: View): Int {
+        val sections = content.getChildAt(1)
+        var view = focused
+        while (view.parent !== sections) view = view.parent as? View ?: return 0
+        val margin = resources.getDimensionPixelSize(R.dimen.screen_margin_v)
+        return sectionScrollOffset(sections.top + view.top, margin, content.height, height)
     }
 }

@@ -13,8 +13,8 @@ import android.view.ViewGroup
 import pub.tushflix.ui.components.ChoiceDialog
 import androidx.core.view.children
 import androidx.core.view.isVisible
+import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.LinearLayoutManager
 import coil.load
 import com.noma4i.dblayer.eq
 import com.noma4i.dblayer.models.ListEntry
@@ -47,8 +47,8 @@ import pub.tushflix.ui.components.PosterCardModel
  * then one sync refreshes it from api/v1/items/{id} and every stored change rebinds the screen.
  * Any stored list row of the item fills the first frame before the item stream delivers.
  * Play opens PlayerActivity; the bookmark button opens a folder picker that checks the folders
- * holding the item; cast and director names open PersonResultsActivity; the similar row opens
- * another item.
+ * holding the item; cast and director names open PersonResultsActivity. Below page 1 are the
+ * episode sections (a click plays) and the similar row (a click opens another item).
  */
 class InfoActivity : TushflixActivity() {
 
@@ -58,7 +58,8 @@ class InfoActivity : TushflixActivity() {
         const val MAX_CAST_CHIPS = 6
         const val PLOT_MAX_LINES = 6
         const val PLOT_MIN_LINES = 3
-        const val SIMILAR_ENTER_MS = 180L
+        const val PEEK_MS = 180L
+        const val LABEL_FADE_MS = 120L
     }
 
     private lateinit var binding: ActivityInfoBinding
@@ -71,7 +72,8 @@ class InfoActivity : TushflixActivity() {
     )
     private var currentItem: Item? = null
     private var detailShown = false
-    private var firstBindDone = false
+    private lateinit var sections: ItemSections
+    private var hasSimilar = false
     private var shownBackdropUrl: String? = null
     private var watchlistBusy = false
     private var watchlistOn = false
@@ -92,8 +94,8 @@ class InfoActivity : TushflixActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        handleSearchKey(event) || moveCornerFocus(event) || focusFirstSimilar(event) ||
-            super.dispatchKeyEvent(event)
+        handleSearchKey(event) || sections.handleKey(event, binding.actionRow, binding.btnPlay) ||
+            moveCornerFocus(event) || super.dispatchKeyEvent(event)
 
     /** D-pad moves into, inside and out of the corner button column (R3.3a). */
     private fun moveCornerFocus(event: KeyEvent): Boolean {
@@ -107,13 +109,7 @@ class InfoActivity : TushflixActivity() {
                 column.lastOrNull().takeIf { focused == lastAction || isLastChip(focused) }
             KeyEvent.KEYCODE_DPAD_LEFT ->
                 if (index < 0) null else cornerReturn?.takeIf { it.isShown } ?: binding.btnPlay
-            KeyEvent.KEYCODE_DPAD_UP -> when {
-                index == 0 -> focused
-                // The column is above the right-hand similar cards: UP from them still goes to the action row.
-                binding.similarList.hasFocus() ->
-                    binding.btnPlay.takeIf { focused.focusSearch(View.FOCUS_UP)?.parent == binding.cornerColumn }
-                else -> null
-            }
+            KeyEvent.KEYCODE_DPAD_UP -> focused.takeIf { index == 0 }
             KeyEvent.KEYCODE_DPAD_DOWN -> lastAction.takeIf { index >= 0 && index == column.lastIndex }
             else -> null
         } ?: return false
@@ -126,16 +122,6 @@ class InfoActivity : TushflixActivity() {
         val chips = view.parent as? ViewGroup ?: return false
         if (chips != binding.infoCastChips && chips != binding.infoDirectorChips) return false
         return chips.indexOfChild(view) == chips.childCount - 1
-    }
-
-    /** DOWN from the action row goes to the first similar card, not to the nearest one (R3.5). */
-    private fun focusFirstSimilar(event: KeyEvent): Boolean {
-        if (event.action != KeyEvent.ACTION_DOWN || event.keyCode != KeyEvent.KEYCODE_DPAD_DOWN) return false
-        val list = binding.similarList
-        if (!binding.actionRow.hasFocus() || !list.isVisible) return false
-        list.scrollToPosition(0)
-        list.post { list.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus() }
-        return true
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -209,10 +195,12 @@ class InfoActivity : TushflixActivity() {
             key = { it.key },
             onClick = { openItem(it.key as? Int ?: 0) },
         )
-        binding.similarList.layoutManager =
-            LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
-        binding.similarList.adapter = similarAdapter
-        NavigationDim.attach(binding.similarList)
+        sections = ItemSections(binding.infoScroll, binding.itemSections, similarAdapter) { episode ->
+            playEpisode(this, currentItem?.id ?: 0, episode)
+        }
+        NavigationDim.attachRows(binding.itemSections)
+        // Play takes the first focus of the page: the window would give it to a corner button.
+        binding.btnPlay.requestFocus()
 
         val itemId = intent.getIntExtra("item_id", 0)
         if (itemId > 0) {
@@ -242,7 +230,8 @@ class InfoActivity : TushflixActivity() {
                             projection.revision, projection.base, projection.lastEdits, projection.rows,
                         )
                         similarAdapter.submit(similarApplier.items.map { it.toPosterCardModel() })
-                        showSimilar(similarApplier.items.isNotEmpty())
+                        hasSimilar = similarApplier.items.isNotEmpty()
+                        showSections()
                     }
                 }
             } catch (e: CancellationException) {
@@ -260,31 +249,33 @@ class InfoActivity : TushflixActivity() {
     }
 
     /**
-     * Shows or hides the similar section. Page 1 gives it [R.dimen.similar_peek]; a section that
-     * arrives on a laid out screen slides page 1 up and fades in, so nothing jumps.
+     * Puts the sections of the stored item and the similar row below page 1. Page 1 gives the first
+     * one [R.dimen.section_peek]; on a laid out screen page 1 slides up, so nothing jumps.
      */
-    private fun showSimilar(shown: Boolean) {
-        if (binding.similarList.isVisible == shown) return
-        val scroll = binding.infoScroll
-        val animate = scroll.isLaidOut
-        listOf(binding.similarHeader, binding.similarList).forEach { view ->
-            view.isVisible = shown
-            if (shown && animate) {
-                view.alpha = 0f
-                view.animate().alpha(1f).setDuration(SIMILAR_ENTER_MS).start()
-            }
-        }
-        val peek = if (shown) resources.getDimensionPixelSize(R.dimen.similar_peek) else 0
+    private fun showSections() {
+        val item = currentItem
+        val wasEmpty = sections.isEmpty
+        sections.submit(itemSections(item?.seasons, item?.videos, hasSimilar))
+        if (wasEmpty == sections.isEmpty) return
+        val peek = if (sections.isEmpty) 0 else resources.getDimensionPixelSize(R.dimen.section_peek)
         peekAnimator?.cancel()
-        if (!animate) {
-            scroll.peek = peek
+        if (!binding.infoScroll.isLaidOut) {
+            setPeek(peek)
             return
         }
-        peekAnimator = ValueAnimator.ofInt(scroll.peek, peek).apply {
-            duration = SIMILAR_ENTER_MS
-            addUpdateListener { scroll.peek = it.animatedValue as Int }
+        peekAnimator = ValueAnimator.ofInt(binding.infoScroll.peek, peek).apply {
+            duration = PEEK_MS
+            addUpdateListener { setPeek(it.animatedValue as Int) }
             start()
         }
+    }
+
+    /** The action row keeps [R.dimen.info_bottom_margin] to the screen bottom, or sits above the peek. */
+    private fun setPeek(peek: Int) {
+        binding.infoScroll.peek = peek
+        val margin = resources.getDimensionPixelSize(R.dimen.info_bottom_margin) - peek
+        val bottom = margin.coerceAtLeast(resources.getDimensionPixelSize(R.dimen.screen_margin_v))
+        binding.infoContent.updatePadding(bottom = bottom)
     }
 
     /** First frame: any stored list row of the item, until the item stream delivers the full row. */
@@ -368,21 +359,31 @@ class InfoActivity : TushflixActivity() {
     /** Shows the shared label pill left of [button] while it holds focus. */
     private fun bindActionLabel(button: View, label: () -> String) {
         button.setOnFocusChangeListener { _, focused ->
-            if (focused) showActionLabel(button, label()) else binding.actionLabel.visibility = View.GONE
+            if (focused) showActionLabel(button, label()) else hideActionLabel()
         }
+    }
+
+    private fun hideActionLabel() {
+        val pill = binding.actionLabel
+        pill.animate().alpha(0f).setDuration(LABEL_FADE_MS).withEndAction { pill.visibility = View.GONE }.start()
     }
 
     private fun showActionLabel(button: View, text: String) {
         val pill = binding.actionLabel
+        pill.animate().cancel()
         pill.text = text
         pill.visibility = View.INVISIBLE
         pill.post {
+            // Focus can leave before this runs: the pill then stays hidden.
+            if (!button.isFocused) return@post
             val bounds = Rect(0, 0, button.width, button.height)
             binding.infoFirstPage.offsetDescendantRectToMyCoords(button, bounds)
             val gap = resources.getDimensionPixelSize(R.dimen.space_sm)
             pill.translationX = (bounds.left - gap - pill.width).toFloat()
             pill.translationY = bounds.exactCenterY() - pill.height / 2f
+            pill.alpha = 0f
             pill.visibility = View.VISIBLE
+            pill.animate().alpha(1f).setDuration(LABEL_FADE_MS).start()
         }
     }
 
@@ -512,10 +513,7 @@ class InfoActivity : TushflixActivity() {
         val serial = item.type in SERIAL_TYPES
         binding.btnWatchlist.visibility = if (serial) View.VISIBLE else View.GONE
         if (serial && !watchlistBusy) showWatchlist(item.inWatchlist == true)
-        if (!firstBindDone) {
-            firstBindDone = true
-            binding.btnPlay.requestFocus()
-        }
+        showSections()
     }
 
     private fun bindBadge(view: ComponentMetaBadgeBinding, badge: MetaBadge?) {

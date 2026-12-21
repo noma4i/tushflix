@@ -58,8 +58,8 @@ class ItemSectionsTest {
         val heights = List(30) { 183 }
         // At rest the first one peeks: it and its neighbour.
         assertEquals(0..1, boundSections(tops, heights, 0, 540))
-        // Section 10 near the top: three on screen and one on each side.
-        assertEquals(9..13, boundSections(tops, heights, tops[10] - 12, 540))
+        // Section 10 near the top: 9 still shows its bottom 12, 11 and 12 follow; one more on each side.
+        assertEquals(8..13,boundSections(tops, heights, tops[10] - 12, 540))
         assertEquals(IntRange.EMPTY, boundSections(emptyList(), emptyList(), 0, 540))
     }
 }
