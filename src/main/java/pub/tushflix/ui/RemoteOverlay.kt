@@ -13,6 +13,7 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.airbnb.lottie.LottieAnimationView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -22,6 +23,7 @@ import kotlinx.coroutines.withContext
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.remote.RemoteState
+import kotlin.math.roundToInt
 
 private const val FADE_MS = 180L
 private const val CONNECTED_MS = 1_500L
@@ -36,6 +38,8 @@ internal class RemoteOverlay(
     private val hint: TextView = activity.findViewById(R.id.remote_overlay_hint)
     private val largeFrame: View = activity.findViewById(R.id.remote_overlay_frame)
     private val largeQr: ImageView = activity.findViewById(R.id.remote_overlay_qr)
+    private val code: View = activity.findViewById(R.id.remote_overlay_code)
+    private val can: LottieAnimationView = activity.findViewById(R.id.remote_overlay_can)
     private val waiting: View = activity.findViewById(R.id.remote_overlay_waiting)
     private val button: View = activity.findViewById(R.id.remote_overlay_disconnect)
 
@@ -58,6 +62,7 @@ internal class RemoteOverlay(
                 try {
                     combine(link.enabled, link.state, ::Pair).collect { (on, next) -> render(on, next) }
                 } finally {
+                    can.pauseAnimation()
                     link.setAwaited(false)
                 }
             }
@@ -125,10 +130,23 @@ internal class RemoteOverlay(
         largeQr.setImageDrawable(null)
         largeJob = activity.lifecycleScope.launch {
             val side = largeQr.layoutParams.width
-            val bitmap = withContext(Dispatchers.Default) { qrBitmap(activity, url, side) } ?: return@launch
+            val (plate, bitmap) = withContext(Dispatchers.Default) {
+                qrPlate(url, side)?.let { it to qrBitmap(activity, it, side) }
+            } ?: return@launch
             largeQr.setImageDrawable(BitmapDrawable(activity.resources, bitmap))
+            placeCan(plate.can())
             showCode()
         }
+    }
+
+    /** [bounds] are pixels of the plate, which starts at the corner of the code view. */
+    private fun placeCan(bounds: CanvasBounds) {
+        can.layoutParams = can.layoutParams.apply {
+            width = bounds.width.roundToInt()
+            height = bounds.height.roundToInt()
+        }
+        can.translationX = bounds.left
+        can.translationY = bounds.top
     }
 
     /** The ring spins until there is a connection and its code is drawn. */
@@ -136,11 +154,14 @@ internal class RemoteOverlay(
         val drawn = state is RemoteState.Ready && largeQr.drawable != null
         waiting.isVisible = !drawn
         if (drawn) {
-            fade(largeQr, true)
+            fade(code, true)
         } else {
-            largeQr.animate().cancel()
-            largeQr.isInvisible = true
+            code.animate().cancel()
+            code.isInvisible = true
         }
+        // The can runs only while the code is seen.
+        val run = drawn && activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        if (!run) can.pauseAnimation() else if (!can.isAnimating) can.playAnimation()
     }
 
     private fun close() {
@@ -155,7 +176,10 @@ internal class RemoteOverlay(
         closeJob?.cancel()
         closeJob = null
         largeJob?.cancel()
-        fade(overlay, false) { largeQr.setImageDrawable(null) }
+        fade(overlay, false) {
+            can.cancelAnimation()
+            largeQr.setImageDrawable(null)
+        }
     }
 
     private fun askDisconnect() {

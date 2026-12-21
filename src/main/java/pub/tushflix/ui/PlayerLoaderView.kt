@@ -31,6 +31,10 @@ class PlayerLoaderView(context: Context, attrs: AttributeSet?) : FrameLayout(con
         super.onFinishInflate()
         content = findViewById(R.id.loader_content)
         can = findViewById(R.id.loader_can)
+        // The drawing, not the canvas, stands on the screen center.
+        val (x, y) = canCenteringShift(can.layoutParams.width.toFloat())
+        can.translationX = x
+        can.translationY = y
     }
 
     override fun setVisibility(visibility: Int) {

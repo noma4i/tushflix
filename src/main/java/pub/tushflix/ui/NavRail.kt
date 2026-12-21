@@ -27,6 +27,7 @@ import pub.tushflix.data.RailOrderStore
 import pub.tushflix.ui.components.FADE_MS
 import pub.tushflix.ui.components.FadeAxis
 import pub.tushflix.ui.components.applyEdgeFade
+import kotlin.math.roundToInt
 
 /** Rail blocks that carry a header (shown only in the expanded rail). */
 enum class NavSection(@StringRes val header: Int) {
@@ -189,7 +190,8 @@ class NavRail @JvmOverloads constructor(
         }
         val row = FrameLayout(context)
         row.addView(mark, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, size, Gravity.START).apply {
-            marginStart = (collapsedWidth - size) / 2
+            // The icons stand on the middle of the collapsed rail.
+            marginStart = railMarkStart(collapsedWidth / 2f, size.toFloat()).roundToInt()
         })
         // Fixed widths: the name and the row keep their size while the rail width animates and clips them.
         val nameHeight = resources.getDimensionPixelSize(R.dimen.nav_rail_wordmark)

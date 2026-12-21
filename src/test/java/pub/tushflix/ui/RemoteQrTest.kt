@@ -39,21 +39,23 @@ class RemoteQrTest {
     }
 
     @Test
-    fun `the tile keeps one module of cream and the drawn mark its margins`() {
-        val qr = qrGeometry(url)
+    fun `the tile keeps one module of cream and the drawn can its margins`() {
+        val plate = requireNotNull(qrPlate(url, 760))
+        val qr = plate.qr
         assertEquals(QrArea(qr.pad.left + 1, qr.pad.top + 1, qr.pad.side - 2), qr.tile)
-        val side = 100f
-        val mark = qrMark(side)
-        val unit = mark.width / 423f
-        // Bounds of the paths of brand_mark in its 423 x 552 viewport.
-        val left = mark.left + 10.17f * unit
-        val top = mark.top + 12f * unit
-        val right = mark.left + 407.16f * unit
-        val bottom = mark.top + 540.75f * unit
-        assertTrue(right - left <= side * 0.66f + 0.01f && bottom - top <= side * 0.66f + 0.01f)
-        assertTrue(minOf(left, top, side - right, side - bottom) >= side * 0.15f)
-        assertEquals(side / 2, (left + right) / 2, 0.01f)
-        assertEquals(side / 2, (top + bottom) / 2, 0.01f)
+        val can = plate.can()
+        val unit = can.width / 200f
+        // Drawing bounds of the can with its lid, without the steam, on the 200 x 192 canvas.
+        val tileStart = (plate.origin + qr.tile.left * plate.scale).toFloat()
+        val tileTop = (plate.origin + qr.tile.top * plate.scale).toFloat()
+        val side = (qr.tile.side * plate.scale).toFloat()
+        val left = can.left + 64f * unit - tileStart
+        val top = can.top + 36.6f * unit - tileTop
+        val right = side - (can.left + 144.4f * unit - tileStart)
+        val bottom = side - (can.top + 140.1f * unit - tileTop)
+        assertEquals(left, right, 0.01f)
+        assertEquals(top, bottom, 0.01f)
+        assertTrue(minOf(left, top) >= side * 0.17f - 0.01f)
     }
 
     @Test

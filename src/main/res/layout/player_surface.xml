@@ -48,17 +48,12 @@
                 android:background="@color/tushflix_loader_scrim"
                 android:visibility="gone">
 
-                <!--
-                    200x192 canvas at 176 dp: 0.88 dp a unit. The drawing without the steam spans
-                    x 64..144.4, y 36.6..140.1; the translation puts its middle on the screen center.
-                -->
+                <!-- 200x192 canvas at 176 dp; PlayerLoaderView centers the drawing (LoaderCan.kt). -->
                 <com.airbnb.lottie.LottieAnimationView
                     android:id="@+id/loader_can"
                     android:layout_width="176dp"
                     android:layout_height="169dp"
                     android:layout_gravity="center"
-                    android:translationX="-3.7dp"
-                    android:translationY="6.75dp"
                     app:lottie_rawRes="@raw/tushflix_loading"
                     app:lottie_loop="true"
                     app:lottie_autoPlay="false" />

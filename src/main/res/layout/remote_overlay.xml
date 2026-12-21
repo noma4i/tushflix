@@ -2,6 +2,7 @@
 <!-- Large QR of the phone remote over the whole Home: hint, QR plate, disconnect button.
      Home has a Leanback theme, so the Material button brings the app theme. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/remote_overlay"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -27,13 +28,30 @@
         android:focusableInTouchMode="true"
         android:padding="6dp">
 
-        <!-- The plate is part of the picture: cream, rounded corners. -->
-        <ImageView
-            android:id="@+id/remote_overlay_qr"
-            android:layout_width="380dp"
-            android:layout_height="380dp"
-            android:contentDescription="@string/remote_qr_description"
-            android:scaleType="center" />
+        <!-- The code and the living can fade as one view. -->
+        <FrameLayout
+            android:id="@+id/remote_overlay_code"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:visibility="invisible">
+
+            <!-- The plate is part of the picture: cream, rounded corners. -->
+            <ImageView
+                android:id="@+id/remote_overlay_qr"
+                android:layout_width="380dp"
+                android:layout_height="380dp"
+                android:contentDescription="@string/remote_qr_description"
+                android:scaleType="center" />
+
+            <!-- Size and place come from the code geometry. -->
+            <com.airbnb.lottie.LottieAnimationView
+                android:id="@+id/remote_overlay_can"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                app:lottie_rawRes="@raw/tushflix_loading"
+                app:lottie_loop="true"
+                app:lottie_autoPlay="false" />
+        </FrameLayout>
 
         <!-- Spins in place of the code until it is drawn. -->
         <ProgressBar
