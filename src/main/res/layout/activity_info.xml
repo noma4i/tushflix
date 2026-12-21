@@ -27,6 +27,31 @@
         android:layout_height="match_parent"
         android:background="@drawable/hero_scrim_bottom" />
 
+    <!-- R3.5: the first page is as high as the screen; the similar section continues below it. -->
+    <pub.tushflix.ui.components.PagedScrollView
+        android:id="@+id/info_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:fillViewport="true"
+        android:focusable="false"
+        android:scrollbars="none">
+
+    <LinearLayout
+        android:id="@+id/info_page"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:orientation="vertical">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:clipToPadding="false">
+
     <LinearLayout
         android:id="@+id/info_content"
         android:layout_width="match_parent"
@@ -280,17 +305,6 @@
         </LinearLayout>
         </FrameLayout>
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/similar_list"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_sm"
-            android:clipChildren="false"
-            android:clipToPadding="false"
-            android:fadingEdgeLength="@dimen/list_fade_edge"
-            android:requiresFadingEdge="horizontal"
-            android:visibility="gone" />
-
     </LinearLayout>
 
     <!-- Corner badges (R3.2a), in the order of metaBadges(); a gone badge keeps the row right-aligned. -->
@@ -328,4 +342,34 @@
             android:layout_height="@dimen/meta_badge_height"
             android:layout_marginStart="@dimen/space_sm" />
     </LinearLayout>
+
+        <!-- Fills the 40 dp under the action row; the text sits above the bottom edge fade. -->
+        <TextView
+            android:id="@+id/similar_header"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_gravity="bottom|start"
+            android:paddingStart="@dimen/screen_margin_h"
+            android:paddingTop="2dp"
+            android:text="@string/similar_title"
+            android:textColor="@color/tushflix_text"
+            android:textSize="@dimen/text_meta"
+            android:textStyle="bold"
+            android:visibility="gone" />
+    </FrameLayout>
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/similar_list"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/screen_margin_h"
+            android:layout_marginEnd="@dimen/screen_margin_h"
+            android:layout_marginBottom="@dimen/screen_margin_v"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:fadingEdgeLength="@dimen/list_fade_edge"
+            android:requiresFadingEdge="horizontal"
+            android:visibility="gone" />
+    </LinearLayout>
+    </pub.tushflix.ui.components.PagedScrollView>
 </FrameLayout>

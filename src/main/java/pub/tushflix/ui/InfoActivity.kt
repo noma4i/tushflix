@@ -29,6 +29,8 @@ import pub.tushflix.model.Folder
 import pub.tushflix.model.Item
 import pub.tushflix.ui.components.CardWidth
 import pub.tushflix.ui.components.ComponentAdapter
+import pub.tushflix.ui.components.FadeAxis
+import pub.tushflix.ui.components.applyEdgeFade
 import pub.tushflix.ui.components.ImageSizes
 import pub.tushflix.ui.components.NavigationDim
 import pub.tushflix.ui.components.Pill
@@ -84,7 +86,17 @@ class InfoActivity : TushflixActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        handleSearchKey(event) || super.dispatchKeyEvent(event)
+        handleSearchKey(event) || focusFirstSimilar(event) || super.dispatchKeyEvent(event)
+
+    /** DOWN from the action row goes to the first similar card, not to the nearest one (R3.5). */
+    private fun focusFirstSimilar(event: KeyEvent): Boolean {
+        if (event.action != KeyEvent.ACTION_DOWN || event.keyCode != KeyEvent.KEYCODE_DPAD_DOWN) return false
+        val list = binding.similarList
+        if (!binding.actionRow.hasFocus() || !list.isVisible) return false
+        list.scrollToPosition(0)
+        list.post { list.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus() }
+        return true
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -93,11 +105,13 @@ class InfoActivity : TushflixActivity() {
         holdFirstFrame()
         binding.infoColumn.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitPlot() }
 
+        binding.infoScroll.applyEdgeFade(FadeAxis.Vertical)
+
         // Content entrance: fade + rise once per open.
-        for (view in listOf(binding.infoContent, binding.infoBadges)) {
-            view.alpha = 0f
-            view.translationY = 48f
-            view.animate()
+        binding.infoPage.apply {
+            alpha = 0f
+            translationY = 48f
+            animate()
                 .alpha(1f)
                 .translationY(0f)
                 .setDuration(260)
@@ -188,7 +202,9 @@ class InfoActivity : TushflixActivity() {
                             projection.revision, projection.base, projection.lastEdits, projection.rows,
                         )
                         similarAdapter.submit(similarApplier.items.map { it.toPosterCardModel() })
-                        binding.similarList.isVisible = similarApplier.items.isNotEmpty()
+                        val shown = similarApplier.items.isNotEmpty()
+                        binding.similarHeader.isVisible = shown
+                        binding.similarList.isVisible = shown
                     }
                 }
             } catch (e: CancellationException) {

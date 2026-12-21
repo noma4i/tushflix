@@ -150,6 +150,7 @@
     <string name="episode_info_subs">Субтитры: %1$s</string>
     <string name="episodes_empty">Эпизодов нет</string>
     <string name="comments_title">Комментарии</string>
+    <string name="similar_title">Похожие</string>
     <string name="comments_empty">Комментариев нет</string>
     <string name="isee_title">Смотрю</string>
     <string name="isee_empty">Список просмотра пуст</string>
