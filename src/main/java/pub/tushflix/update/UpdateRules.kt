@@ -1,5 +1,6 @@
 package pub.tushflix.update
 
+import android.app.Activity
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import pub.tushflix.media.reserveBytes
@@ -93,8 +94,47 @@ fun notesLines(body: String?): List<NoteGroup> {
 }
 
 /** Spec 10 M3.10: under low space the downloaded file goes unless a download or an install needs it. */
-fun mayDropFile(state: UpdateState): Boolean =
-    state !is UpdateState.Downloading && state !is UpdateState.Permission && state !is UpdateState.Installing
+fun mayDropFile(state: UpdateState): Boolean = when (state) {
+    is UpdateState.Downloading, is UpdateState.Checking, is UpdateState.Permission,
+    is UpdateState.HandingOver, is UpdateState.Confirming,
+    -> false
+    else -> true
+}
+
+private const val MB = 1024L * 1024L
+
+/** U4b: bytes per second as megabytes with one decimal and a comma, "4,1"; the unit comes from resources. */
+fun formatMbTenths(bytes: Long): String {
+    val tenths = bytes * 10 / MB
+    return "${tenths / 10},${tenths % 10}"
+}
+
+/** U4b: whole seconds until [remaining] bytes are in at [bytesPerSecond]; null while nothing flows. */
+fun secondsLeft(remaining: Long, bytesPerSecond: Long): Long? =
+    if (bytesPerSecond <= 0L) null else (remaining.coerceAtLeast(0L) + bytesPerSecond - 1) / bytesPerSecond
+
+/** U4b: host of the download url, "" for a url without one. */
+fun hostOf(url: String): String = url.substringAfter("://", "").substringBefore('/').substringBefore('?')
+
+/** U4b: file name of the download url. */
+fun fileOf(url: String): String = url.substringBefore('?').substringAfterLast('/')
+
+/** U4b: bytes per second over the last [windowMs] of samples; 0 while one sample or a stall. */
+class Throughput(private val windowMs: Long = 2_000L) {
+    private val times = ArrayDeque<Long>()
+    private val sizes = ArrayDeque<Long>()
+
+    fun add(nowMs: Long, bytes: Long): Long {
+        times.addLast(nowMs)
+        sizes.addLast(bytes)
+        while (times.size > 1 && nowMs - times.first() > windowMs) {
+            times.removeFirst()
+            sizes.removeFirst()
+        }
+        val elapsed = nowMs - times.first()
+        return if (elapsed <= 0L) 0L else (bytes - sizes.first()) * 1000 / elapsed
+    }
+}
 
 /** U3a: the scroll position after one press of UP ([direction] -1) or DOWN (1); it stays at the ends. */
 fun notesScroll(current: Int, direction: Int, step: Int, content: Int, viewport: Int): Int =
@@ -104,7 +144,11 @@ fun notesScroll(current: Int, direction: Int, step: Int, content: Int, viewport:
 fun hasSpace(freeBytes: Long, totalBytes: Long, size: Long): Boolean =
     freeBytes >= 2 * size + reserveBytes(totalBytes)
 
-enum class Failure { NO_SPACE, NETWORK, CORRUPT, INSTALL }
+/** CORRUPT = checksum mismatch, IDENTITY = package, signature or version mismatch, HTTP = answer code in `detail`. */
+enum class Failure { NO_SPACE, NETWORK, HTTP, CORRUPT, IDENTITY, INSTALL }
+
+/** The 4 steps of U4b, in the order the window lists them. */
+enum class UpdateStep { DOWNLOAD, CHECK, HAND_OVER, CONFIRM }
 
 /** What the window over Home shows. */
 sealed interface UpdateState {
@@ -114,11 +158,33 @@ sealed interface UpdateState {
         val info: UpdateInfo
     }
 
-    data class Offer(override val info: UpdateInfo) : Shown
-    data class Downloading(override val info: UpdateInfo, val bytes: Long = 0L) : Shown
+    /** [refused]: the system question was answered with "Cancel" (U6a). */
+    data class Offer(override val info: UpdateInfo, val refused: Boolean = false) : Shown
+
+    /** Step 1; no byte yet = connecting. [bytesPerSecond] is the speed over the last 2 s. */
+    data class Downloading(
+        override val info: UpdateInfo,
+        val bytes: Long = 0L,
+        val bytesPerSecond: Long = 0L,
+    ) : Shown
+
+    /** Step 2: the checksum matched, the package identity is being read. */
+    data class Checking(override val info: UpdateInfo) : Shown
     data class Permission(override val info: UpdateInfo) : Shown
-    data class Installing(override val info: UpdateInfo) : Shown
-    data class Failed(override val info: UpdateInfo, val failure: Failure) : Shown
+
+    /** Step 3: the system installer screen is being opened. */
+    data class HandingOver(override val info: UpdateInfo) : Shown
+
+    /** Step 4: the system installer screen is open and asks the user. */
+    data class Confirming(override val info: UpdateInfo) : Shown
+
+    /** [step] is the one marked red; [detail] = HTTP code or bytes of space needed. */
+    data class Failed(
+        override val info: UpdateInfo,
+        val failure: Failure,
+        val step: UpdateStep,
+        val detail: Long = 0L,
+    ) : Shown
 }
 
 enum class WindowButton { PRIMARY, CANCEL }
@@ -126,8 +192,27 @@ enum class WindowButton { PRIMARY, CANCEL }
 /** "Update", "Open settings" or "Retry"; a damaged file is not asked for again. */
 fun hasPrimary(state: UpdateState.Shown): Boolean = when (state) {
     is UpdateState.Offer, is UpdateState.Permission -> true
-    is UpdateState.Failed -> state.failure != Failure.CORRUPT
-    is UpdateState.Downloading, is UpdateState.Installing -> false
+    is UpdateState.Failed -> state.failure != Failure.CORRUPT && state.failure != Failure.IDENTITY
+    is UpdateState.Downloading, is UpdateState.Checking,
+    is UpdateState.HandingOver, is UpdateState.Confirming,
+    -> false
+}
+
+private fun fetching(state: UpdateState) = state is UpdateState.Downloading || state is UpdateState.Checking
+
+private fun installing(state: UpdateState) = state is UpdateState.HandingOver || state is UpdateState.Confirming
+
+/** The download job runs while the window shows step 1 or 2. */
+fun needsDownloadJob(state: UpdateState): Boolean = fetching(state)
+
+/** The system installer runs, or waits to be opened, while the window shows step 3 or 4. */
+fun installerRuns(state: UpdateState): Boolean = installing(state)
+
+/** The step of a failure; an install failure belongs to the step the window showed. */
+private fun stepOf(failure: Failure, state: UpdateState): UpdateStep = when (failure) {
+    Failure.NO_SPACE, Failure.NETWORK, Failure.HTTP -> UpdateStep.DOWNLOAD
+    Failure.CORRUPT, Failure.IDENTITY -> UpdateStep.CHECK
+    Failure.INSTALL -> if (state is UpdateState.Confirming) UpdateStep.CONFIRM else UpdateStep.HAND_OVER
 }
 
 /**
@@ -143,20 +228,28 @@ fun focusAfter(old: UpdateState, new: UpdateState.Shown, focused: WindowButton?)
 sealed interface UpdateEvent {
     data class Found(val info: UpdateInfo) : UpdateEvent
 
-    /** "Update" or "Retry". */
-    data class Start(val hasSpace: Boolean) : UpdateEvent
-    data class Progress(val bytes: Long) : UpdateEvent
+    /** "Update" or "Retry"; [needed] = bytes of free space the download asks for. */
+    data class Start(val hasSpace: Boolean, val needed: Long = 0L) : UpdateEvent
+    data class Progress(val bytes: Long, val bytesPerSecond: Long = 0L) : UpdateEvent
 
-    /** The file is on disk and passed every check. */
-    data class Downloaded(val mayInstall: Boolean) : UpdateEvent
-    data class DownloadFailed(val failure: Failure) : UpdateEvent
+    /** Every byte is on disk and the SHA-256 matched. */
+    data object Downloaded : UpdateEvent
+
+    /** The package identity matched; [mayInstall] = the permission of unknown sources is given. */
+    data class Verified(val mayInstall: Boolean) : UpdateEvent
+    data class DownloadFailed(val failure: Failure, val detail: Long = 0L) : UpdateEvent
+
+    /** The system installer screen is open. */
+    data object ConfirmOpened : UpdateEvent
 
     /** "Cancel" or BACK. */
     data object Cancel : UpdateEvent
     data object VideoStarted : UpdateEvent
     data class PermissionReturned(val mayInstall: Boolean) : UpdateEvent
     data object InstallRefused : UpdateEvent
-    data object InstallFailed : UpdateEvent
+
+    /** [code] = `EXTRA_INSTALL_RESULT` of the installer, 0 when it gave none. */
+    data class InstallFailed(val code: Long = 0L) : UpdateEvent
 }
 
 /** The window state machine; an event that does not belong to the state leaves it as it is. */
@@ -170,24 +263,40 @@ fun reduce(state: UpdateState, event: UpdateEvent): UpdateState {
         is UpdateEvent.Start -> when {
             state !is UpdateState.Offer && state !is UpdateState.Failed -> state
             event.hasSpace -> UpdateState.Downloading(info)
-            else -> UpdateState.Failed(info, Failure.NO_SPACE)
+            else -> UpdateState.Failed(info, Failure.NO_SPACE, UpdateStep.DOWNLOAD, event.needed)
         }
         is UpdateEvent.Progress ->
-            if (state is UpdateState.Downloading) state.copy(bytes = event.bytes) else state
-        is UpdateEvent.Downloaded -> when {
-            state !is UpdateState.Downloading -> state
-            event.mayInstall -> UpdateState.Installing(info)
+            if (state is UpdateState.Downloading) state.copy(bytes = event.bytes, bytesPerSecond = event.bytesPerSecond) else state
+        UpdateEvent.Downloaded -> if (state is UpdateState.Downloading) UpdateState.Checking(info) else state
+        is UpdateEvent.Verified -> when {
+            state !is UpdateState.Checking -> state
+            event.mayInstall -> UpdateState.HandingOver(info)
             else -> UpdateState.Permission(info)
         }
         is UpdateEvent.DownloadFailed ->
-            if (state is UpdateState.Downloading) UpdateState.Failed(info, event.failure) else state
+            if (fetching(state)) UpdateState.Failed(info, event.failure, stepOf(event.failure, state), event.detail) else state
+        UpdateEvent.ConfirmOpened -> if (state is UpdateState.HandingOver) UpdateState.Confirming(info) else state
         UpdateEvent.Cancel -> UpdateState.Hidden
         // U8: a download stops for a video and starts again only on a new press.
         UpdateEvent.VideoStarted -> if (state is UpdateState.Downloading) UpdateState.Offer(info) else state
         is UpdateEvent.PermissionReturned ->
-            if (state is UpdateState.Permission && event.mayInstall) UpdateState.Installing(info) else state
-        UpdateEvent.InstallRefused -> if (state is UpdateState.Installing) UpdateState.Offer(info) else state
-        UpdateEvent.InstallFailed ->
-            if (state is UpdateState.Installing) UpdateState.Failed(info, Failure.INSTALL) else state
+            if (state is UpdateState.Permission && event.mayInstall) UpdateState.HandingOver(info) else state
+        // U6a: "Cancel" of the system question gives the offer back with its line.
+        UpdateEvent.InstallRefused -> if (installing(state)) UpdateState.Offer(info, refused = true) else state
+        is UpdateEvent.InstallFailed ->
+            if (installing(state)) UpdateState.Failed(info, Failure.INSTALL, stepOf(Failure.INSTALL, state), event.code) else state
     }
+}
+
+/**
+ * U6a: the answer of the system installer screen. [DONE] needs nothing: the install replaces the
+ * process, so no answer arrives.
+ */
+enum class InstallerResult { DONE, REFUSED, FAILED }
+
+/** [resultCode] of `ACTION_INSTALL_PACKAGE`: CANCELED = "Cancel" or a failure the system showed; OK is not expected. */
+fun installerResult(resultCode: Int): InstallerResult = when (resultCode) {
+    Activity.RESULT_OK -> InstallerResult.DONE
+    Activity.RESULT_CANCELED -> InstallerResult.REFUSED
+    else -> InstallerResult.FAILED
 }

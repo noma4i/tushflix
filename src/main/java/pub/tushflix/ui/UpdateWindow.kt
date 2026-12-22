@@ -17,12 +17,14 @@ import android.widget.Button
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
@@ -63,6 +65,8 @@ internal class UpdateWindow(
     private val scroll: ScrollView = activity.findViewById(R.id.update_scroll)
     private val notes: TextView = activity.findViewById(R.id.update_notes)
     private val size: TextView = activity.findViewById(R.id.update_size)
+    private val steps: View = activity.findViewById(R.id.update_steps)
+    private val stepsBinder = UpdateStepsBinder(activity, steps)
     private val progress: ProgressBar = activity.findViewById(R.id.update_progress)
     private val primary: Button = activity.findViewById(R.id.update_primary)
     private val cancel: Button = activity.findViewById(R.id.update_cancel)
@@ -74,6 +78,11 @@ internal class UpdateWindow(
     private var focusable = emptyList<Int>()
     private var notesOf: UpdateInfo? = null
 
+    /** Registered before the activity starts, as the Result API asks. */
+    private val installer = activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        updates.onInstallerResult(it.resultCode, it.data)
+    }
+
     init {
         // In code: the ScrollView constructor makes itself focusable over the XML.
         scroll.isFocusable = false
@@ -84,6 +93,13 @@ internal class UpdateWindow(
         cancel.setOnClickListener { updates.send(UpdateEvent.Cancel) }
         activity.lifecycleScope.launch {
             activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    // U6a: the full system installer screen, started by this visible Home.
+                    updates.installRequest.filterNotNull().collect { intent ->
+                        installer.launch(intent)
+                        updates.installerStarted(activity.taskId)
+                    }
+                }
                 combine(updates.state, covered, ::Pair).collect { (state, hidden) ->
                     if (state is UpdateState.Shown && !hidden) show(state) else close()
                 }
@@ -157,14 +173,16 @@ internal class UpdateWindow(
         scroll.isVisible = info.notes.isNotEmpty()
 
         val status = when (state) {
-            is UpdateState.Offer -> null
-            is UpdateState.Downloading -> R.string.update_downloading
+            is UpdateState.Offer -> if (state.refused) R.string.update_refused else null
             is UpdateState.Permission -> R.string.update_permission
-            is UpdateState.Installing -> R.string.update_installing
             is UpdateState.Failed -> failureText(state.failure)
+            is UpdateState.Downloading, is UpdateState.Checking,
+            is UpdateState.HandingOver, is UpdateState.Confirming,
+            -> null
         }
         status?.let(message::setText)
         message.isVisible = status != null
+        steps.isVisible = stepsBinder.bind(state)
 
         progress.isVisible = state is UpdateState.Downloading
         size.isVisible = state is UpdateState.Offer || state is UpdateState.Downloading
@@ -180,7 +198,9 @@ internal class UpdateWindow(
             is UpdateState.Offer -> R.string.update_install
             is UpdateState.Permission -> R.string.update_open_settings
             is UpdateState.Failed -> R.string.update_retry
-            is UpdateState.Downloading, is UpdateState.Installing -> null
+            is UpdateState.Downloading, is UpdateState.Checking,
+            is UpdateState.HandingOver, is UpdateState.Confirming,
+            -> null
         }
         action?.let(primary::setText)
         primary.isVisible = hasPrimary(state)
@@ -214,8 +234,8 @@ internal class UpdateWindow(
 
     private fun failureText(failure: Failure) = when (failure) {
         Failure.NO_SPACE -> R.string.update_no_space
-        Failure.NETWORK -> R.string.update_download_failed
-        Failure.CORRUPT -> R.string.update_corrupt
+        Failure.NETWORK, Failure.HTTP -> R.string.update_download_failed
+        Failure.CORRUPT, Failure.IDENTITY -> R.string.update_corrupt
         Failure.INSTALL -> R.string.update_install_failed
     }
 

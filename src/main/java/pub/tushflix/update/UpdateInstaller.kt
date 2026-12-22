@@ -1,18 +1,12 @@
 package pub.tushflix.update
 
-import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
-import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
-import pub.tushflix.TushflixApp
+import androidx.core.content.FileProvider
 import java.io.File
 import java.security.MessageDigest
 
@@ -28,17 +22,12 @@ fun acceptsApk(installed: ApkIdentity, file: ApkIdentity?): Boolean =
         file.versionCode > installed.versionCode
 
 private const val TAG = "UpdateInstaller"
-private const val ENTRY_NAME = "base.apk"
+private const val APK_MIME = "application/vnd.android.package-archive"
 
-/** Checks the downloaded file against this app and hands it to a `PackageInstaller` session (U6). */
+/** Checks the downloaded file against this app and builds the request for the system installer screen (U6). */
 internal class UpdateInstaller(private val context: Context) {
 
     private val packages get() = context.packageManager
-
-    /** The session of the install under way. */
-    @Volatile
-    var sessionId = -1
-        private set
 
     fun mayInstall(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packages.canRequestPackageInstalls()
@@ -63,44 +52,26 @@ internal class UpdateInstaller(private val context: Context) {
         return ApkIdentity(info.packageName, code, certificates)
     }
 
-    /** Copies [file] into a session and commits it; the answer comes to [InstallStatusReceiver]. */
-    suspend fun install(file: File) = withContext(Dispatchers.IO) {
-        abandonAll()
-        val installer = packages.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-        params.setAppPackageName(context.packageName)
-        params.setSize(file.length())
-        val id = installer.createSession(params)
-        sessionId = id
-        var committed = false
-        try {
-            installer.openSession(id).use { session ->
-                session.openWrite(ENTRY_NAME, 0, file.length()).use { output ->
-                    file.inputStream().use { it.copyTo(output) }
-                    session.fsync(output)
-                }
-                // A cancel during the copy stops before the system is asked.
-                ensureActive()
-                session.commit(statusIntent(id).intentSender)
-                committed = true
-            }
-        } finally {
-            if (!committed) abandon(id)
-        }
+    /**
+     * U6a: the full system installer screen for the checked [file]. Without `EXTRA_RETURN_RESULT` the
+     * system shows its own success screen ("Open") and its own failure dialog; success replaces this
+     * app, so the activity result reaches the visible activity that starts it only for "Cancel" or a
+     * failure the system already showed. The file is shared by a content uri of the `update` provider
+     * (cache/update only).
+     */
+    @Suppress("DEPRECATION")
+    fun installIntent(file: File): Intent {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.update", file)
+        return Intent(Intent.ACTION_INSTALL_PACKAGE)
+            .setDataAndType(uri, APK_MIME)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            .putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
     }
 
-    private fun statusIntent(id: Int): PendingIntent {
-        // The installer adds its extras, so the intent is mutable; it names our own receiver.
-        val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
-        return PendingIntent.getBroadcast(
-            context,
-            id,
-            Intent(context, InstallStatusReceiver::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or mutable,
-        )
-    }
-
-    /** Drops every session of this app: each holds a copy of the APK on disk. */
+    /**
+     * Drops every install session of this app: builds before the system installer screen copied the APK
+     * into sessions, and one that was never finished still holds a copy on disk.
+     */
     fun abandonAll() {
         packages.packageInstaller.mySessions.forEach { abandon(it.sessionId) }
     }
@@ -121,17 +92,5 @@ internal class UpdateInstaller(private val context: Context) {
         } else {
             PackageManager.GET_SIGNATURES
         }
-    }
-}
-
-/** Status of the install session (not exported). */
-class InstallStatusReceiver : BroadcastReceiver() {
-
-    override fun onReceive(context: Context, intent: Intent) {
-        val updates = (context.applicationContext as TushflixApp).updates
-        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
-        @Suppress("DEPRECATION")
-        val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-        updates.onInstallStatus(intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1), status, confirm)
     }
 }

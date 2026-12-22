@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The downloaded update file only: cacheDir/update -->
+<paths>
+    <cache-path
+        name="update"
+        path="update/" />
+</paths>

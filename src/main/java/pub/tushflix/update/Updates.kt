@@ -4,9 +4,9 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageInstaller
 import android.os.Bundle
 import android.os.StatFs
+import android.os.SystemClock
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pub.tushflix.BuildConfig
 import pub.tushflix.api.ApiClient
+import pub.tushflix.media.reserveBytes
 import pub.tushflix.net.Network
 import pub.tushflix.ui.PlayerActivity
 import java.io.File
@@ -27,6 +28,9 @@ import java.io.File
 private const val TAG = "Updates"
 private const val PREFS = "update_settings"
 private const val KEY_CHECK_ON_START = "check_on_start"
+
+/** Install result code the system installer screen may add to its answer (not in the SDK stubs). */
+private const val EXTRA_INSTALL_RESULT = "android.intent.extra.INSTALL_RESULT"
 
 /**
  * The update of the whole process: owns the window state and runs what a state asks for
@@ -43,8 +47,12 @@ class Updates(private val app: Application) {
     private val mutableState = MutableStateFlow<UpdateState>(UpdateState.Hidden)
     val state: StateFlow<UpdateState> get() = mutableState
 
+    private val mutableInstallRequest = MutableStateFlow<Intent?>(null)
+
+    /** The system installer screen that waits for a visible activity to start it. */
+    val installRequest: StateFlow<Intent?> get() = mutableInstallRequest
+
     private var downloadJob: Job? = null
-    private var installJob: Job? = null
     private var checkJob: Job? = null
     private var cleanJob: Job? = null
 
@@ -87,7 +95,14 @@ class Updates(private val app: Application) {
     fun start() {
         val info = (mutableState.value as? UpdateState.Shown)?.info ?: return
         val stat = StatFs(app.cacheDir.absolutePath)
-        send(UpdateEvent.Start(hasSpace(stat.availableBytes, stat.totalBytes, info.size)))
+        val needed = 2 * info.size + reserveBytes(stat.totalBytes)
+        send(UpdateEvent.Start(hasSpace(stat.availableBytes, stat.totalBytes, info.size), needed))
+    }
+
+    /** U7: "Check now" found [info]: the window opens and the download starts, no second press. */
+    fun begin(info: UpdateInfo) {
+        send(UpdateEvent.Found(info))
+        start()
     }
 
     /** Home is in front again: the permission screen may be done. */
@@ -108,10 +123,12 @@ class Updates(private val app: Application) {
         val new = reduce(old, event)
         if (new == old) return
         mutableState.value = new
-        if (old is UpdateState.Downloading && new !is UpdateState.Downloading) downloadJob?.cancel()
+        // U4b: every step start and end with the facts of its line.
+        stepChanges(old, new).forEach { Log.i(TAG, "step ${it.step} ${it.status} ${it.fact}") }
+        if (needsDownloadJob(old) && !needsDownloadJob(new)) downloadJob?.cancel()
         if (old !is UpdateState.Downloading && new is UpdateState.Downloading) download(new.info)
-        if (old !is UpdateState.Installing && new is UpdateState.Installing) install()
-        if (old is UpdateState.Installing && new is UpdateState.Hidden) cancelInstall()
+        if (old !is UpdateState.HandingOver && new is UpdateState.HandingOver) requestInstaller()
+        if (!installerRuns(new)) mutableInstallRequest.value = null
     }
 
     private fun download(info: UpdateInfo) {
@@ -120,19 +137,23 @@ class Updates(private val app: Application) {
             // One file at a time: the last run has removed its file before this one starts.
             previous?.cancelAndJoin()
             cleanJob?.join()
+            val meter = Throughput()
             try {
                 val result = client.download(info, dir) { bytes ->
-                    scope.launch { send(UpdateEvent.Progress(bytes)) }
+                    val now = SystemClock.elapsedRealtime()
+                    scope.launch { send(UpdateEvent.Progress(bytes, meter.add(now, bytes))) }
                 }
                 when (result) {
-                    is DownloadResult.Failed -> send(UpdateEvent.DownloadFailed(result.failure))
+                    is DownloadResult.Failed -> send(UpdateEvent.DownloadFailed(result.failure, result.detail))
                     is DownloadResult.Done -> {
+                        // The checksum matched inside the download: step 2 starts with that fact.
+                        send(UpdateEvent.Downloaded)
                         val accepted = withContext(Dispatchers.IO) {
                             installer.accepts(result.file).also { if (!it) result.file.delete() }
                         }
                         send(
-                            if (accepted) UpdateEvent.Downloaded(installer.mayInstall())
-                            else UpdateEvent.DownloadFailed(Failure.CORRUPT),
+                            if (accepted) UpdateEvent.Verified(installer.mayInstall())
+                            else UpdateEvent.DownloadFailed(Failure.IDENTITY),
                         )
                     }
                 }
@@ -145,37 +166,32 @@ class Updates(private val app: Application) {
         }
     }
 
-    private fun install() {
-        installJob = scope.launch {
-            try {
-                val file = dir.listFiles()?.singleOrNull() ?: error("no downloaded file")
-                installer.install(file)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "install failed", e)
-                send(UpdateEvent.InstallFailed)
-            }
+    /** Step 3: the request for the system installer screen waits for the visible Home to start it. */
+    private fun requestInstaller() {
+        val file = dir.listFiles()?.singleOrNull()
+        if (file == null) {
+            Log.w(TAG, "installer: no downloaded file")
+            send(UpdateEvent.InstallFailed())
+            return
         }
+        mutableInstallRequest.value = installer.installIntent(file)
     }
 
-    private fun cancelInstall() {
-        installJob?.cancel()
-        scope.launch(Dispatchers.IO) { installer.abandonAll() }
+    /** The visible Home started the system installer screen: step 4 shows it. */
+    fun installerStarted(taskId: Int) {
+        mutableInstallRequest.value = null
+        Log.i(TAG, "installer: started in task $taskId")
+        send(UpdateEvent.ConfirmOpened)
     }
 
-    internal fun onInstallStatus(sessionId: Int, status: Int, confirm: Intent?) {
-        if (sessionId != installer.sessionId || mutableState.value !is UpdateState.Installing) return
-        when (status) {
-            PackageInstaller.STATUS_PENDING_USER_ACTION ->
-                if (confirm != null) {
-                    app.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                } else {
-                    send(UpdateEvent.InstallFailed)
-                }
-            PackageInstaller.STATUS_SUCCESS -> Unit
-            PackageInstaller.STATUS_FAILURE_ABORTED -> send(UpdateEvent.InstallRefused)
-            else -> send(UpdateEvent.InstallFailed)
+    /** U6a: the answer of the system installer screen ([data] carries `EXTRA_INSTALL_RESULT`). */
+    fun onInstallerResult(resultCode: Int, data: Intent?) {
+        val code = data?.getIntExtra(EXTRA_INSTALL_RESULT, 0)?.toLong() ?: 0L
+        Log.i(TAG, "installer: result $resultCode code $code")
+        when (installerResult(resultCode)) {
+            InstallerResult.DONE -> Unit
+            InstallerResult.REFUSED -> send(UpdateEvent.InstallRefused)
+            InstallerResult.FAILED -> send(UpdateEvent.InstallFailed(code))
         }
     }
 }

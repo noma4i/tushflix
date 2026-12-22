@@ -54,6 +54,8 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                <!-- The system installer "Open" button starts the LAUNCHER entry (U6a) -->
+                <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <!-- Home screen programs open tushflix://item/<id> -->
             <intent-filter>
@@ -189,10 +191,16 @@
             </intent-filter>
         </receiver>
 
-        <!-- Answers of the update install session -->
-        <receiver
-            android:name=".update.InstallStatusReceiver"
-            android:exported="false" />
+        <!-- Content uri of the checked update file for the system installer screen (cache/update only) -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.update"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
 
     </application>
 

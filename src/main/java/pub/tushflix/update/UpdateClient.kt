@@ -24,7 +24,7 @@ sealed interface CheckResult {
 
 sealed interface DownloadResult {
     data class Done(val file: File) : DownloadResult
-    data class Failed(val failure: Failure) : DownloadResult
+    data class Failed(val failure: Failure, val detail: Long = 0L) : DownloadResult
 }
 
 private const val LATEST_URL = "https://api.github.com/repos/noma4i/tushflix/releases/latest"
@@ -32,6 +32,8 @@ private const val USER_AGENT = "Tushflix"
 private const val CHECK_TIMEOUT_SECONDS = 10L
 private const val BUFFER_BYTES = 64 * 1024
 private const val FILE_NAME = "update.apk"
+private const val REPORT_MS = 500L
+private const val NANOS_PER_MS = 1_000_000L
 
 /** One download thread of the lowest priority (U8). */
 private val downloadThread: CoroutineDispatcher by lazy {
@@ -90,8 +92,11 @@ class UpdateClient(
                 val digest = MessageDigest.getInstance("SHA-256")
                 var written = 0L
                 var percent = -1L
+                var reportedAt = 0L
                 call.execute().use { response ->
-                    if (!response.isSuccessful) return@withContext DownloadResult.Failed(Failure.NETWORK)
+                    if (!response.isSuccessful) {
+                        return@withContext DownloadResult.Failed(Failure.HTTP, response.code.toLong())
+                    }
                     val input = response.body.byteStream()
                     file.outputStream().use { output ->
                         val buffer = ByteArray(BUFFER_BYTES)
@@ -104,9 +109,12 @@ class UpdateClient(
                             if (written > info.size) return@withContext DownloadResult.Failed(Failure.CORRUPT)
                             output.write(buffer, 0, read)
                             digest.update(buffer, 0, read)
+                            // U4b: the window changes at least once per second, also on a slow line.
                             val now = written * 100 / info.size
-                            if (now != percent) {
+                            val clock = System.nanoTime() / NANOS_PER_MS
+                            if (now != percent || clock - reportedAt >= REPORT_MS) {
                                 percent = now
+                                reportedAt = clock
                                 onProgress(written)
                             }
                         }

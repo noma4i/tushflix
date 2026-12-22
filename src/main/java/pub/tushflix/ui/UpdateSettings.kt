@@ -1,5 +1,6 @@
 package pub.tushflix.ui
 
+import android.content.Intent
 import android.view.ViewGroup
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
@@ -41,12 +42,26 @@ internal class UpdateSettings(private val activity: FragmentActivity, container:
         )
     }
 
+    /** Home in front, Settings and the screens above it closed; Home asks for no second check. */
+    private fun openHome() {
+        activity.startActivity(
+            Intent(activity, RootActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(RootActivity.EXTRA_CHECK_UPDATE, false),
+        )
+    }
+
     private fun checkNow() {
         if (job?.isActive == true) return
         bindCheck(activity.getString(R.string.update_checking))
         job = activity.lifecycleScope.launch {
             val answer = when (val result = updates.checkNow()) {
-                is CheckResult.Newer -> activity.getString(R.string.update_available, result.info.version)
+                is CheckResult.Newer -> {
+                    // U7: the download starts at once and Home shows its window; no second press.
+                    updates.begin(result.info)
+                    openHome()
+                    activity.getString(R.string.update_available, result.info.version)
+                }
                 CheckResult.Latest -> activity.getString(R.string.update_latest)
                 CheckResult.Failed -> activity.getString(R.string.update_check_failed)
             }

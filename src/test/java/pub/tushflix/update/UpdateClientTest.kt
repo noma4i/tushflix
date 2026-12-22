@@ -86,6 +86,14 @@ class UpdateClientTest {
     }
 
     @Test
+    fun anAnswerWithoutTheFileCarriesItsCode() = runBlocking {
+        val dir = folder.newFolder("update")
+        server.enqueue(MockResponse().setResponseCode(404))
+        assertEquals(DownloadResult.Failed(Failure.HTTP, 404L), client().download(info("ab", 7), dir) {})
+        assertEquals(0, dir.listFiles()!!.size)
+    }
+
+    @Test
     fun cancelStopsAndDeletes() = runBlocking {
         val dir = folder.newFolder("update")
         server.enqueue(MockResponse().setBody("x".repeat(100_000)).throttleBody(1000, 200, TimeUnit.MILLISECONDS))
