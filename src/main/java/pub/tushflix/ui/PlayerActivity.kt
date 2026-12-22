@@ -28,6 +28,8 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.ui.DefaultTimeBar
+import androidx.media3.ui.SubtitleView
+import androidx.core.view.doOnPreDraw
 import androidx.media3.ui.PlayerControlView
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Job
@@ -120,6 +122,7 @@ class PlayerActivity : TushflixActivity() {
         private const val CONTROLLER_TIMEOUT_MS = 5000
         private const val CONTROLLER_FADE_IN_MS = 200L
         private const val TRACK_BUTTON_MIN_WIDTH_DP = 148
+        private const val SUBTITLE_BAR_GAP_DP = 8
         private const val NOTICE_FADE_IN_MS = 200L
         private const val NOTICE_FADE_OUT_MS = 300L
         private const val NOTICE_TOTAL_MS = 3000L
@@ -551,11 +554,35 @@ class PlayerActivity : TushflixActivity() {
                     controller.animate().alpha(1f).setDuration(CONTROLLER_FADE_IN_MS).start()
                 }
                 controllerShown = shown
+                placeSubtitles()
             },
         )
         controllerShown = binding.playerView.isControllerFullyVisible
         loaderView = binding.playerView.findViewById(androidx.media3.ui.R.id.exo_buffering)
         loaderView.playbackStarted = startOverlay::allowed
+    }
+
+    /** W4.7.4b: over the open overlay the subtitles stand above the time bar row; else at their own place. */
+    private fun placeSubtitles() {
+        val subtitles = binding.playerView.subtitleView ?: return
+        if (!controllerShown) {
+            subtitles.setBottomPaddingFraction(SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION)
+            return
+        }
+        // The overlay may not be laid out yet; it can also go before the layout pass.
+        binding.playerView.doOnPreDraw {
+            if (!controllerShown) return@doOnPreDraw
+            val location = IntArray(2)
+            subtitles.getLocationInWindow(location)
+            val subtitlesTop = location[1]
+            timeBar.getLocationInWindow(location)
+            subtitles.setBottomPaddingFraction(
+                subtitleBottomFraction(
+                    subtitlesTop, subtitles.height, location[1], dp(SUBTITLE_BAR_GAP_DP),
+                    SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION,
+                ),
+            )
+        }
     }
 
     /** Animates the loader only while the player buffers and the activity is started; else pauses it. */
@@ -1174,6 +1201,18 @@ class PlayerActivity : TushflixActivity() {
         releasePlayer()
         super.onDestroy()
     }
+}
+
+private const val MAX_SUBTITLE_BOTTOM_FRACTION = 0.9f
+
+/**
+ * Bottom padding of the subtitle view, as a fraction of its height, that puts the text [gap] above [barTop].
+ * The view ends where the picture ends, which can be above the screen bottom. Never under [default].
+ */
+internal fun subtitleBottomFraction(viewTop: Int, viewHeight: Int, barTop: Int, gap: Int, default: Float): Float {
+    if (viewHeight <= 0) return default
+    val covered = viewTop + viewHeight - (barTop - gap)
+    return (covered.toFloat() / viewHeight).coerceIn(default, MAX_SUBTITLE_BOTTOM_FRACTION)
 }
 
 internal enum class TrackKind { VIDEO, AUDIO, TEXT }
