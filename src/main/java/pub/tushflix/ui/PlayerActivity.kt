@@ -1154,7 +1154,20 @@ class PlayerActivity : TushflixActivity() {
                 }
             }
         }
+        keepFocusInRows(container)
         (selectedRow ?: firstRow)?.requestFocus()
+    }
+
+    /** The D-pad stays in the open panel: a press past an end row or to a side keeps the focused row. */
+    private fun keepFocusInRows(rows: ViewGroup) {
+        for (index in 0 until rows.childCount) {
+            val row = rows.getChildAt(index)
+            if (row.id == View.NO_ID) row.id = View.generateViewId()
+            row.nextFocusLeftId = row.id
+            row.nextFocusRightId = row.id
+            if (index == 0) row.nextFocusUpId = row.id
+            if (index == rows.childCount - 1) row.nextFocusDownId = row.id
+        }
     }
 
     /** Applies one track of [group] as the override for its type; re-enables the type when it was disabled. */
