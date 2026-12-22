@@ -109,7 +109,7 @@
 | `type` | `movie`, `serial`, `3D`, `concert`, `documovie`, `docuserial`, `tvshow`. Меню 4K передаёт `<type>&quality=4k` внутри `type` | `b4/b.java:48`, поиск по строкам |
 | `shortcut` | `fresh`, `popular`, `hot` | `b4/b.java:42` |
 | `sort` | поле + суффикс. Поля: `updated`, `year`, `created`, `rating`, `views`, `kinopoisk_rating`, `imdb_rating`. Суффикс `-` = по убыванию, пусто = по возрастанию. По умолчанию: `updated-`, `views-`, `year-` (поиск по актёру или режиссёру) | `r5/a.java:16`, `:95` |
-| `genre` | id жанров через запятую | `RootActivity.java:391` |
+| `genre` | id жанров через запятую, 25 = аниме. Исключить жанр нельзя: `genre=-25` даёт пустой список, `genre!=25`, `not_genre`, `exclude_genre`, `conditions[]=genre!=25` не действуют | `RootActivity.java:391`, живая проверка 2026-12-22 |
 | `finished` | `1`, `0` | `r5/a.java:99` |
 | `quality` | `4k` | `RootActivity.java:403` |
 | `conditions[]` | `kinopoisk_rating=N`, `kinopoisk_rating>=N`, `kinopoisk_rating<=N`, то же для `imdb_rating` и `year` (1912 + индекс), `created>unix_ts` (сейчас, -1 дн, -7 дн, -30 дн, -90 дн). Режим "как минимум" отправляет `field >= N` с пробелами | `RootActivity.java:409-459`, `r5/a.java:103` |
