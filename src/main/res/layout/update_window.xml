@@ -70,7 +70,7 @@
                 android:textColor="@color/tushflix_text"
                 android:textSize="@dimen/text_meta" />
 
-            <!-- U4b: the 4 steps, each a title line and a line of facts; filled by UpdateWindow. -->
+            <!-- U4b: the 4 steps, each an icon, a title and facts, the download row with the progress bar; filled by UpdateWindow. -->
             <include
                 android:id="@+id/update_steps"
                 layout="@layout/update_steps"
@@ -86,15 +86,6 @@
                 android:layout_marginTop="@dimen/space_sm"
                 android:textColor="@color/tushflix_text_muted"
                 android:textSize="@dimen/text_hero_meta" />
-
-            <ProgressBar
-                android:id="@+id/update_progress"
-                style="@android:style/Widget.Material.ProgressBar.Horizontal"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_sm"
-                android:max="100"
-                android:progressTint="@color/tushflix_accent" />
 
             <LinearLayout
                 android:layout_width="wrap_content"

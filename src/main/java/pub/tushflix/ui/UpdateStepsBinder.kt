@@ -1,12 +1,10 @@
 package pub.tushflix.ui
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Typeface
-import android.text.SpannableStringBuilder
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
-import android.text.style.StyleSpan
 import android.view.View
+import android.widget.ImageView
 import android.widget.TextView
 import pub.tushflix.R
 import pub.tushflix.media.formatSize
@@ -19,51 +17,59 @@ import pub.tushflix.update.stepLines
 
 private const val SECONDS_PER_MINUTE = 60L
 
+/** The 3 views of one step row. */
+private class StepRow(val icon: ImageView, val title: TextView, val fact: TextView)
+
 /**
- * U4b: fills the 4 step views of `update_steps.xml` (one per step: a mark and a title, under it the
- * line of facts). The window over Home and the install screen share it.
+ * U4b, U4c: fills the 4 rows of `update_steps.xml`: a vector icon, a title, a line of facts and, in
+ * the download row, a muted source line. The window over Home and the install screen share it.
  */
 internal class UpdateStepsBinder(private val context: Context, root: View) {
 
-    private val views: List<TextView> = listOf(
-        R.id.update_step_1,
-        R.id.update_step_2,
-        R.id.update_step_3,
-        R.id.update_step_4,
-    ).map { root.findViewById(it) }
+    private val rows: List<StepRow> = listOf(
+        Triple(R.id.update_step_1_icon, R.id.update_step_1_title, R.id.update_step_1_fact),
+        Triple(R.id.update_step_2_icon, R.id.update_step_2_title, R.id.update_step_2_fact),
+        Triple(R.id.update_step_3_icon, R.id.update_step_3_title, R.id.update_step_3_fact),
+        Triple(R.id.update_step_4_icon, R.id.update_step_4_title, R.id.update_step_4_fact),
+    ).map { (icon, title, fact) ->
+        StepRow(root.findViewById(icon), root.findViewById(title), root.findViewById(fact))
+    }
+    private val source: TextView = root.findViewById(R.id.update_step_1_source)
 
     /** True when [state] has steps to show. */
     fun bind(state: UpdateState.Shown): Boolean {
         val lines = stepLines(state)
+        source.visibility = View.GONE
         lines.forEach { line ->
-            val color = when (line.status) {
-                StepStatus.WAITING -> R.color.tushflix_text_muted
+            val row = rows[line.step.ordinal]
+            val current = line.status == StepStatus.NOW || line.status == StepStatus.FAILED
+            val titleColor = when (line.status) {
+                StepStatus.WAITING, StepStatus.DONE -> R.color.tushflix_text_muted
                 StepStatus.NOW -> R.color.tushflix_focused
-                StepStatus.DONE -> R.color.tushflix_text
                 StepStatus.FAILED -> R.color.tushflix_accent
             }
-            val mark = when (line.status) {
-                StepStatus.WAITING -> R.string.update_mark_waiting
-                StepStatus.NOW -> R.string.update_mark_now
-                StepStatus.DONE -> R.string.update_mark_done
-                StepStatus.FAILED -> R.string.update_mark_failed
+            val icon = when (line.status) {
+                StepStatus.WAITING -> R.drawable.ic_step_waiting
+                StepStatus.NOW -> R.drawable.ic_step_now
+                StepStatus.DONE -> R.drawable.ic_check
+                StepStatus.FAILED -> R.drawable.ic_step_failed
             }
-            val text = SpannableStringBuilder("${context.getString(mark)} ${context.getString(title(line.step))}")
-            text.setSpan(StyleSpan(Typeface.BOLD), 0, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            line.fact?.let { fact ->
-                text.append('\n')
-                val start = text.length
-                text.append(factText(fact))
-                text.setSpan(
-                    ForegroundColorSpan(context.getColor(R.color.tushflix_text_muted)),
-                    start,
-                    text.length,
-                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-                )
+            val iconColor = when (line.status) {
+                StepStatus.WAITING, StepStatus.DONE -> R.color.tushflix_text_muted
+                StepStatus.NOW, StepStatus.FAILED -> R.color.tushflix_accent
             }
-            views[line.step.ordinal].apply {
-                this.text = text
-                setTextColor(context.getColor(color))
+            row.icon.setImageResource(icon)
+            row.icon.imageTintList = ColorStateList.valueOf(context.getColor(iconColor))
+            row.title.setText(title(line.step))
+            row.title.setTextColor(context.getColor(titleColor))
+            row.title.setTypeface(Typeface.DEFAULT, if (current) Typeface.BOLD else Typeface.NORMAL)
+            val fact = line.fact
+            row.fact.text = fact?.let(::factText)
+            row.fact.visibility = if (fact == null) View.GONE else View.VISIBLE
+            row.fact.setTextColor(context.getColor(if (current) R.color.tushflix_text else R.color.tushflix_text_muted))
+            if (fact is StepFact.Receiving) {
+                source.text = context.getString(R.string.update_fact_source, fact.host, fact.file)
+                source.visibility = View.VISIBLE
             }
         }
         return lines.isNotEmpty()
@@ -79,7 +85,6 @@ internal class UpdateStepsBinder(private val context: Context, root: View) {
     private fun factText(fact: StepFact): String = when (fact) {
         is StepFact.Connecting -> context.getString(R.string.update_fact_connecting, fact.host)
         is StepFact.Receiving -> listOfNotNull(
-            context.getString(R.string.update_fact_source, fact.host, fact.file),
             context.getString(R.string.update_fact_of, mb(fact.bytes), mb(fact.size)),
             fact.bytesPerSecond.takeIf { it > 0L }
                 ?.let { context.getString(R.string.update_fact_speed, formatMbTenths(it)) },

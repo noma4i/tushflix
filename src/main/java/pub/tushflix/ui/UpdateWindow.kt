@@ -32,7 +32,6 @@ import pub.tushflix.media.formatSize
 import pub.tushflix.ui.components.FadeAxis
 import pub.tushflix.ui.components.applyEdgeFade
 import pub.tushflix.ui.components.fadeVisible
-import pub.tushflix.update.Failure
 import pub.tushflix.update.NoteGroup
 import pub.tushflix.update.NoteSection
 import pub.tushflix.update.UpdateEvent
@@ -175,8 +174,8 @@ internal class UpdateWindow(
         val status = when (state) {
             is UpdateState.Offer -> if (state.refused) R.string.update_refused else null
             is UpdateState.Permission -> R.string.update_permission
-            is UpdateState.Failed -> failureText(state.failure)
-            is UpdateState.Downloading, is UpdateState.Checking,
+            // U4c: the failed step carries the reason, no status line repeats it.
+            is UpdateState.Failed, is UpdateState.Downloading, is UpdateState.Checking,
             is UpdateState.HandingOver, is UpdateState.Confirming,
             -> null
         }
@@ -184,15 +183,11 @@ internal class UpdateWindow(
         message.isVisible = status != null
         steps.isVisible = stepsBinder.bind(state)
 
+        // The numbers of a download live in its step row, with the bar.
         progress.isVisible = state is UpdateState.Downloading
-        size.isVisible = state is UpdateState.Offer || state is UpdateState.Downloading
-        if (state is UpdateState.Downloading) {
-            val percent = (state.bytes * 100 / info.size).toInt()
-            progress.progress = percent
-            size.text = activity.getString(R.string.update_progress, percent, mb(state.bytes), mb(info.size))
-        } else {
-            size.text = mb(info.size)
-        }
+        if (state is UpdateState.Downloading) progress.progress = (state.bytes * 100 / info.size).toInt()
+        size.isVisible = state is UpdateState.Offer
+        size.text = mb(info.size)
 
         val action = when (state) {
             is UpdateState.Offer -> R.string.update_install
@@ -230,13 +225,6 @@ internal class UpdateWindow(
         NoteSection.CHANGED -> R.string.update_group_changed
         NoteSection.FIXED -> R.string.update_group_fixed
         NoteSection.REMOVED -> R.string.update_group_removed
-    }
-
-    private fun failureText(failure: Failure) = when (failure) {
-        Failure.NO_SPACE -> R.string.update_no_space
-        Failure.NETWORK, Failure.HTTP -> R.string.update_download_failed
-        Failure.CORRUPT, Failure.IDENTITY -> R.string.update_corrupt
-        Failure.INSTALL -> R.string.update_install_failed
     }
 
     private fun mb(bytes: Long) =
