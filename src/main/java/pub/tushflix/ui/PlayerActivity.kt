@@ -120,7 +120,7 @@ class PlayerActivity : TushflixActivity() {
         private const val TRACK_BUTTON_HEIGHT_DP = 48
         private const val CONTROLLER_TIMEOUT_MS = 5000
         private const val CONTROLLER_FADE_IN_MS = 200L
-        private const val TRACK_BUTTON_MIN_WIDTH_DP = 148
+        private const val TRACK_BUTTON_WIDTH_DP = 184
         private const val SUBTITLE_BAR_GAP_DP = 8
         private const val NOTICE_FADE_IN_MS = 200L
         private const val NOTICE_FADE_OUT_MS = 300L
@@ -882,6 +882,8 @@ class PlayerActivity : TushflixActivity() {
     private fun addTrackButton(container: ViewGroup, page: PanelPage): View {
         val view = Pill().create(container)
         view.minimumHeight = dp(TRACK_BUTTON_HEIGHT_DP)
+        // One width for every label: the row keeps its geometry.
+        view.layoutParams.width = dp(TRACK_BUTTON_WIDTH_DP)
         view.nextFocusUpId = R.id.exo_progress
         view.setOnClickListener { openTrackPanel(page) }
         container.addView(view)
@@ -896,12 +898,9 @@ class PlayerActivity : TushflixActivity() {
         val values = options.currentValues(off, auto)
         val known = p.currentTracks.groups.isNotEmpty()
         val pill = Pill()
-        val minWidth = dp(TRACK_BUTTON_MIN_WIDTH_DP)
-        // Pill.bind resets the min width, so it is set after each bind: the row keeps its width when the labels change.
         fun bindButton(view: View?, key: String, icon: Int, label: String, selected: Boolean = false, muted: Boolean = false) {
             view ?: return
             pill.bind(view, pillModel(key, icon, trackButtonLabel(known, label), selected, muted))
-            view.minimumWidth = minWidth
         }
         bindButton(audioButton, "audio", R.drawable.ic_track_audio, shortAudioLabel(values.audio))
         val subtitleLabel = shortSubtitleLabel(
