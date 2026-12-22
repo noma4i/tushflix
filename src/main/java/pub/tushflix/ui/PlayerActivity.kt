@@ -165,6 +165,8 @@ class PlayerActivity : TushflixActivity() {
     private val playerPrefs by lazy { PlayerPrefs(this) }
     private var picks = ViewerPicks()
     private var picksPending = false
+    /** A new media waits for its tracks to get the subtitle pick (W4.7.4a). */
+    private var textPickPending = false
     private var audioButton: View? = null
     private var subtitlesButton: View? = null
     private var qualityButton: View? = null
@@ -476,10 +478,16 @@ class PlayerActivity : TushflixActivity() {
             overrideTrack(p, row.group, row.index)
         }
         picks.audio?.let { apply(it, options.audio, ::audioTag) }
-        picks.text?.let { pick ->
-            if (pick.label == null) disableSubtitles(p) else apply(TrackTag(pick.label), options.text) { TrackTag(it.label) }
-        }
         picks.quality?.let { apply(TrackTag(it), options.video) { row -> TrackTag(qualityClass(row.label)) } }
+    }
+
+    /** W4.7.4a: the media started with subtitles off; a pick of the viewer turns its track on. */
+    private fun applyTextPick(p: Player) {
+        if (!textPickPending || p.currentTracks.groups.isEmpty()) return
+        textPickPending = false
+        val rows = readTrackOptions(p).text
+        val row = textTrackIndex(picks.text, rows.map { TrackTag(it.label) })?.let(rows::get) ?: return
+        overrideTrack(p, row.group, row.index)
     }
 
     private fun audioTag(option: LabeledOption): TrackTag {
@@ -498,6 +506,9 @@ class PlayerActivity : TushflixActivity() {
         applySeek(seekHold.cancel())
         startOverlay.reset()
         mediaEpoch++
+        // W4.7.4a: off before the tracks are known, so the selector never shows a track by itself.
+        player?.getPlayer()?.let(::disableSubtitles)
+        textPickPending = true
         binding.playerView.controllerAutoShow = false
         binding.playerView.useController = false
     }
@@ -833,6 +844,7 @@ class PlayerActivity : TushflixActivity() {
             }
             override fun onTracksChanged(tracks: Tracks) {
                 applyPicks(p)
+                applyTextPick(p)
                 refreshPills()
             }
             override fun onTrackSelectionParametersChanged(parameters: androidx.media3.common.TrackSelectionParameters) {
@@ -857,25 +869,29 @@ class PlayerActivity : TushflixActivity() {
         val p = player?.getPlayer() ?: return
         val off = getString(R.string.settings_off)
         val auto = getString(R.string.player_auto)
-        val values = readTrackOptions(p).currentValues(off, auto)
+        val options = readTrackOptions(p)
+        val values = options.currentValues(off, auto)
         val known = p.currentTracks.groups.isNotEmpty()
         val pill = Pill()
         val minWidth = dp(TRACK_BUTTON_MIN_WIDTH_DP)
         // Pill.bind resets the min width, so it is set after each bind: the row keeps its width when the labels change.
-        fun bindButton(view: View?, key: String, icon: Int, label: String) {
+        fun bindButton(view: View?, key: String, icon: Int, label: String, selected: Boolean = false) {
             view ?: return
-            pill.bind(view, pillModel(key, icon, trackButtonLabel(known, label)))
+            pill.bind(view, pillModel(key, icon, trackButtonLabel(known, label), selected))
             view.minimumWidth = minWidth
         }
         bindButton(audioButton, "audio", R.drawable.ic_track_audio, shortAudioLabel(values.audio))
         val subtitleLabel = shortSubtitleLabel(
             values.subtitles, off, getString(R.string.player_subtitle_forced), getString(R.string.player_subtitle_forced_short),
         )
-        bindButton(subtitlesButton, "subtitles", R.drawable.ic_track_subtitles, subtitleLabel)
+        val textOn = !options.textOff
+        val subtitleIcon = if (textOn) R.drawable.ic_track_subtitles else R.drawable.ic_track_subtitles_off
+        bindButton(subtitlesButton, "subtitles", subtitleIcon, subtitleLabel, selected = textOn)
         bindButton(qualityButton, "quality", R.drawable.ic_track_quality, shortQualityLabel(values.quality))
     }
 
-    private fun pillModel(key: String, icon: Int, label: String) = PillModel(key, iconRes = icon, label = label, style = PillStyle.SECONDARY)
+    private fun pillModel(key: String, icon: Int, label: String, selected: Boolean) =
+        PillModel(key, iconRes = icon, label = label, style = PillStyle.SECONDARY, selected = selected)
 
     /** Opens the page of the pressed button. The overlay stays until a pick or BACK (W4.7.8). */
     private fun openTrackPanel(page: PanelPage) {

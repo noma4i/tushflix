@@ -74,5 +74,12 @@ internal fun matchTrack(pick: TrackTag, tracks: List<TrackTag>): Int? {
         .takeIf { it >= 0 }
 }
 
+/**
+ * W4.7.4a: the text track a media starts with, null = subtitles off. Only a pick of the viewer turns them
+ * on: no pick, the pick "off" and a pick without a match are all off.
+ */
+internal fun textTrackIndex(pick: TextPick?, tracks: List<TrackTag>): Int? =
+    pick?.label?.let { matchTrack(TrackTag(it), tracks) }
+
 /** The class of a quality row label, without the bitrate that tells equal classes apart. */
 internal fun qualityClass(label: String): String = label.substringBefore(BITRATE_SEPARATOR)

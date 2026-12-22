@@ -113,6 +113,15 @@ class NextEpisodeTest {
     }
 
     @Test
+    fun subtitlesAreOnOnlyByAPickWithAMatch() {
+        val tracks = listOf(TrackTag("Russian (forced)"), TrackTag("English"))
+        assertNull(textTrackIndex(null, tracks))
+        assertNull(textTrackIndex(TextPick(null), tracks))
+        assertEquals(1, textTrackIndex(TextPick("English"), tracks))
+        assertNull(textTrackIndex(TextPick("French"), tracks))
+    }
+
+    @Test
     fun qualityClassIgnoresTheBitrateAndAMissingClassIsNull() {
         val classes = listOf("1080p \u00b7 4500 kbps", "720p").map { TrackTag(qualityClass(it)) }
         assertEquals(0, matchTrack(TrackTag(qualityClass("1080p")), classes))
