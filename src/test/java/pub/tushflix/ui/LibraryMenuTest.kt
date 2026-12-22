@@ -7,6 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import pub.tushflix.R
+import pub.tushflix.model.Genre
 import pub.tushflix.model.Item
 
 class LibraryMenuTest {
@@ -144,5 +145,62 @@ class LibraryMenuTest {
         assertTrue(shouldLoadNextPage(focusedIndex = 49, itemCount = 50, loadedPage = 1, totalPages = null))
         assertFalse(shouldLoadNextPage(focusedIndex = -1, itemCount = 50, loadedPage = 1, totalPages = 5))
         assertFalse(shouldLoadNextPage(focusedIndex = 0, itemCount = 0, loadedPage = 0, totalPages = 5))
+    }
+
+    @Test
+    fun animeIsGenre25() {
+        assertTrue(isAnime(Item(id = 1, genres = listOf(Genre(id = 1), Genre(id = 25)))))
+        assertFalse(isAnime(Item(id = 2, genres = listOf(Genre(id = 1)))))
+        assertFalse(isAnime(Item(id = 3, genres = emptyList())))
+        assertFalse(isAnime(Item(id = 4, genres = null)))
+        assertEquals("25", NavTarget.ANIME.source?.genre)
+    }
+
+    private fun fill(
+        hideAnime: Boolean = true,
+        shown: Int = 0,
+        extra: Int = 0,
+        page: Int = 1,
+        total: Int? = null,
+        exhausted: Boolean = false,
+        nearEnd: Boolean = false,
+    ) = shouldFillAnimeGap(hideAnime, shown, extra, page, total, exhausted, nearEnd)
+
+    @Test
+    fun fillDecision() {
+        assertEquals(24, HIDE_ANIME_MIN_CARDS)
+        assertEquals(10, HIDE_ANIME_MAX_EXTRA_PAGES)
+        assertTrue(fill())
+        assertFalse(fill(hideAnime = false, nearEnd = true))
+        assertTrue(fill(shown = 23))
+        assertFalse(fill(shown = 24))
+        assertTrue(fill(shown = 24, nearEnd = true))
+        assertTrue(fill(extra = 9))
+        assertFalse(fill(extra = 10))
+        assertFalse(fill(shown = 30, extra = 10, nearEnd = true))
+        assertFalse(fill(page = 5, total = 5))
+        assertTrue(fill(page = 4, total = 5))
+        assertFalse(fill(exhausted = true))
+    }
+
+    @Test
+    fun pagesOfOnlyAnimeEndTheRunAfterTenPages() {
+        for (nearEnd in listOf(false, true)) {
+            var extra = 0
+            while (extra <= 100 && fill(extra = extra, page = 1 + extra, nearEnd = nearEnd)) extra++
+            assertEquals(10, extra)
+        }
+    }
+
+    @Test
+    fun animeFlagsDecideEachRowOnceAndDropGoneKeys() {
+        val decided = mutableListOf<String>()
+        val decide = { row: String -> decided.add(row); row.startsWith("a") }
+        val first = animeFlags(listOf("a1", "b1"), { it }, emptyMap(), decide)
+        assertEquals(mapOf<Any, Boolean>("a1" to true, "b1" to false), first)
+        decided.clear()
+        val second = animeFlags(listOf("b1", "a2"), { it }, first, decide)
+        assertEquals(mapOf<Any, Boolean>("b1" to false, "a2" to true), second)
+        assertEquals(listOf("a2"), decided)
     }
 }

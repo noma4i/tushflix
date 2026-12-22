@@ -54,7 +54,7 @@ enum class NavTarget(
     NEWEST(R.drawable.ic_nav_new, R.string.nav_new, CatalogActivity::class.java, NavSection.LIBRARY, NEWEST_TABS.first().second),
     MOVIES(R.drawable.ic_nav_movies, R.string.nav_movies, CatalogActivity::class.java, NavSection.LIBRARY, CatalogSource(type = "movie")),
     SERIALS(R.drawable.ic_nav_tv, R.string.nav_serials, CatalogActivity::class.java, NavSection.LIBRARY, CatalogSource(type = "serial")),
-    ANIME(R.drawable.ic_nav_anime, R.string.nav_anime, CatalogActivity::class.java, NavSection.LIBRARY, CatalogSource(type = "", genre = "25")),
+    ANIME(R.drawable.ic_nav_anime, R.string.nav_anime, CatalogActivity::class.java, NavSection.LIBRARY, CatalogSource(type = "", genre = ANIME_GENRE_ID.toString())),
     CONCERTS(R.drawable.ic_nav_concerts, R.string.nav_concerts, CatalogActivity::class.java, NavSection.LIBRARY, CatalogSource(type = "concert")),
     DOCUMOVIES(R.drawable.ic_nav_docmovies, R.string.nav_documovies, CatalogActivity::class.java, NavSection.LIBRARY, CatalogSource(type = "documovie")),
     DOCUSERIALS(R.drawable.ic_nav_docserials, R.string.nav_docuserials, CatalogActivity::class.java, NavSection.LIBRARY, CatalogSource(type = "docuserial")),

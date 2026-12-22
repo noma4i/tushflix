@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.util.Log
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.TextView
 import androidx.core.view.doOnPreDraw
@@ -24,18 +25,21 @@ import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.data.CatalogView
 import pub.tushflix.data.DblayerStore
+import pub.tushflix.data.HideAnimeStore
 import pub.tushflix.data.NewEpisodesViewStore
 import pub.tushflix.data.Prefetch
 import pub.tushflix.data.Ttl
 import pub.tushflix.data.catalogPage
 import pub.tushflix.model.Item
 import pub.tushflix.ui.components.CardWidth
+import pub.tushflix.ui.components.ChoiceDialog
 import pub.tushflix.ui.components.ComponentAdapter
 import pub.tushflix.ui.components.ComponentHolder
 import pub.tushflix.ui.components.NavigationDim
 import pub.tushflix.ui.components.Pill
 import pub.tushflix.ui.components.PillModel
 import pub.tushflix.ui.components.PillStyle
+import pub.tushflix.ui.components.Trailing
 import pub.tushflix.ui.components.fadeVisible
 
 /**
@@ -45,7 +49,8 @@ import pub.tushflix.ui.components.fadeVisible
  * Page 1 comes from the stored list (spec 08-local-first L6.10) and is edited in place; pages 2+ of
  * 50 load from REST as the focus nears the end, are appended and never stored. Card -> InfoActivity.
  * New episodes only: a pill before the tabs switches between the grid and a list of series rows with
- * their last episode (L6.12a).
+ * their last episode (L6.12a), and a gear on the title line opens the "hide anime" switch (L6.12b):
+ * the request and the stored list stay whole, only the shown cards drop anime.
  */
 class CatalogActivity : TushflixActivity() {
 
@@ -59,6 +64,10 @@ class CatalogActivity : TushflixActivity() {
     /** Null on every screen without the view switch. */
     private var viewStore: NewEpisodesViewStore? = null
     private var episodes: EpisodeLoader? = null
+
+    /** The gear of the list settings; null on every screen without it. */
+    private var gear: View? = null
+    private var hideAnime = false
 
     /** The adapter of the chosen view. */
     private val content: RecyclerView.Adapter<ComponentHolder> get() = if (view == CatalogView.LIST) rowsAdapter else adapter
@@ -103,6 +112,13 @@ class CatalogActivity : TushflixActivity() {
     private var synced = false
     private var failed = false
 
+    /** Rows of the stored page 1, anime included. */
+    private var page1Stored = 0
+
+    /** Pages loaded in the current run; a focus move near the end starts a new run. */
+    private var extraPages = 0
+    private var pageFailed = false
+
     private val focusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ -> loadNextIfNeeded() }
     private val layoutListener = ViewTreeObserver.OnGlobalLayoutListener { updateEpisodeWindow() }
 
@@ -128,7 +144,10 @@ class CatalogActivity : TushflixActivity() {
         emptyView = findViewById(R.id.screen_empty)
         adapter = ItemCardsAdapter(shown, onClick = ::openItem)
         val tabSet = intent.getStringExtra(EXTRA_TAB_SET)
-        if (tabSet == TAB_SET_NEW_EPISODES) setUpViewSwitch()
+        if (tabSet == TAB_SET_NEW_EPISODES) {
+            setUpViewSwitch()
+            setUpListSettings()
+        }
         applyView()
         attachTouchFocusSync(list)
         NavigationDim.attach(list)
@@ -182,6 +201,44 @@ class CatalogActivity : TushflixActivity() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) = updateEpisodeWindow()
         })
         list.viewTreeObserver.addOnGlobalLayoutListener(layoutListener)
+    }
+
+    /** Restores the "hide anime" switch and puts the gear at the end of the title line. */
+    private fun setUpListSettings() {
+        val store = HideAnimeStore(this)
+        hideAnime = store.load()
+        val container = findViewById<ViewGroup>(R.id.screen_title_end)
+        val pill = Pill()
+        val button = pill.create(container)
+        pill.bind(
+            button,
+            PillModel(
+                key = GEAR_KEY,
+                iconRes = R.drawable.ic_nav_settings,
+                label = getString(R.string.list_settings),
+                style = PillStyle.ICON,
+            ),
+        )
+        button.setOnClickListener { openListSettings(store, button) }
+        container.addView(button)
+        container.visibility = View.VISIBLE
+        gear = button
+    }
+
+    private fun openListSettings(store: HideAnimeStore, button: View) {
+        ChoiceDialog.multi(
+            this,
+            getString(R.string.nav_new_episodes),
+            listOf(getString(R.string.hide_anime)),
+            booleanArrayOf(hideAnime),
+            android.R.string.ok,
+            Trailing.TOGGLE,
+        ) { _, hide, _ ->
+            store.save(hide)
+            hideAnime = hide
+            // The same source again, filtered by the new value.
+            crossfade.swap(list) { reload(source) }
+        }.dialog.setOnDismissListener { button.requestFocus() }
     }
 
     /** Tells the loader which rows are on screen; none outside the list view. */
@@ -255,11 +312,19 @@ class CatalogActivity : TushflixActivity() {
 
     /**
      * DPAD_DOWN from a tab enters the grid at its first card; DPAD_UP from the first grid row
-     * returns to the selected tab.
+     * returns to the selected tab. With the gear: DPAD_UP from the tab row goes to it, DPAD_DOWN
+     * from it returns to the selected tab.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val row = tabsRow
         if (row != null && event.action == KeyEvent.ACTION_DOWN) {
+            gear?.let { button ->
+                if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP && row.findFocus() != null && button.requestFocus()) return true
+                if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && button.hasFocus()) {
+                    val selected = row.findViewHolderForAdapterPosition(tabOffset + selectedTab)?.itemView
+                    if (selected != null && selected.requestFocus()) return true
+                }
+            }
             if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && row.findFocus() != null && content.itemCount > 0) {
                 list.scrollToPosition(0)
                 val first = list.findViewHolderForAdapterPosition(0)?.itemView
@@ -300,10 +365,14 @@ class CatalogActivity : TushflixActivity() {
         submitTabs()
     }
 
-    /** Drops the cards, jobs and paging state of the old tab, then starts the new one. */
     private fun selectTab(index: Int) {
         if (index == selectedTab) return
         selectedTab = index
+        reload(tabs[index].second)
+    }
+
+    /** Drops the cards, jobs and paging state of the shown source, then starts [next]. */
+    private fun reload(next: CatalogSource) {
         sourceJob.cancel()
         generation++
         val removed = shown.size
@@ -318,7 +387,10 @@ class CatalogActivity : TushflixActivity() {
         delivered = false
         synced = false
         failed = false
-        source = tabs[index].second
+        page1Stored = 0
+        extraPages = 0
+        pageFailed = false
+        source = next
         submitTabs()
         list.scrollToPosition(0)
         render()
@@ -342,8 +414,25 @@ class CatalogActivity : TushflixActivity() {
         val applier = ProjectionApplier(notifier,{ app.localCatalog.decodeItem(it.payload) }, ::entryKey, page1)
         val stream = app.localCatalog.listStream(Prefetch.catalogKey(shownSource), scope)
         scope.launch {
+            // Anime answers of the current rows of this source, so an unchanged row is decoded once.
+            var anime = emptyMap<Any, Boolean>()
             stream.projection.collect { projection ->
-                if (applier.deliver(projection.revision, projection.base, projection.lastEdits, projection.rows)) delivered = true
+                val rows = projection.rows
+                val changed = if (hideAnime) {
+                    val known = anime
+                    // Collect waits for this block, so deliveries keep their order; a cancelled source stops here.
+                    anime = withContext(Dispatchers.Default) {
+                        animeFlags(rows, ::entryKey, known) { isAnime(app.localCatalog.decodeItem(it.payload)) }
+                    }
+                    // The edits index the unfiltered rows, so the applier reconciles by rows.
+                    val kept = rows.filterNot { anime.getValue(entryKey(it)) }
+                    applier.deliver(projection.revision, projection.base, emptyList(), kept)
+                } else {
+                    applier.deliver(projection.revision, projection.base, projection.lastEdits, rows)
+                }
+                if (changed) delivered = true
+                page1Stored = rows.size
+                fillAnimeGap()
                 render()
             }
         }
@@ -356,7 +445,8 @@ class CatalogActivity : TushflixActivity() {
 
     /**
      * Cards when any are stored; placeholders while nothing is stored and the sync runs; the message
-     * only after the stored rows were read ([delivered]) and the sync finished (spec 07 W0.5c).
+     * only after the stored rows were read ([delivered]) and the sync finished (spec 07 W0.5c). With
+     * anime hidden the placeholders also stay while further pages load.
      */
     private fun render() {
         if (shown.isNotEmpty()) {
@@ -366,14 +456,15 @@ class CatalogActivity : TushflixActivity() {
             return
         }
         if (!delivered && !synced) return
-        if (!synced) {
+        if (!synced || (hideAnime && loading)) {
+            emptyView.fadeVisible(false)
             showPlaceholders()
             contentBound()
             return
         }
         if (!delivered) return
         if (list.adapter !== content) list.adapter = content
-        emptyView.setText(if (failed) R.string.error_server else R.string.search_empty)
+        emptyView.setText(if (failed || pageFailed) R.string.error_server else R.string.search_empty)
         emptyView.fadeVisible(true)
         contentBound()
     }
@@ -398,24 +489,36 @@ class CatalogActivity : TushflixActivity() {
     private fun loadNextIfNeeded() {
         if (loading || exhausted) return
         val focused = list.focusedPosition() ?: return
-        if (shouldLoadNextPage(focused, shown.size, page, totalPages)) loadNextPage()
+        if (!shouldLoadNextPage(focused, shown.size, page, totalPages)) return
+        extraPages = 0
+        loadNextPage()
+    }
+
+    /** With anime hidden, loads the next page on its own while [shouldFillAnimeGap] asks for it. */
+    private fun fillAnimeGap(nearEnd: Boolean = false) {
+        if (loading || pageFailed || page1Stored == 0) return
+        if (shouldFillAnimeGap(hideAnime, shown.size, extraPages, page, totalPages, exhausted, nearEnd)) loadNextPage()
     }
 
     /** Page 2+ from REST, appended after the stored cards; not stored. */
     private fun loadNextPage() {
         if (loading) return
         loading = true
+        pageFailed = false
+        extraPages++
         val next = page + 1
         val app = application as TushflixApp
         val shownSource = source
         val startedIn = generation
         (lifecycleScope + sourceJob).launch {
+            var loaded = false
             try {
                 val response = app.apiClient.catalog.catalogPage(shownSource, next)
                 page = next
                 totalPages = response.pagination?.total
                 addTail(response.items.orEmpty())
                 if (response.items.isNullOrEmpty()) exhausted = true
+                loaded = true
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -423,13 +526,19 @@ class CatalogActivity : TushflixActivity() {
             } finally {
                 if (startedIn == generation) loading = false
             }
+            if (!hideAnime || startedIn != generation) return@launch
+            // A failed page ends the run; only a new focus move asks again.
+            pageFailed = !loaded
+            val nearEnd = list.focusedPosition()?.let { shouldLoadNextPage(it, shown.size, page, totalPages) } == true
+            fillAnimeGap(nearEnd)
+            render()
         }
     }
 
     /** Appends the cards of [fresh] with a valid id that no page shows yet. */
     private fun addTail(fresh: List<Item>) {
         val stored = page1.mapNotNullTo(HashSet()) { it.id }
-        val added = fresh.filter { val id = it.id ?: 0; id > 0 && id !in stored && tailIds.add(id) }
+        val added = fresh.filter { val id = it.id ?: 0; id > 0 && !(hideAnime && isAnime(it)) && id !in stored && tailIds.add(id) }
         if (added.isEmpty()) return
         val start = shown.size
         tail.addAll(added)
@@ -448,6 +557,7 @@ class CatalogActivity : TushflixActivity() {
         private const val PLACEHOLDERS = 18
         private const val TAG = "TushflixCatalog"
         private const val VIEW_KEY = "view"
+        private const val GEAR_KEY = "list_settings"
 
         /** The intent that opens the grid of [source] under [title]; [tabSet] (a [TAB_SETS] key) shows its tab row. */
         fun intent(context: Context, title: String, source: CatalogSource, tabSet: String? = null): Intent =

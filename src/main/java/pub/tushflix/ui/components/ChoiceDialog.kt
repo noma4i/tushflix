@@ -7,15 +7,19 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 
 /**
- * Rows of a choice dialog: one [ListRowModel] per label, CHECK on the checked ones. Keys are the
- * positions, so a toggled row keeps its place and focus.
+ * Rows of a choice dialog: one [ListRowModel] per label. [mark] = CHECK shows it on the checked rows;
+ * [mark] = TOGGLE puts a switch on every row, on for the checked ones. Keys are the positions, so a
+ * toggled row keeps its place and focus.
  */
-fun choiceModels(labels: List<String>, checked: List<Boolean>): List<ListRowModel> =
+fun choiceModels(labels: List<String>, checked: List<Boolean>, mark: Trailing = Trailing.CHECK): List<ListRowModel> =
     labels.mapIndexed { index, label ->
+        val on = checked.getOrElse(index) { false }
+        val toggle = mark == Trailing.TOGGLE
         ListRowModel(
             key = index,
             title = label,
-            trailing = if (checked.getOrElse(index) { false }) Trailing.CHECK else Trailing.NONE,
+            trailing = if (toggle || on) mark else Trailing.NONE,
+            toggleOn = toggle && on,
         )
     }
 
@@ -27,6 +31,7 @@ class ChoiceDialog private constructor(
     private val labels: List<String>,
     private val checked: MutableList<Boolean>,
     private val adapter: ComponentAdapter<ListRowModel>,
+    private val mark: Trailing = Trailing.CHECK,
 ) {
 
     lateinit var dialog: AlertDialog
@@ -35,7 +40,7 @@ class ChoiceDialog private constructor(
     fun setChecked(index: Int, value: Boolean) {
         if (index !in checked.indices) return
         checked[index] = value
-        adapter.submit(choiceModels(labels, checked))
+        adapter.submit(choiceModels(labels, checked, mark))
     }
 
     private fun show(context: Context, title: CharSequence?, focusIndex: Int, build: AlertDialog.Builder.() -> Unit): ChoiceDialog {
@@ -46,7 +51,7 @@ class ChoiceDialog private constructor(
             adapter = this@ChoiceDialog.adapter
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
-        adapter.submit(choiceModels(labels, checked))
+        adapter.submit(choiceModels(labels, checked, mark))
         dialog = AlertDialog.Builder(context)
             .setTitle(title)
             .setView(list)
@@ -78,6 +83,7 @@ class ChoiceDialog private constructor(
             labels: List<String>,
             checked: BooleanArray,
             doneRes: Int,
+            mark: Trailing = Trailing.CHECK,
             onToggle: (index: Int, checked: Boolean, dialog: ChoiceDialog) -> Unit,
         ): ChoiceDialog {
             lateinit var holder: ChoiceDialog
@@ -88,7 +94,7 @@ class ChoiceDialog private constructor(
                 holder.setChecked(index, now)
                 onToggle(index, now, holder)
             })
-            holder = ChoiceDialog(labels, state, adapter)
+            holder = ChoiceDialog(labels, state, adapter, mark)
             return holder.show(context, title, 0) { setPositiveButton(doneRes, null) }
         }
     }

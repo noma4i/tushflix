@@ -9,13 +9,28 @@
     android:paddingEnd="@dimen/screen_margin_h"
     android:paddingBottom="@dimen/screen_margin_v">
 
-    <TextView
-        android:id="@+id/screen_title"
-        android:layout_width="wrap_content"
+    <!-- The end container is gone by default, so the title line is as high as the title. -->
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="@color/tushflix_text"
-        android:textSize="@dimen/text_title"
-        android:textStyle="bold" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/screen_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textColor="@color/tushflix_text"
+            android:textSize="@dimen/text_title"
+            android:textStyle="bold" />
+
+        <FrameLayout
+            android:id="@+id/screen_title_end"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
+    </LinearLayout>
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/screen_tabs"

@@ -347,4 +347,6 @@
     <string name="view_list">Вид: список</string>
     <string name="episode_cell_loading">…</string>
     <string name="episode_cell_none">—</string>
+    <string name="hide_anime">Скрыть аниме</string>
+    <string name="list_settings">Настройки списка</string>
 </resources>

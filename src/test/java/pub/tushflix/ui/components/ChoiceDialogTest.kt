@@ -20,6 +20,13 @@ class ChoiceDialogTest {
     }
 
     @Test
+    fun toggleRowsShowASwitchForBothStates() {
+        val models = choiceModels(listOf("a", "b"), listOf(false, true), Trailing.TOGGLE)
+        assertEquals(listOf(Trailing.TOGGLE, Trailing.TOGGLE), models.map { it.trailing })
+        assertEquals(listOf(false, true), models.map { it.toggleOn })
+    }
+
+    @Test
     fun keysAreRowPositions() {
         val models = choiceModels(listOf("a", "b", "c"), listOf(false, false, false))
         assertEquals(listOf<Any>(0, 1, 2), models.map { it.key })

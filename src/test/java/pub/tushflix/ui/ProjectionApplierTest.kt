@@ -70,6 +70,18 @@ class ProjectionApplierTest {
     }
 
     @Test
+    fun filteredDeliveryThenAChangedOrderEndsEqualToTheFilteredRows() {
+        val applier = ProjectionApplier<String, String>(recording, { it }, { it })
+        val keep = { rows: List<String> -> rows.filterNot { it.startsWith("x") } }
+        applier.deliver(1, null, emptyList(), keep(listOf("a", "x1", "b", "c")))
+        assertEquals(listOf("a", "b", "c"), applier.items)
+        calls.clear()
+        applier.deliver(2, 1, emptyList(), keep(listOf("c", "x1", "x2", "a")))
+        assertEquals(listOf("c", "a"), applier.items)
+        assertEquals(listOf("change 0", "change 1", "remove 2 x1"), calls)
+    }
+
+    @Test
     fun editsOutsideTheShownRowsEndEqualToRows() {
         val applier = ProjectionApplier<String, String>(silent, { it }, { it })
         applier.deliver(1, null, listOf(ListEdit.Insert(0, "a"), ListEdit.Insert(1, "b")), listOf("a", "b"))
