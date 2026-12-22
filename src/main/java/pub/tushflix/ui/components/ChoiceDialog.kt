@@ -49,8 +49,8 @@ class ChoiceDialog private constructor(
             itemAnimator = null
             applyEdgeFade(FadeAxis.Vertical)
             adapter = this@ChoiceDialog.adapter
-            // The first row must not touch the title.
-            setPadding(0, resources.getDimensionPixelSize(R.dimen.space_sm), 0, 0)
+            // The first row must not touch the title, the focus frame must not touch the window sides.
+            resources.getDimensionPixelSize(R.dimen.space_sm).let { setPadding(it, it, it, 0) }
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
         adapter.submit(choiceModels(labels, checked, mark))

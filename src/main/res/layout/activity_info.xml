@@ -262,6 +262,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_bookmark"
+                android:nextFocusRight="@id/btn_bookmark"
                 style="@style/Widget.Tushflix.Button.Secondary"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
@@ -275,6 +276,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_watchlist"
+                android:nextFocusRight="@id/btn_watchlist"
                 style="@style/Widget.Tushflix.Button.Secondary"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
