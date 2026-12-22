@@ -82,6 +82,7 @@ internal class EpisodeInfoColumn(activity: FragmentActivity) {
     private class Badge(val view: View, iconRes: Int) {
         private val image: ImageView = view.findViewById(R.id.badge_icon)
         private val value: TextView = view.findViewById(R.id.badge_value)
+        private val line: View = view.findViewById(R.id.badge_line)
 
         init {
             image.setImageResource(iconRes)
@@ -93,6 +94,7 @@ internal class EpisodeInfoColumn(activity: FragmentActivity) {
             view.contentDescription = text
             value.text = text.orEmpty()
             image.isVisible = icon
+            line.isVisible = icon
             // Without the icon the text gets the same inset on both sides.
             view.updatePaddingRelative(
                 start = view.resources.getDimensionPixelSize(

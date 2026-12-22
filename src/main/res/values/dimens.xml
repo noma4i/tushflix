@@ -77,6 +77,8 @@
     <dimen name="meta_badge_padding_start">6dp</dimen>
     <dimen name="meta_badge_padding_end">12dp</dimen>
     <dimen name="meta_badge_value_gap">6dp</dimen>
+    <dimen name="meta_badge_line_width">1dp</dimen>
+    <dimen name="meta_badge_line_height">14dp</dimen>
     <dimen name="meta_badge_icon">18dp</dimen>
     <dimen name="meta_badge_mark_height">20dp</dimen>
     <dimen name="meta_badge_tile_corner">4dp</dimen>

@@ -32,6 +32,16 @@
         android:textSize="@dimen/text_badge_mark"
         android:textStyle="bold" />
 
+    <!-- The line of the split pill (spec 11 C4); it shows only with a mark. -->
+    <View
+        android:id="@+id/badge_line"
+        android:layout_width="@dimen/meta_badge_line_width"
+        android:layout_height="@dimen/meta_badge_line_height"
+        android:layout_marginStart="@dimen/meta_badge_value_gap"
+        android:alpha="@dimen/split_line_alpha"
+        android:background="@color/tushflix_text_muted"
+        android:importantForAccessibility="no" />
+
     <TextView
         android:id="@+id/badge_value"
         android:layout_width="wrap_content"
