@@ -24,16 +24,17 @@
         android:clickable="true"
         android:visibility="gone" />
 
-    <!-- Seek counter (W4.7.11): above the loading ring, which stands in the center of the screen. -->
+    <!-- Seek strip (W4.7.11): its height ends below the loading ring, which stands in the center. -->
     <pub.tushflix.ui.SeekCounterView
         android:id="@+id/seek_counter"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="top|center_horizontal"
-        android:layout_marginTop="132dp"
-        android:background="@drawable/seek_counter_bg"
-        android:paddingHorizontal="24dp"
-        android:paddingVertical="12dp"
+        android:layout_gravity="bottom"
+        android:background="@drawable/hero_scrim_bottom"
+        android:paddingStart="@dimen/player_side_inset"
+        android:paddingTop="8dp"
+        android:paddingEnd="@dimen/player_side_inset"
+        android:paddingBottom="@dimen/player_bottom_inset"
         android:visibility="gone" />
 
     <!-- Top-right column: the slow network sign (W4.7.14), the pick notice (W4.7.6) under it.

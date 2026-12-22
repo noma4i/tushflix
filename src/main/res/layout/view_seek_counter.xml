@@ -1,41 +1,79 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Seek counter pill content (W4.7.11), inflated into SeekCounterView. -->
+<!-- Seek strip content (W4.7.11), inflated into SeekCounterView. The same skeleton as the bottom block of
+     player_controls.xml: bar row, time row, the room of row B. -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <LinearLayout
+    <!-- Moved above the knob by SeekCounterView. -->
+    <TextView
+        android:id="@+id/seek_label"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:maxLines="1"
+        android:textColor="@color/tushflix_brand_cream"
+        android:textSize="30sp"
+        android:textStyle="bold" />
 
-        <ImageView
-            android:id="@+id/seek_arrows"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:layout_marginEnd="12dp"
-            android:contentDescription="@null" />
+    <pub.tushflix.ui.SeekBarView
+        android:id="@+id/seek_bar"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/player_bar_row_height" />
 
-        <TextView
-            android:id="@+id/seek_delta"
+    <FrameLayout
+        android:id="@+id/seek_times"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/player_time_row_height">
+
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textColor="@color/tushflix_brand_cream"
-            android:textSize="28sp" />
-    </LinearLayout>
+            android:layout_gravity="start"
+            android:orientation="horizontal">
 
-    <TextView
-        android:id="@+id/seek_target"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:textColor="@color/tushflix_text_muted"
-        android:textSize="16sp" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:includeFontPadding="false"
+                android:text="@string/player_seek_from_start"
+                android:textColor="@color/tushflix_text_muted"
+                android:textSize="20sp" />
 
-    <ProgressBar
-        android:id="@+id/seek_bar"
-        style="?android:attr/progressBarStyleHorizontal"
-        android:layout_width="240dp"
-        android:layout_height="4dp"
-        android:layout_marginTop="8dp"
-        android:max="1000"
-        android:progressDrawable="@drawable/seek_bar_progress" />
+            <TextView
+                android:id="@+id/seek_from_start"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:textColor="@color/tushflix_text"
+                android:textSize="20sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:includeFontPadding="false"
+                android:text="@string/player_seek_left"
+                android:textColor="@color/tushflix_text_muted"
+                android:textSize="20sp" />
+
+            <TextView
+                android:id="@+id/seek_left"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:textColor="@color/tushflix_text"
+                android:textSize="20sp" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <Space
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/player_row_b_height"
+        android:layout_marginTop="@dimen/player_row_b_margin" />
 </merge>

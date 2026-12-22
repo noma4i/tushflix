@@ -27,6 +27,7 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
+import androidx.media3.ui.DefaultTimeBar
 import androidx.media3.ui.PlayerControlView
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Job
@@ -170,6 +171,9 @@ class PlayerActivity : TushflixActivity() {
 
     private val seekHold = SeekHold(SystemClock::uptimeMillis) { playerPrefs.seekStepMs }
     private val seekTick = Runnable { applySeek(seekHold.tick()) }
+    private lateinit var timeBar: DefaultTimeBar
+    /** The target of a counted seek: the bar of the overlay shows it instead of the position. */
+    private var barTargetMs: Long? = null
     private val countdown = NextCountdown(SystemClock::uptimeMillis)
     private val countdownTick = Runnable { onCountdownTick() }
 
@@ -518,9 +522,12 @@ class PlayerActivity : TushflixActivity() {
         // W4.7.1a: the animation of media3 moves the time bar; the app fades the alpha itself.
         binding.playerView.setControllerAnimationEnabled(false)
         // Runs after each position update of the controller: the right label shows the remaining time.
+        timeBar = binding.playerView.findViewById(R.id.exo_progress)
         controller.setProgressUpdateListener { position, _ ->
             val duration = player?.getPlayer()?.duration ?: C.TIME_UNSET
             durationView.text = remainingTimeLabel(position, duration)
+            // The controller has just set the position of the bar.
+            barTargetMs?.let(timeBar::setPosition)
         }
         binding.playerView.setControllerVisibilityListener(
             PlayerView.ControllerVisibilityListener { visibility ->
@@ -737,8 +744,7 @@ class PlayerActivity : TushflixActivity() {
     private fun startSeek(code: Int, direction: Int): Boolean {
         if (!startOverlay.allowed() || panel != null) return false
         val mediaKey = code == KeyEvent.KEYCODE_MEDIA_REWIND || code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
-        val timeBarFocused = binding.playerView.findViewById<View>(R.id.exo_progress).isFocused
-        if (!mediaKey && controllerShown && !timeBarFocused) return false
+        if (!mediaKey && controllerShown && !timeBar.isFocused) return false
         val exo = player?.getPlayer() ?: return false
         val status = seekHold.press(direction, exo.currentPosition, exo.duration)
         if (status.state == SeekState.IDLE) return false
@@ -771,17 +777,27 @@ class PlayerActivity : TushflixActivity() {
         counter.removeCallbacks(seekTick)
         when (status.state) {
             SeekState.COUNTING -> {
-                counter.show(status)
+                counter.show(status, controllerShown)
+                barTargetMs = status.targetMs
+                timeBar.setPosition(status.targetMs)
                 counter.postDelayed(seekTick, SEEK_TICK_MS)
             }
             SeekState.COMMIT -> {
                 // Offline: the retry seeks to the remembered position.
                 if (waitingForNetwork) rememberedPositionMs = status.targetMs
+                barTargetMs = null
                 player?.seekTo(status.targetMs)
-                counter.bind(status)
+                counter.bind(status, controllerShown)
                 counter.hide()
             }
-            SeekState.IDLE -> counter.hide()
+            SeekState.IDLE -> {
+                // A dropped seek: the bar goes back to the position.
+                if (barTargetMs != null) {
+                    barTargetMs = null
+                    player?.getPlayer()?.let { timeBar.setPosition(it.currentPosition) }
+                }
+                counter.hide()
+            }
         }
     }
 

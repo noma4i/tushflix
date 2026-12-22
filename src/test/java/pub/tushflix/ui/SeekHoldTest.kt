@@ -163,12 +163,50 @@ class SeekHoldTest {
         assertFalse(seek.counting)
     }
 
+    /** Latin stand-ins of the string resources: the test checks which form and which parts are taken. */
+    private val words = SeekWords(
+        forwardBy = "fwd %1\$s",
+        backBy = "back %1\$s",
+        minutes = PluralForms("%1\$d minutu", "%1\$d minuty", "%1\$d minut"),
+        seconds = PluralForms("%1\$d sekundu", "%1\$d sekundy", "%1\$d sekund"),
+        shortHours = "%1\$d ch",
+        shortMinutes = "%1\$d min",
+        shortSeconds = "%1\$d sek",
+    )
+
     @Test
-    fun labels() {
-        assertEquals("+1:45", seekDeltaLabel(105_000))
-        assertEquals("-0:30", seekDeltaLabel(-30_000))
-        assertEquals("34:17", seekClock(2_057_000))
-        assertEquals("2:02:06", seekClock(duration))
-        assertEquals("0:00", seekClock(0))
+    fun stepTexts() {
+        val expected = mapOf(
+            10L to "fwd 10 sekund",
+            60L to "fwd 1 minutu",
+            90L to "fwd 1 min 30 sek",
+            120L to "fwd 2 minuty",
+            300L to "fwd 5 minut",
+            21L to "fwd 21 sekundu",
+            3_900L to "fwd 1 ch 5 min",
+            -30L to "back 30 sekund",
+            0L to "fwd 0 sekund",
+        )
+        assertEquals(expected, expected.mapValues { seekStepText(it.key * 1000, words) })
+    }
+
+    @Test
+    fun targetTexts() {
+        val expected = mapOf(0L to "0 sek", 40L to "40 sek", 3_130L to "52 min 10 sek", 4_510L to "1 ch 15 min 10 sek")
+        assertEquals(expected, expected.mapValues { seekFromStartText(it.key * 1000, words) })
+    }
+
+    @Test
+    fun remainingTexts() {
+        val expected = mapOf(59L to "59 sek", 6_180L to "1 ch 43 min", 6_239L to "1 ch 43 min")
+        assertEquals(expected, expected.mapValues { seekRemainingText(it.key * 1000, words) })
+    }
+
+    @Test
+    fun knobTextStaysInsideTheInsets() {
+        fun x(fraction: Float) = seekLabelX(fraction, textWidth = 300, stripWidth = 1920, inset = 96, linePad = 16)
+        assertEquals(96, x(0f))
+        assertEquals(810, x(0.5f))
+        assertEquals(1920 - 96 - 300, x(1f))
     }
 }

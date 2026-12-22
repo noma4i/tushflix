@@ -269,7 +269,20 @@
     <string name="player_notice_quality">Качество: %1$s</string>
     <string name="player_rewind">Назад</string>
     <string name="player_forward">Вперёд</string>
-    <string name="player_seek_target">%1$s из %2$s</string>
+    <!-- Seek strip (W4.7.11). The full words are in the accusative case: "на 1 минуту". -->
+    <string name="player_seek_forward_by">Вперёд на %1$s</string>
+    <string name="player_seek_back_by">Назад на %1$s</string>
+    <string name="player_seek_minutes_one">%1$d минуту</string>
+    <string name="player_seek_minutes_few">%1$d минуты</string>
+    <string name="player_seek_minutes_many">%1$d минут</string>
+    <string name="player_seek_seconds_one">%1$d секунду</string>
+    <string name="player_seek_seconds_few">%1$d секунды</string>
+    <string name="player_seek_seconds_many">%1$d секунд</string>
+    <string name="player_seek_short_hours">%1$d ч</string>
+    <string name="player_seek_short_minutes">%1$d мин</string>
+    <string name="player_seek_short_seconds">%1$d сек</string>
+    <string name="player_seek_from_start">от начала</string>
+    <string name="player_seek_left">осталось</string>
     <string name="next_header">Следующая серия</string>
     <string name="next_stopped">Остановлено</string>
     <string name="next_start">Включить серию %1$d</string>

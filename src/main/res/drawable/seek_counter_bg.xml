@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Seek counter pill (W4.7.11): background color at 85 %. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#d90b0b0f" />
-    <corners android:radius="24dp" />
-</shape>

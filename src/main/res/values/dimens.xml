@@ -95,4 +95,18 @@
     <dimen name="switch_inset_off">6dp</dimen>
     <dimen name="switch_inset_on">3dp</dimen>
     <dimen name="switch_outline">2dp</dimen>
+
+    <!-- Bottom block of the player, shared by the overlay and the seek strip: the time bar of both is on one
+         place (spec 07 W4.7.1a, W4.7.11). -->
+    <dimen name="player_side_inset">48dp</dimen>
+    <dimen name="player_bar_row_height">32dp</dimen>
+    <dimen name="player_time_row_height">24dp</dimen>
+    <dimen name="player_row_b_margin">24dp</dimen>
+    <dimen name="player_row_b_height">64dp</dimen>
+    <dimen name="player_bottom_inset">32dp</dimen>
+    <dimen name="player_bar_height">4dp</dimen>
+    <!-- DefaultTimeBar insets its line by half of the dragged scrubber. -->
+    <dimen name="player_scrubber_size">12dp</dimen>
+    <dimen name="player_scrubber_dragged_size">16dp</dimen>
+    <dimen name="player_seek_knob_size">20dp</dimen>
 </resources>

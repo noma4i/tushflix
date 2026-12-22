@@ -1,6 +1,8 @@
 package pub.tushflix.ui
 
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 internal const val SEEK_FORWARD = 1
 internal const val SEEK_BACK = -1
@@ -116,19 +118,67 @@ internal class SeekHold(private val clock: () -> Long, private val step: () -> L
     private fun status(state: SeekState) = SeekStatus(state, targetMs - baseMs, targetMs, durationMs)
 }
 
-/** "m:ss", from one hour "h:mm:ss"; 0 is "0:00". */
-internal fun seekClock(ms: Long): String {
-    val seconds = ms.coerceAtLeast(0) / 1000
-    val hours = seconds / 3600
-    return if (hours > 0) {
-        String.format(Locale.US, "%d:%02d:%02d", hours, seconds % 3600 / 60, seconds % 60)
-    } else {
-        String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60)
+/** The forms of one unit for [russianPlural], each a format with the number. */
+internal class PluralForms(val one: String, val few: String, val many: String)
+
+/** The words of the seek strip, from the string resources. */
+internal class SeekWords(
+    val forwardBy: String,
+    val backBy: String,
+    val minutes: PluralForms,
+    val seconds: PluralForms,
+    val shortHours: String,
+    val shortMinutes: String,
+    val shortSeconds: String,
+)
+
+/** The text above the knob: whole minutes or seconds in full words, a mixed value or from one hour short. */
+internal fun seekStepText(deltaMs: Long, words: SeekWords): String {
+    val total = abs(deltaMs) / 1000
+    val amount = when {
+        total < 60 -> fullWords(total.toInt(), words.seconds)
+        total < 3600 && total % 60 == 0L -> fullWords((total / 60).toInt(), words.minutes)
+        else -> shortTime(total, words)
     }
+    return format(if (deltaMs < 0) words.backBy else words.forwardBy, amount)
 }
 
-/** "+1:45" or "-0:30". */
-internal fun seekDeltaLabel(deltaMs: Long): String {
-    val sign = if (deltaMs < 0) "-" else "+"
-    return sign + seekClock(if (deltaMs < 0) -deltaMs else deltaMs)
+/** The target, counted from the start: hours, minutes and seconds in short units. */
+internal fun seekFromStartText(targetMs: Long, words: SeekWords): String =
+    shortTime(targetMs.coerceAtLeast(0) / 1000, words)
+
+/** Rounded down to minutes; under one minute in seconds. */
+internal fun seekRemainingText(remainingMs: Long, words: SeekWords): String {
+    val total = remainingMs.coerceAtLeast(0) / 1000
+    return shortTime(if (total < 60) total else total - total % 60, words)
 }
+
+internal fun seekFraction(positionMs: Long, durationMs: Long): Float =
+    if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+
+/**
+ * Left x of the text above the knob: centered on the knob, kept inside [inset] on both sides. The line of
+ * the bar is [linePad] further in than [inset].
+ */
+internal fun seekLabelX(fraction: Float, textWidth: Int, stripWidth: Int, inset: Int, linePad: Int): Int {
+    val start = inset + linePad
+    val knob = start + (stripWidth - 2 * start) * fraction
+    val last = maxOf(inset, stripWidth - inset - textWidth)
+    return (knob - textWidth / 2f).roundToInt().coerceIn(inset, last)
+}
+
+private fun fullWords(count: Int, forms: PluralForms): String =
+    format(russianPlural(count, forms.one, forms.few, forms.many), count)
+
+/** Hours, minutes and seconds with the zero parts left out; 0 is zero seconds. */
+private fun shortTime(totalSeconds: Long, words: SeekWords): String {
+    val parts = listOf(
+        totalSeconds / 3600 to words.shortHours,
+        totalSeconds % 3600 / 60 to words.shortMinutes,
+        totalSeconds % 60 to words.shortSeconds,
+    ).filter { it.first > 0 }
+    if (parts.isEmpty()) return format(words.shortSeconds, 0)
+    return parts.joinToString(" ") { (value, unit) -> format(unit, value) }
+}
+
+private fun format(pattern: String, value: Any): String = String.format(Locale.ROOT, pattern, value)
