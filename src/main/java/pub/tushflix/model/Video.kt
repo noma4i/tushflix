@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class MediaItem(
     @SerialName("id") val id: Int? = 0,
-    @SerialName("title") val title: String? = "",
+    @SerialName("title") @Serializable(with = EpisodeTitleSerializer::class) val title: String? = "",
     @SerialName("thumbnail") val thumbnail: String? = "",
     @SerialName("duration") val duration: Long? = 0,
     // Live api/v1/items/{id} sends tracks as a count (int), not a list.

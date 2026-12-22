@@ -100,7 +100,7 @@ data class HistoryMedia(
     @SerialName("id") val id: Int? = 0,
     @SerialName("number") val number: Int? = 0,
     @SerialName("snumber") val snumber: Int? = 0,
-    @SerialName("title") val title: String? = "",
+    @SerialName("title") @Serializable(with = EpisodeTitleSerializer::class) val title: String? = "",
     @SerialName("thumbnail") val thumbnail: String? = "",
     @SerialName("duration") val duration: Long? = 0,
     // Live api/v1/history sends tracks as a count and ac3 as int (like MediaItem).
