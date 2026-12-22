@@ -43,6 +43,19 @@ class PillTest {
         cases.forEach { (name, case) -> assertEquals(name, case.second, case.first.toViewState()) }
     }
 
+    /** Item screen and tab pills leave the switch off; a wrapped pill ignores it. */
+    @Test
+    fun autoSizeOnlyForASplitPillWithTheSwitch() {
+        val cases = listOf(
+            Triple("item screen", model(iconRes = 3), false),
+            Triple("tab", model(selected = true), false),
+            Triple("track button", model(iconRes = 3).copy(fitText = true), true),
+            Triple("no icon", model().copy(fitText = true), false),
+            Triple("icon only", model(iconRes = 3, style = PillStyle.ICON).copy(fitText = true), false),
+        )
+        cases.forEach { (name, pill, expected) -> assertEquals(name, expected, pill.toViewState().fitText) }
+    }
+
     private fun source(path: String) = java.io.File("src/main/$path").readText()
 
     /** C4 focus rule: no scale, 2dp white stroke on the focused state, text never turns dark. Sources are read: no Android runtime on the JVM. */

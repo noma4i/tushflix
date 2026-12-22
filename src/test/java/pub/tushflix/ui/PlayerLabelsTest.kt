@@ -8,7 +8,6 @@ class PlayerLabelsTest {
 
     private val dubbing = "\u0414\u0443\u0431\u043b\u044f\u0436"
     private val russian = "\u0420\u0443\u0441\u0441\u043a\u0438\u0435"
-    private val russianShort = "\u0420\u0443\u0441"
     private val forced = "\u0444\u043e\u0440\u0441\u0438\u0440\u043e\u0432\u0430\u043d\u043d\u044b\u0435"
     private val forcedShort = "\u0444\u043e\u0440\u0441."
     private val off = "\u0412\u044b\u043a\u043b"
@@ -41,28 +40,22 @@ class PlayerLabelsTest {
     }
 
     @Test
-    fun subtitleShortLabelCutsFirstWord() {
-        assertEquals(russianShort, shortSubtitleLabel(russian, off, forced, forcedShort))
-    }
-
-    @Test
-    fun forcedSubtitleGetsShortMark() {
-        assertEquals("$russianShort $forcedShort", shortSubtitleLabel("$russian ($forced)", off, forced, forcedShort))
-    }
-
-    @Test
-    fun numberedSubtitleKeepsNumber() {
-        assertEquals("$russianShort 2", shortSubtitleLabel("$russian 2", off, forced, forcedShort))
-    }
-
-    @Test
-    fun offWordStaysWhole() {
-        assertEquals(off, shortSubtitleLabel(off, off, forced, forcedShort))
-    }
-
-    @Test
-    fun upperCaseCodeStaysWhole() {
-        assertEquals("VIE", shortSubtitleLabel("VIE", off, forced, forcedShort))
+    fun subtitleLabelKeepsTheWholeName() {
+        val vietnamese = "\u0412\u044c\u0435\u0442\u043d\u0430\u043c\u0441\u043a\u0438\u0435"
+        val portuguese = "\u041f\u043e\u0440\u0442\u0443\u0433\u0430\u043b\u044c\u0441\u043a\u0438\u0435"
+        val ukrainian = "\u0423\u043a\u0440\u0430\u0438\u043d\u0441\u043a\u0438\u0435"
+        val cases = listOf(
+            vietnamese to vietnamese,
+            russian to russian,
+            "$russian 2" to "$russian 2",
+            "$russian ($forced)" to "$russian $forcedShort",
+            "$portuguese 2" to "$portuguese 2",
+            "$ukrainian ($forced) 2" to "$ukrainian $forcedShort 2",
+            "XX" to "XX",
+            off to off,
+            "" to "",
+        )
+        cases.forEach { (label, expected) -> assertEquals(label, expected, shortSubtitleLabel(label, forced, forcedShort)) }
     }
 
     @Test

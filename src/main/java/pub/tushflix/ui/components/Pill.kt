@@ -1,5 +1,6 @@
 package pub.tushflix.ui.components
 
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -13,6 +14,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
+import androidx.core.widget.TextViewCompat
 import pub.tushflix.R
 
 /** PRIMARY = accent, SECONDARY = card, ICON = square button with an icon only. */
@@ -33,6 +35,8 @@ data class PillModel(
     val style: PillStyle = PillStyle.SECONDARY,
     val selected: Boolean = false,
     val muted: Boolean = false,
+    /** Shrinks a text that does not fit. Only a split pill of a fixed width can do it. */
+    val fitText: Boolean = false,
 )
 
 /** Texts, visibilities and color roles of a pill, free of Android types. */
@@ -49,6 +53,8 @@ data class PillViewState(
     val textColor: PillColor = PillColor.TEXT,
     val lineColor: PillColor = PillColor.MUTED,
     val lineDimmed: Boolean = true,
+    /** Auto size of the text is on. */
+    val fitText: Boolean = false,
 )
 
 /**
@@ -81,8 +87,14 @@ fun PillModel.toViewState(): PillViewState {
             else -> PillColor.MUTED
         },
         lineDimmed = !on,
+        fitText = fitText && split,
     )
 }
+
+/** Text sizes of a pill; [TEXT_SP] is the size in component_pill.xml. */
+private const val TEXT_SP = 16
+private const val TEXT_MIN_SP = 12
+private const val TEXT_STEP_SP = 1
 
 /** Rounded button: focus = 2dp white stroke inside the bounds, no scale, never a white fill. */
 class Pill : Component<PillModel> {
@@ -135,13 +147,32 @@ class Pill : Component<PillModel> {
             updateLayoutParams<LinearLayout.LayoutParams> {
                 width = if (state.split) 0 else ViewGroup.LayoutParams.WRAP_CONTENT
                 weight = if (state.split) 1f else 0f
+                // Auto size needs a set height: a wrapped one keeps the smallest size it once took.
+                height = if (state.fitText) res.getDimensionPixelSize(R.dimen.button_height) else ViewGroup.LayoutParams.WRAP_CONTENT
             }
-            gravity = if (state.split) Gravity.CENTER_HORIZONTAL else Gravity.START
+            gravity = when {
+                state.fitText -> Gravity.CENTER
+                state.split -> Gravity.CENTER_HORIZONTAL
+                else -> Gravity.START
+            }
             val side = if (state.split) res.getDimensionPixelSize(R.dimen.space_md) else 0
             setPadding(side, paddingTop, side, paddingBottom)
+            fitTextSize(this, state.fitText)
         }
         view.findViewById<View>(R.id.pl_underline).visibility =
             if (state.underlineVisible) View.VISIBLE else View.GONE
+    }
+
+    /** A view is bound to more than one model: off puts the plain size back. */
+    private fun fitTextSize(view: TextView, fit: Boolean) {
+        if (fit) {
+            TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                view, TEXT_MIN_SP, TEXT_SP, TEXT_STEP_SP, TypedValue.COMPLEX_UNIT_SP,
+            )
+        } else {
+            TextViewCompat.setAutoSizeTextTypeWithDefaults(view, TextViewCompat.AUTO_SIZE_TEXT_TYPE_NONE)
+            view.setTextSize(TypedValue.COMPLEX_UNIT_SP, TEXT_SP.toFloat())
+        }
     }
 
     @DrawableRes

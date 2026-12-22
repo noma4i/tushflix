@@ -120,7 +120,7 @@ class PlayerActivity : TushflixActivity() {
         private const val TRACK_BUTTON_HEIGHT_DP = 48
         private const val CONTROLLER_TIMEOUT_MS = 5000
         private const val CONTROLLER_FADE_IN_MS = 200L
-        private const val TRACK_BUTTON_WIDTH_DP = 184
+        private const val TRACK_BUTTON_WIDTH_DP = 196
         private const val SUBTITLE_BAR_GAP_DP = 8
         private const val NOTICE_FADE_IN_MS = 200L
         private const val NOTICE_FADE_OUT_MS = 300L
@@ -904,7 +904,7 @@ class PlayerActivity : TushflixActivity() {
         }
         bindButton(audioButton, "audio", R.drawable.ic_track_audio, shortAudioLabel(values.audio))
         val subtitleLabel = shortSubtitleLabel(
-            values.subtitles, off, getString(R.string.player_subtitle_forced), getString(R.string.player_subtitle_forced_short),
+            values.subtitles, getString(R.string.player_subtitle_forced), getString(R.string.player_subtitle_forced_short),
         )
         val textOn = !options.textOff
         val subtitleIcon = if (textOn) R.drawable.ic_track_subtitles else R.drawable.ic_track_subtitles_off
@@ -913,7 +913,7 @@ class PlayerActivity : TushflixActivity() {
     }
 
     private fun pillModel(key: String, icon: Int, label: String, selected: Boolean, muted: Boolean) =
-        PillModel(key, iconRes = icon, label = label, style = PillStyle.SECONDARY, selected = selected, muted = muted)
+        PillModel(key, iconRes = icon, label = label, style = PillStyle.SECONDARY, selected = selected, muted = muted, fitText = true)
 
     /** Opens the page of the pressed button. The overlay stays until a pick or BACK (W4.7.8). */
     private fun openTrackPanel(page: PanelPage) {

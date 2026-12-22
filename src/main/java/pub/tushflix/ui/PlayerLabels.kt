@@ -2,10 +2,10 @@ package pub.tushflix.ui
 
 import java.util.Locale
 
-/** Longest label of a track button (W4.7.2); a longer one ends with an ellipsis. */
+/** Longest label of the audio and quality buttons (W4.7.2); a longer one ends with an ellipsis. */
 internal const val SHORT_LABEL_MAX = 14
 
-private const val SUBTITLE_WORD_CHARS = 3
+private const val AUDIO_CODE_CHARS = 3
 private const val ELLIPSIS = "\u2026"
 private val NUMBER_PREFIX = Regex("^\\d{1,3}\\.\\s+")
 private val PAREN_CODE = Regex("\\(([A-Za-z]{2,3})\\)")
@@ -26,23 +26,16 @@ internal fun shortAudioLabel(label: String): String {
     val clean = listAudioLabel(label)
     if (clean.isBlank()) return ""
     val code = PAREN_CODE.find(clean)?.groupValues?.get(1)?.uppercase(Locale.ROOT)
-        ?: clean.substringBefore(' ').substringBefore(',').take(SUBTITLE_WORD_CHARS).uppercase(Locale.ROOT)
+        ?: clean.substringBefore(' ').substringBefore(',').take(AUDIO_CODE_CHARS).uppercase(Locale.ROOT)
     return capLabel(listOfNotNull(code, CHANNELS.find(clean)?.value).joinToString(" "))
 }
 
 /**
- * Subtitles button label (W4.7.3): the first word of the list label cut to 3 letters, a trailing
- * number kept, "([forcedWord])" replaced by [forcedShort]. The [offWord] stays whole.
+ * Subtitles button label (W4.7.3): the list label, never cut, with "([forcedWord])" replaced by
+ * [forcedShort]. The button shrinks a long text.
  */
-internal fun shortSubtitleLabel(label: String, offWord: String, forcedWord: String, forcedShort: String): String {
-    if (label.isBlank() || label == offWord) return label
-    val mark = "($forcedWord)"
-    val words = label.replace(mark, "").trim().split(' ').filter { it.isNotEmpty() }
-    if (words.isEmpty()) return capLabel(label)
-    val parts = listOf(words.first().take(SUBTITLE_WORD_CHARS)) + words.drop(1) +
-        listOfNotNull(forcedShort.takeIf { label.contains(mark) })
-    return capLabel(parts.joinToString(" "))
-}
+internal fun shortSubtitleLabel(label: String, forcedWord: String, forcedShort: String): String =
+    label.replace("($forcedWord)", forcedShort)
 
 /** Quality button label (W4.7.3): the automatic word or the video class as is. */
 internal fun shortQualityLabel(label: String): String = capLabel(label)
