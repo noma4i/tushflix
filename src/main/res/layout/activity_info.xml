@@ -307,7 +307,7 @@
                 android:contentDescription="@string/add_bookmark"
                 android:paddingStart="12dp"
                 android:paddingEnd="12dp"
-                app:cornerRadius="24dp"
+                app:cornerRadius="12dp"
                 app:icon="@drawable/ic_bookmark_add"
                 app:iconPadding="0dp"
                 app:iconSize="24dp" />
@@ -322,7 +322,7 @@
                 android:paddingStart="12dp"
                 android:paddingEnd="12dp"
                 android:visibility="gone"
-                app:cornerRadius="24dp"
+                app:cornerRadius="12dp"
                 app:icon="@drawable/ic_nav_watching"
                 app:iconPadding="0dp"
                 app:iconSize="24dp" />

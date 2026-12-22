@@ -9,7 +9,7 @@ import androidx.annotation.DrawableRes
 import androidx.core.view.isVisible
 import pub.tushflix.R
 
-/** PRIMARY = accent, SECONDARY = card, ICON = round button with an icon only. */
+/** PRIMARY = accent, SECONDARY = card, ICON = square button with an icon only. */
 enum class PillStyle { PRIMARY, SECONDARY, ICON }
 
 /** What a pill shows. [value] joins the label as "label · value"; [selected] draws the accent underline. */
@@ -59,13 +59,18 @@ class Pill : Component<PillModel> {
         view.setBackgroundResource(backgroundOf(state.style))
         view.contentDescription = model.label
         view.minimumWidth = if (state.iconOnly) res.getDimensionPixelSize(R.dimen.button_height) else 0
-        view.findViewById<View>(R.id.pl_content).apply {
-            val side = res.getDimensionPixelSize(if (state.iconOnly) R.dimen.space_md else R.dimen.space_lg)
-            setPadding(side, paddingTop, side, paddingBottom)
-        }
-        view.findViewById<ImageView>(R.id.pl_icon).apply {
+        val icon = view.findViewById<ImageView>(R.id.pl_icon).apply {
             model.iconRes?.let(::setImageResource)
             isVisible = state.iconVisible
+        }
+        view.findViewById<View>(R.id.pl_content).apply {
+            // An icon pill is a square: the sides fill what the icon leaves of the height.
+            val side = if (state.iconOnly) {
+                (res.getDimensionPixelSize(R.dimen.button_height) - icon.layoutParams.width) / 2
+            } else {
+                res.getDimensionPixelSize(R.dimen.space_lg)
+            }
+            setPadding(side, paddingTop, side, paddingBottom)
         }
         view.findViewById<TextView>(R.id.pl_text).apply {
             text = state.text
@@ -81,6 +86,6 @@ class Pill : Component<PillModel> {
     private fun backgroundOf(style: PillStyle): Int = when (style) {
         PillStyle.PRIMARY -> R.drawable.pill_bg_primary
         PillStyle.SECONDARY -> R.drawable.pill_bg_secondary
-        PillStyle.ICON -> R.drawable.control_round_bg
+        PillStyle.ICON -> R.drawable.icon_button_bg
     }
 }

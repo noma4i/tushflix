@@ -35,7 +35,7 @@ class PillTest {
     @Test
     fun focusIsAStrokeWithoutScaleOrWhiteFill() {
         assertFalse(source("java/pub/tushflix/ui/components/Pill.kt").contains("scaleOnFocus"))
-        listOf("pill_bg_primary", "pill_bg_secondary", "control_round_bg").forEach { name ->
+        listOf("pill_bg_primary", "pill_bg_secondary", "icon_button_bg", "control_round_bg").forEach { name ->
             val focused = source("res/drawable/$name.xml").substringAfter("state_focused=\"true\"").substringBefore("</item>")
             assertTrue(name, focused.contains("<stroke") && focused.contains("android:width=\"2dp\""))
         }
