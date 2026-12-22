@@ -5,6 +5,7 @@ import android.view.ViewGroup
 import androidx.appcompat.app.AlertDialog
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import pub.tushflix.R
 
 /**
  * Rows of a choice dialog: one [ListRowModel] per label. [mark] = CHECK shows it on the checked rows;
@@ -49,6 +50,8 @@ class ChoiceDialog private constructor(
             itemAnimator = null
             applyEdgeFade(FadeAxis.Vertical)
             adapter = this@ChoiceDialog.adapter
+            // The first row must not touch the title.
+            setPadding(0, resources.getDimensionPixelSize(R.dimen.space_sm), 0, 0)
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
         adapter.submit(choiceModels(labels, checked, mark))
