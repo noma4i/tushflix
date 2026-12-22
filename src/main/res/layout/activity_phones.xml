@@ -28,9 +28,6 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:layout_marginTop="@dimen/space_sm"
-            android:clipToPadding="true"
-            android:fadingEdgeLength="@dimen/list_fade_edge"
-            android:requiresFadingEdge="vertical"
             android:scrollbars="none" />
 
         <TextView

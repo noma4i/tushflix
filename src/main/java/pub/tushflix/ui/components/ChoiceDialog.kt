@@ -45,12 +45,12 @@ class ChoiceDialog private constructor(
 
     private fun show(context: Context, title: CharSequence?, focusIndex: Int, build: AlertDialog.Builder.() -> Unit): ChoiceDialog {
         val list = RecyclerView(context).apply {
-            setUpVerticalList()
+            // The Done button of a multi dialog sits under the list.
+            setUpVerticalList(holdFocusAtEnd = false)
             itemAnimator = null
-            applyEdgeFade(FadeAxis.Vertical)
             adapter = this@ChoiceDialog.adapter
             // The first row must not touch the title, the focus frame must not touch the window sides.
-            resources.getDimensionPixelSize(R.dimen.space_sm).let { setPadding(it, it, it, 0) }
+            resources.getDimensionPixelSize(R.dimen.space_sm).let { setPadding(it, it, it, it) }
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
         adapter.submit(choiceModels(labels, checked, mark))

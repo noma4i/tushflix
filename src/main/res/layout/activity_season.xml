@@ -86,9 +86,6 @@
                 android:layout_height="match_parent"
                 android:layout_weight="64"
                 android:clipChildren="false"
-                android:clipToPadding="false"
-                android:fadingEdgeLength="@dimen/list_fade_edge"
-                android:requiresFadingEdge="vertical"
                 android:scrollbars="none" />
         </LinearLayout>
 

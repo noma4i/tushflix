@@ -29,11 +29,8 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="32"
-            android:clipToPadding="true"
-            android:fadingEdgeLength="@dimen/list_fade_edge"
             android:paddingStart="@dimen/space_xs"
             android:paddingEnd="@dimen/space_md"
-            android:requiresFadingEdge="vertical"
             android:scrollbars="none" />
 
         <FrameLayout
@@ -45,9 +42,6 @@
                 android:id="@+id/pane_list"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:clipToPadding="true"
-                android:fadingEdgeLength="@dimen/list_fade_edge"
-                android:requiresFadingEdge="vertical"
                 android:scrollbars="none" />
 
             <TextView

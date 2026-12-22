@@ -41,7 +41,7 @@
         <item name="colorPrimary">@color/tushflix_accent</item>
         <item name="colorAccent">@color/tushflix_accent</item>
         <item name="colorOnPrimary">@color/tushflix_text</item>
-        <item name="android:windowBackground">@drawable/dialog_bg</item>
+        <item name="android:windowBackground">@drawable/dialog_window_bg</item>
         <item name="android:windowAnimationStyle">@style/TushflixDialogAnim</item>
         <item name="android:textColorPrimary">@color/tushflix_text</item>
         <item name="android:textColorSecondary">@color/tushflix_text_muted</item>

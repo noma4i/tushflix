@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AlertDialog window: the dialog panel kept off the screen edges, also when the dialog is full height. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/dialog_bg"
+    android:insetTop="12dp"
+    android:insetBottom="12dp" />

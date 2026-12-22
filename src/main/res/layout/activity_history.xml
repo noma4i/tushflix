@@ -36,12 +36,9 @@
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/history_list"
-            android:fadingEdgeLength="@dimen/list_fade_edge"
-            android:requiresFadingEdge="vertical"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:layout_marginTop="16dp"
-            android:clipToPadding="true"
             android:scrollbars="none" />
 
         <TextView

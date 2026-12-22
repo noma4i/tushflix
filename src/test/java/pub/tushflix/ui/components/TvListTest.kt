@@ -34,16 +34,51 @@ class TvListTest {
 
     private data class Fit(val name: String, val childHeight: Int, val expected: FocusInsets)
 
+    /** The bottom inset is the child margin only: the peek is the list padding, outside the viewport. */
     @Test
     fun insetsNeverPushTheChildOutOfTheViewport() {
         listOf(
-            Fit("both fit", 500, FocusInsets(48, 60)),
-            Fit("bottom cut", 920, FocusInsets(48, 32)),
+            Fit("both fit", 500, FocusInsets(48, 12)),
+            Fit("bottom cut", 944, FocusInsets(48, 8)),
             Fit("top cut", 970, FocusInsets(30, 0)),
             Fit("child as high as the viewport", 1000, FocusInsets(0, 0)),
             Fit("child higher than the viewport", 1200, FocusInsets(0, 0)),
         ).forEach { case ->
-            assertEquals(case.name, case.expected, focusInsets(case.childHeight, 1000, 48, 60))
+            assertEquals(case.name, case.expected, focusInsets(case.childHeight, 1000, 48, 12))
+        }
+    }
+
+    private data class Place(val name: String, val top: Int, val bottom: Int, val outside: Boolean)
+
+    @Test
+    fun onlyAChildWithNoPixelInTheViewportIsOutside() {
+        listOf(
+            Place("far above", -600, -300, true),
+            Place("ends at the start edge", -300, 0, true),
+            Place("partly above", -100, 200, false),
+            Place("inside", 100, 400, false),
+            Place("partly below, in the bottom padding", 980, 1280, false),
+            Place("starts at the end edge", 1000, 1300, true),
+            Place("far below", 2400, 2700, true),
+        ).forEach { case ->
+            assertEquals(case.name, case.outside, isFullyOutside(case.top, case.bottom, 0, 1000))
+        }
+    }
+
+    private data class Row(val position: Int, val count: Int, val columns: Int, val last: Boolean)
+
+    @Test
+    fun onlyTheLastRowHoldsTheFocusOnDown() {
+        listOf(
+            Row(0, 1, 1, true),
+            Row(5, 11, 3, false),
+            Row(8, 11, 3, false),
+            Row(9, 11, 3, true),
+            Row(10, 11, 3, true),
+            Row(8, 9, 3, true),
+            Row(0, 0, 3, false),
+        ).forEach { case ->
+            assertEquals(case.toString(), case.last, isInLastRow(case.position, case.count, case.columns))
         }
     }
 
