@@ -20,8 +20,11 @@ private data class Second(
     val tracksChangedAt: Int? = null,
 )
 
-/** '#' = the sign is up after that second, '.' = it is not. */
-private fun signs(seconds: List<Second>): String {
+/** By default '#' = the sign is up after that second, '.' = it is not. */
+private fun signs(
+    seconds: List<Second>,
+    mark: NetworkSlowMonitor.(up: Boolean) -> Char = { up -> if (up) '#' else '.' },
+): String {
     val monitor = NetworkSlowMonitor()
     return seconds.mapIndexed { n, s ->
         val positionMs = (s.position + n) * 1000L
@@ -39,7 +42,7 @@ private fun signs(seconds: List<Second>): String {
             epoch = s.epoch,
             tracksChangedAtMs = s.tracksChangedAt?.let { it * 1000L },
         )
-        if (monitor.update(sample)) '#' else '.'
+        monitor.mark(monitor.update(sample))
     }.joinToString("")
 }
 
@@ -82,6 +85,20 @@ class NetworkSlowMonitorTest {
             Case("network notice", List(3) { Second(10, state = Player.STATE_IDLE, loading = false, notice = true) }, "###"),
         )
         val actual = cases.map { "${it.name}: ${signs(it.seconds)}" }
+        assertEquals(cases.map { "${it.name}: ${it.expected}" }, actual)
+    }
+
+    /** N = NO_NETWORK, S = STALL, W = WAIT, R = RESERVE, '.' = no reason. */
+    @Test
+    fun reasons() {
+        val cases = listOf(
+            Case("network notice", List(3) { Second(10, state = Player.STATE_IDLE, loading = false, notice = true) }, "NNN"),
+            Case("stall", good(2) + waiting(2), "..SS"),
+            Case("wait after a seek", good(2) + waiting(6).map { it.copy(epoch = 1) }, ".......W"),
+            Case("falling low reserve", falling(25, 8), ".....RRR"),
+            Case("the hold keeps the last reason", up + good(4), ".SSS.."),
+        )
+        val actual = cases.map { case -> "${case.name}: ${signs(case.seconds) { reason?.name?.first() ?: '.' }}" }
         assertEquals(cases.map { "${it.name}: ${it.expected}" }, actual)
     }
 }

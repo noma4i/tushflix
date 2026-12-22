@@ -42,18 +42,30 @@ internal data class NetworkSlowSample(
     val restLoaded: Boolean get() = durationMs > 0 && bufferedMs >= durationMs - END_SLACK_MS
 }
 
+/**
+ * The condition that holds the sign up: the network notice, a stall, a wait after a seek or a track change
+ * (or before any READY sample), a falling low reserve.
+ */
+internal enum class SlowReason { NO_NETWORK, STALL, WAIT, RESERVE }
+
 /** W4.7.14: decides from a sample per second and per state change whether the slow network sign is up. */
 internal class NetworkSlowMonitor {
     private var previous: NetworkSlowSample? = null
     private var fallingSinceMs: Long? = null
     private var waitingSinceMs: Long? = null
+    private var stalled = false
     private var slowAtMs: Long? = null
+
+    /** Null while the sign is down; during the hold, the condition of the last slow sample. */
+    var reason: SlowReason? = null
+        private set
 
     fun reset() {
         previous = null
         fallingSinceMs = null
         waitingSinceMs = null
         slowAtMs = null
+        reason = null
     }
 
     /** True while the sign is up. */
@@ -72,6 +84,7 @@ internal class NetworkSlowMonitor {
         val changedAt = sample.tracksChangedAtMs
         val trackChange = changedAt != null && now - changedAt <= TRACK_CHANGE_MS
         val stall = before?.playbackState == Player.STATE_READY && !trackChange
+        if (waitingSinceMs == null) stalled = stall
         // A stall has already lasted long enough.
         waitingSinceMs = if (sample.playbackState == Player.STATE_BUFFERING) {
             waitingSinceMs ?: if (stall) now - WAITING_MS else now
@@ -81,8 +94,19 @@ internal class NetworkSlowMonitor {
         previous = sample
 
         val runsOut = sample.reserveMs < LOW_RESERVE_MS && lasted(fallingSinceMs, now, FALLING_MS)
-        if (sample.waitingForNetwork || lasted(waitingSinceMs, now, WAITING_MS) || runsOut) slowAtMs = now
-        return slowAtMs?.let { now - it < HOLD_MS } == true
+        val holds = when {
+            sample.waitingForNetwork -> SlowReason.NO_NETWORK
+            lasted(waitingSinceMs, now, WAITING_MS) -> if (stalled) SlowReason.STALL else SlowReason.WAIT
+            runsOut -> SlowReason.RESERVE
+            else -> null
+        }
+        if (holds != null) {
+            slowAtMs = now
+            reason = holds
+        }
+        val up = slowAtMs?.let { now - it < HOLD_MS } == true
+        if (!up) reason = null
+        return up
     }
 
     private fun lasted(sinceMs: Long?, now: Long, durationMs: Long): Boolean =
