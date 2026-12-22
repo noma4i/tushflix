@@ -41,6 +41,18 @@ internal fun filterResultsKey(
     subtitlesId: String?,
 ): String = "filter:$type:${genreId ?: "-"}:${quality ?: "-"}:${countryId ?: "-"}:${subtitlesId ?: "-"}"
 
+/** `Genre.type` of the genres that match an item type of the type picker. */
+internal fun genreTypeOf(itemType: String): String = when (itemType) {
+    "concert" -> "music"
+    "documovie", "docuserial" -> "docu"
+    "tvshow" -> "tvshow"
+    else -> "movie"
+}
+
+/** A genre without a type fits every item type. */
+internal fun genreFits(genreType: String?, itemType: String): Boolean =
+    genreType.isNullOrBlank() || genreType == genreTypeOf(itemType)
+
 /** Pick rows: label left, picked value and chevron right; the last row (blank value) only shows the results. */
 internal fun filterModels(rows: List<Pair<String, String>>): List<ListRowModel> =
     rows.mapIndexed { index, (label, value) ->
@@ -75,6 +87,7 @@ class FilterActivity : TushflixActivity() {
     private var type: String = TYPE_IDS.first()
     private var genreId: Int? = null
     private var genreTitle: String? = null
+    private var genreType: String? = null
     private var quality: String? = null
     private var countryId: Int? = null
     private var countryTitle: String? = null
@@ -87,7 +100,7 @@ class FilterActivity : TushflixActivity() {
     private val local get() = (application as TushflixApp).localCatalog
 
     private val genres = Dictionary(Prefetch.GENRES_KEY, Genre.serializer(), { genre ->
-        genre.id?.let { Option(it, genre.title.orEmpty()) }
+        genre.id?.let { Option(it, genre.title.orEmpty(), genre.type) }
     }) { Prefetch.syncGenres(application as TushflixApp, it) }
 
     private val countries = Dictionary(Prefetch.COUNTRIES_KEY, IdTitle.serializer(), { country ->
@@ -100,7 +113,8 @@ class FilterActivity : TushflixActivity() {
 
     private enum class Phase { PICK, RESULTS }
 
-    private class Option<T>(val id: T, val title: String)
+    /** [genreType] is set for genre options only. */
+    private class Option<T>(val id: T, val title: String, val genreType: String? = null)
 
     /**
      * One picker list from DBlayer: the stream keeps [options] equal to the stored rows, the sync
@@ -233,15 +247,22 @@ class FilterActivity : TushflixActivity() {
         val labels = TYPE_LABELS.map { getString(it) }
         showChoice(R.string.filter_type_title, labels, TYPE_IDS.indexOf(type), withAny = false) { index ->
             type = TYPE_IDS[index]
+            if (!genreFits(genreType, type)) {
+                genreId = null
+                genreTitle = null
+                genreType = null
+            }
             showPick()
         }
     }
 
     private fun pickGenre() {
-        genres.open { options ->
+        genres.open { stored ->
+            val options = stored.filter { genreFits(it.genreType, type) }
             showChoice(R.string.filter_genre_title, options.map { it.title }, options.indexOfFirst { it.id == genreId }) { index ->
                 genreId = options.getOrNull(index)?.id
                 genreTitle = options.getOrNull(index)?.title
+                genreType = options.getOrNull(index)?.genreType
                 showPick()
             }
         }
