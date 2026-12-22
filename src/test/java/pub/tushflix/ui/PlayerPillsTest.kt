@@ -10,14 +10,22 @@ class PlayerPillsTest {
 
     @Test
     fun subtitlesStandAboveTheTimeBar() {
-        // Full height picture 1080 px, bar row at 800, gap 16: 296 px from the bottom.
-        assertEquals(296f / 1080f, subtitleBottomFraction(0, 1080, 800, 16, 0.08f), 0.0001f)
-        // Letterboxed picture from 140 to 940: 156 px of its 800 are under the line.
-        assertEquals(156f / 800f, subtitleBottomFraction(140, 800, 800, 16, 0.08f), 0.0001f)
+        // Full height picture 1080 px, bar row at 800, gap 16: the bottom goes from 1080 to 784.
+        assertEquals(-296, subtitleShift(0, 1080, 800, 16))
+        // Letterboxed picture from 140 to 940.
+        assertEquals(-156, subtitleShift(140, 800, 800, 16))
         // The picture ends above the bar row.
-        assertEquals(0.08f, subtitleBottomFraction(300, 400, 800, 16, 0.08f), 0.0001f)
-        assertEquals(0.9f, subtitleBottomFraction(700, 300, 600, 16, 0.08f), 0.0001f)
-        assertEquals(0.08f, subtitleBottomFraction(0, 0, 800, 16, 0.08f), 0.0001f)
+        assertEquals(0, subtitleShift(300, 400, 800, 16))
+        assertEquals(0, subtitleShift(0, 0, 800, 16))
+    }
+
+    @Test
+    fun setShiftDoesNotAddUp() {
+        val restingTop = 140
+        val shift = subtitleShift(restingTop, 800, 800, 16)
+        // The window location of a moved view holds the shift; the caller takes it out.
+        val locationTop = restingTop + shift
+        assertEquals(shift, subtitleShift(locationTop - shift, 800, 800, 16))
     }
 
     @Test

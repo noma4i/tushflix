@@ -28,7 +28,6 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.ui.DefaultTimeBar
-import androidx.media3.ui.SubtitleView
 import androidx.core.view.doOnPreDraw
 import androidx.media3.ui.PlayerControlView
 import androidx.media3.ui.PlayerView
@@ -565,8 +564,9 @@ class PlayerActivity : TushflixActivity() {
     /** W4.7.4b: over the open overlay the subtitles stand above the time bar row; else at their own place. */
     private fun placeSubtitles() {
         val subtitles = binding.playerView.subtitleView ?: return
+        // The whole layer moves: a cue with its own line ignores the bottom padding of the view.
         if (!controllerShown) {
-            subtitles.setBottomPaddingFraction(SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION)
+            subtitles.translationY = 0f
             return
         }
         // The overlay may not be laid out yet; it can also go before the layout pass.
@@ -574,14 +574,10 @@ class PlayerActivity : TushflixActivity() {
             if (!controllerShown) return@doOnPreDraw
             val location = IntArray(2)
             subtitles.getLocationInWindow(location)
-            val subtitlesTop = location[1]
+            val restingTop = location[1] - subtitles.translationY.toInt()
             timeBar.getLocationInWindow(location)
-            subtitles.setBottomPaddingFraction(
-                subtitleBottomFraction(
-                    subtitlesTop, subtitles.height, location[1], dp(SUBTITLE_BAR_GAP_DP),
-                    SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION,
-                ),
-            )
+            subtitles.translationY =
+                subtitleShift(restingTop, subtitles.height, location[1], dp(SUBTITLE_BAR_GAP_DP)).toFloat()
         }
     }
 
@@ -1203,16 +1199,13 @@ class PlayerActivity : TushflixActivity() {
     }
 }
 
-private const val MAX_SUBTITLE_BOTTOM_FRACTION = 0.9f
-
 /**
- * Bottom padding of the subtitle view, as a fraction of its height, that puts the text [gap] above [barTop].
- * The view ends where the picture ends, which can be above the screen bottom. Never under [default].
+ * Vertical translation of the subtitle view, in px, that puts its bottom [gap] above [barTop]; 0 or negative.
+ * [viewTop] is the top without a translation. The view ends where the picture ends, which can be above the bar.
  */
-internal fun subtitleBottomFraction(viewTop: Int, viewHeight: Int, barTop: Int, gap: Int, default: Float): Float {
-    if (viewHeight <= 0) return default
-    val covered = viewTop + viewHeight - (barTop - gap)
-    return (covered.toFloat() / viewHeight).coerceIn(default, MAX_SUBTITLE_BOTTOM_FRACTION)
+internal fun subtitleShift(viewTop: Int, viewHeight: Int, barTop: Int, gap: Int): Int {
+    if (viewHeight <= 0) return 0
+    return (barTop - gap - (viewTop + viewHeight)).coerceAtMost(0)
 }
 
 internal enum class TrackKind { VIDEO, AUDIO, TEXT }
