@@ -6,8 +6,6 @@ import android.util.Log
 import android.view.View
 import android.widget.TextView
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.noma4i.dblayer.models.ListEntry
 import kotlinx.coroutines.CancellationException
@@ -29,6 +27,7 @@ import pub.tushflix.ui.components.ListRow
 import pub.tushflix.ui.components.ListRowModel
 import pub.tushflix.ui.components.NavigationDim
 import pub.tushflix.ui.components.fadeVisible
+import pub.tushflix.ui.components.setUpVerticalList
 import pub.tushflix.ui.components.Trailing
 
 private const val TAG = "TushflixFilter"
@@ -182,7 +181,7 @@ class FilterActivity : TushflixActivity() {
         titleView.setText(R.string.filter_title)
         list = findViewById(R.id.screen_list)
         emptyView = findViewById(R.id.screen_empty)
-        list.layoutManager = LinearLayoutManager(this)
+        list.setUpVerticalList()
         attachTouchFocusSync(list)
         genres.start()
         countries.start()
@@ -201,7 +200,7 @@ class FilterActivity : TushflixActivity() {
         resultsDim?.detach()
         resultsDim = null
         titleView.setText(R.string.filter_title)
-        list.layoutManager = LinearLayoutManager(this)
+        list.setUpVerticalList()
         emptyView.fadeVisible(false)
         val any = getString(R.string.filter_any)
         val rows = listOf(
@@ -297,7 +296,7 @@ class FilterActivity : TushflixActivity() {
     private fun loadResults() {
         phase = Phase.RESULTS
         titleView.setText(R.string.filter_results)
-        list.layoutManager = GridLayoutManager(this, 6)
+        list.setUpVerticalList(6)
         if (resultsDim == null) resultsDim = NavigationDim.attach(list)
         emptyView.fadeVisible(false)
         val app = application as TushflixApp

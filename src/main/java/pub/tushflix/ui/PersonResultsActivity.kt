@@ -6,10 +6,10 @@ import android.util.Log
 import android.view.View
 import android.widget.TextView
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import pub.tushflix.ui.components.NavigationDim
 import pub.tushflix.ui.components.fadeVisible
+import pub.tushflix.ui.components.setUpVerticalList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import pub.tushflix.R
@@ -33,7 +33,7 @@ class PersonResultsActivity : TushflixActivity() {
         findViewById<TextView>(R.id.screen_title).text = person
         list = findViewById(R.id.screen_list)
         emptyView = findViewById(R.id.screen_empty)
-        list.layoutManager = GridLayoutManager(this, 6)
+        list.setUpVerticalList(6)
         attachTouchFocusSync(list)
         NavigationDim.attach(list)
         if (person.isBlank()) {

@@ -38,6 +38,7 @@ import pub.tushflix.ui.components.PillStyle
 import pub.tushflix.ui.components.PosterCard
 import pub.tushflix.ui.components.PosterCardModel
 import pub.tushflix.ui.components.fadeVisible
+import pub.tushflix.ui.components.setUpVerticalList
 
 /** The fields of a stored history row that the tabs read. */
 internal val HISTORY_FIELDS = HistoryFields<DbHistoryEntry>(
@@ -73,7 +74,9 @@ class HistoryActivity : TushflixActivity() {
     /** The underlined tab: moves at once on focus, while [tab] (the shown cards) follows after the debounce. */
     private var markedTab = HistoryTab.ALL
     private val tabSwitch by lazy {
-        TabSwitch<HistoryTab>(lifecycleScope, TabSwitch.DEBOUNCE_MS) { next -> crossfade.swap(list) { selectTab(next) } }
+        TabSwitch<HistoryTab>(lifecycleScope, TabSwitch.DEBOUNCE_MS) { next ->
+            swapTab(tab, next) { crossfade.swap(list) { selectTab(it) } }
+        }
     }
     private val crossfade = SnapshotCrossfade()
     private var shownTabs: List<HistoryTab> = emptyList()
@@ -108,7 +111,7 @@ class HistoryActivity : TushflixActivity() {
                 true
             },
         )
-        list.layoutManager = GridLayoutManager(this, GRID_COLUMNS)
+        list.setUpVerticalList(GRID_COLUMNS)
         list.itemAnimator = null
         attachTouchFocusSync(list)
         NavigationDim.attach(list)

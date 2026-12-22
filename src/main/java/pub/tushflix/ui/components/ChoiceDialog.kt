@@ -3,7 +3,6 @@ package pub.tushflix.ui.components
 import android.content.Context
 import android.view.ViewGroup
 import androidx.appcompat.app.AlertDialog
-import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import pub.tushflix.R
 
@@ -46,7 +45,7 @@ class ChoiceDialog private constructor(
 
     private fun show(context: Context, title: CharSequence?, focusIndex: Int, build: AlertDialog.Builder.() -> Unit): ChoiceDialog {
         val list = RecyclerView(context).apply {
-            layoutManager = LinearLayoutManager(context)
+            setUpVerticalList()
             itemAnimator = null
             applyEdgeFade(FadeAxis.Vertical)
             adapter = this@ChoiceDialog.adapter

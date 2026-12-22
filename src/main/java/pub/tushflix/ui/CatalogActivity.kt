@@ -11,7 +11,6 @@ import android.view.ViewTreeObserver
 import android.widget.TextView
 import androidx.core.view.doOnPreDraw
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import java.util.TimeZone
@@ -41,6 +40,15 @@ import pub.tushflix.ui.components.PillModel
 import pub.tushflix.ui.components.PillStyle
 import pub.tushflix.ui.components.Trailing
 import pub.tushflix.ui.components.fadeVisible
+import pub.tushflix.ui.components.setUpVerticalList
+
+/**
+ * Calls [swap] only for a tab other than the [shown] one: a crossfade over unchanged rows leaves its
+ * snapshot over the scrolling list and the texts double.
+ */
+internal fun <T> swapTab(shown: T, next: T, swap: (T) -> Unit) {
+    if (next != shown) swap(next)
+}
 
 /**
  * One catalog grid for the library menu. Extras: `title`, `type` ("" = all), `genre`, `sort`,
@@ -83,7 +91,9 @@ class CatalogActivity : TushflixActivity() {
     /** The underlined tab: moves at once on focus, while [selectedTab] (the shown cards) follows after the debounce. */
     private var markedTab = 0
     private val tabSwitch by lazy {
-        TabSwitch<Int>(lifecycleScope, TabSwitch.DEBOUNCE_MS) { index -> crossfade.swap(list) { selectTab(index) } }
+        TabSwitch<Int>(lifecycleScope, TabSwitch.DEBOUNCE_MS) { index ->
+            swapTab(selectedTab, index) { crossfade.swap(list) { selectTab(it) } }
+        }
     }
     private val crossfade = SnapshotCrossfade()
 
@@ -255,7 +265,7 @@ class CatalogActivity : TushflixActivity() {
 
     /** Puts the layout and adapter of the chosen view on the list. */
     private fun applyView() {
-        list.layoutManager = if (view == CatalogView.LIST) LinearLayoutManager(this) else GridLayoutManager(this, COLUMNS)
+        list.setUpVerticalList(columns)
         list.adapter = content
     }
 

@@ -15,10 +15,10 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import pub.tushflix.ui.components.NavigationDim
 import pub.tushflix.ui.components.fadeVisible
+import pub.tushflix.ui.components.setUpVerticalList
 import com.noma4i.dblayer.models.ListEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -89,7 +89,7 @@ class SearchActivity : TushflixActivity() {
         input = findViewById(R.id.search_input)
         list = findViewById(R.id.screen_list)
         emptyView = findViewById(R.id.screen_empty)
-        list.layoutManager = GridLayoutManager(this, GRID_COLUMNS)
+        list.setUpVerticalList(GRID_COLUMNS)
         attachTouchFocusSync(list)
         NavigationDim.attach(list)
         input.doAfterTextChanged { scheduleSearch(it?.toString().orEmpty()) }

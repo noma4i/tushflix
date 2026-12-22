@@ -23,6 +23,15 @@ class TabSwitchTest {
     }
 
     @Test
+    fun onlyAnotherTabSwaps() {
+        val swapped = mutableListOf<String>()
+        swapTab("a", "a") { swapped += it }
+        assertEquals(emptyList<String>(), swapped)
+        swapTab("a", "b") { swapped += it }
+        assertEquals(listOf("b"), swapped)
+    }
+
+    @Test
     fun clickAppliesAtOnceAndDropsThePendingFocus() = runBlocking {
         val applied = mutableListOf<String>()
         val switch = TabSwitch<String>(CoroutineScope(Dispatchers.Default), 250) { applied += it }

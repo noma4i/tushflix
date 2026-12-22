@@ -14,7 +14,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.DiffUtil
-import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import java.util.TimeZone
 import kotlinx.coroutines.launch
@@ -24,6 +23,7 @@ import pub.tushflix.remote.RemotePhoneInfo
 import pub.tushflix.ui.components.ComponentHolder
 import pub.tushflix.ui.components.ListRow
 import pub.tushflix.ui.components.ListRowModel
+import pub.tushflix.ui.components.setUpVerticalList
 
 /**
  * The screen "Phones" (spec 12 P3): "forget all", the connected phones, then the others. The list
@@ -41,7 +41,7 @@ class PhonesActivity : TushflixActivity() {
         setContentView(R.layout.activity_phones)
         list = findViewById(R.id.phones_list)
         emptyView = findViewById(R.id.phones_empty)
-        list.layoutManager = LinearLayoutManager(this)
+        list.setUpVerticalList()
         list.itemAnimator = null
         list.adapter = adapter
         list.addItemDecoration(GapAbove(resources.getDimensionPixelSize(R.dimen.space_xs)))

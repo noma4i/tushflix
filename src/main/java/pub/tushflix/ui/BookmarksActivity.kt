@@ -10,8 +10,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.noma4i.dblayer.eq
 import com.noma4i.dblayer.models.ListEntry
@@ -36,6 +34,7 @@ import pub.tushflix.ui.components.ListRow
 import pub.tushflix.ui.components.ListRowModel
 import pub.tushflix.ui.components.PosterCardModel
 import pub.tushflix.ui.components.fadeVisible
+import pub.tushflix.ui.components.setUpVerticalList
 
 internal const val FOLDERS_KEY = Prefetch.BOOKMARKS_KEY
 
@@ -79,8 +78,8 @@ class BookmarksActivity : TushflixActivity() {
         folderList = findViewById(R.id.folder_list)
         paneList = findViewById(R.id.pane_list)
         emptyView = findViewById(R.id.pane_empty)
-        folderList.layoutManager = LinearLayoutManager(this)
-        paneList.layoutManager = GridLayoutManager(this, COLUMNS)
+        folderList.setUpVerticalList()
+        paneList.setUpVerticalList(COLUMNS)
         attachTouchFocusSync(folderList)
         attachTouchFocusSync(paneList)
         NavigationDim.attach(paneList)

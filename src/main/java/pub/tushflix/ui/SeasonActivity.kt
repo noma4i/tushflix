@@ -15,7 +15,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import pub.tushflix.media.TILE_WARM_DELAY_MS
 import pub.tushflix.media.warmTarget
-import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.SimpleItemAnimator
@@ -39,6 +38,7 @@ import pub.tushflix.ui.components.PillStyle
 import pub.tushflix.ui.components.WideTile
 import pub.tushflix.ui.components.WideTileModel
 import pub.tushflix.ui.components.fadeVisible
+import pub.tushflix.ui.components.setUpVerticalList
 
 /**
  * Seasons and episodes on one screen: season chips on top, episode cards of
@@ -69,10 +69,9 @@ class SeasonActivity : TushflixActivity() {
         emptyView = findViewById(R.id.screen_empty)
         infoColumn = EpisodeInfoColumn(this)
         chips.layoutManager = chipsLayout
-        list.layoutManager = GridLayoutManager(this, GRID_COLUMNS, RecyclerView.VERTICAL, false)
+        list.setUpVerticalList(GRID_COLUMNS)
         attachTouchFocusSync(list)
         NavigationDim.attach(list)
-        (list.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         (chips.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         load()
     }

@@ -8,7 +8,6 @@ import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import pub.tushflix.ui.components.NavigationDim
 import pub.tushflix.ui.components.fadeVisible
@@ -25,6 +24,7 @@ import pub.tushflix.ui.components.CardWidth
 import pub.tushflix.ui.components.ComponentHolder
 import pub.tushflix.ui.components.WideTile
 import pub.tushflix.ui.components.WideTileModel
+import pub.tushflix.ui.components.setUpVerticalList
 
 /**
  * TV channels from the account, local-first: stored rows render at once, edits apply in place.
@@ -44,7 +44,7 @@ class TVActivity : TushflixActivity() {
         findViewById<TextView>(R.id.screen_title).setText(R.string.tv_title)
         list = findViewById(R.id.screen_list)
         emptyView = findViewById(R.id.screen_empty)
-        list.layoutManager = GridLayoutManager(this, COLUMNS)
+        list.setUpVerticalList(COLUMNS)
         attachTouchFocusSync(list)
         NavigationDim.attach(list)
         val app = application as TushflixApp

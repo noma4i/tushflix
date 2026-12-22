@@ -1,0 +1,61 @@
+package pub.tushflix.ui.components
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class TvListTest {
+
+    private data class Cover(
+        val name: String,
+        val childTop: Int,
+        val childBottom: Int,
+        val padding: Int,
+        val start: Int,
+        val end: Int,
+        val fromSuper: Int = 0,
+    )
+
+    @Test
+    fun extraSpaceReachesTheFocusedChild() {
+        listOf(
+            Cover("child inside", childTop = 100, childBottom = 300, padding = 0, start = 0, end = 0),
+            Cover("child below", childTop = 1100, childBottom = 1300, padding = 0, start = 0, end = 300),
+            Cover("child above", childTop = -250, childBottom = -50, padding = 0, start = 250, end = 0),
+            Cover("padding counted below", childTop = 900, childBottom = 990, padding = 40, start = 0, end = 30),
+            Cover("padding counted above", childTop = 10, childBottom = 200, padding = 40, start = 30, end = 0),
+            Cover("larger value of super stays", childTop = 1100, childBottom = 1300, padding = 0, start = 500, end = 500, fromSuper = 500),
+        ).forEach { case ->
+            val extra = intArrayOf(case.fromSuper, case.fromSuper)
+            coverFocused(extra, case.childTop, case.childBottom, 1000, case.padding, case.padding)
+            assertEquals(case.name, listOf(case.start, case.end), extra.toList())
+        }
+    }
+
+    private data class Fit(val name: String, val childHeight: Int, val expected: FocusInsets)
+
+    @Test
+    fun insetsNeverPushTheChildOutOfTheViewport() {
+        listOf(
+            Fit("both fit", 500, FocusInsets(48, 60)),
+            Fit("bottom cut", 920, FocusInsets(48, 32)),
+            Fit("top cut", 970, FocusInsets(30, 0)),
+            Fit("child as high as the viewport", 1000, FocusInsets(0, 0)),
+            Fit("child higher than the viewport", 1200, FocusInsets(0, 0)),
+        ).forEach { case ->
+            assertEquals(case.name, case.expected, focusInsets(case.childHeight, 1000, 48, 60))
+        }
+    }
+
+    @Test
+    fun verticalListsAreBuiltOnlyByTheHelper() {
+        val manager = Regex("""(?<!\w)(?:LinearLayoutManager|GridLayoutManager)\(([^)]*)\)""")
+        val found = File("src/main/java/pub/tushflix/ui").walk()
+            .filter { it.extension == "kt" && it.name != "TvList.kt" }
+            .flatMap { file -> manager.findAll(file.readText()).map { file.name to it } }
+            .filterNot { (_, match) -> "HORIZONTAL" in match.groupValues[1] }
+            .map { (name, match) -> "$name: ${match.value}" }
+            .toList()
+        assertEquals(emptyList<String>(), found)
+    }
+}
