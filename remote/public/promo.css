@@ -69,6 +69,8 @@ h1 { margin: 0; }
 .soul { display: block; color: var(--cream); }
 /* The bars are the volume that evens out. */
 .sound { display: flex; gap: 1rem; align-items: center; width: fit-content; max-width: 30rem; margin-block: 1.25rem 1.5rem; padding: 0.75rem 1rem; border-radius: 0.75rem; background: var(--panel); color: var(--muted); font-size: 1rem; line-height: 1.4; }
+.sound:has(+ .sound) { margin-bottom: 0.75rem; }
+.sound + .sound { margin-top: 0; }
 .sound strong { display: block; color: var(--cream); font-size: 1.1rem; }
 .stamp { flex: none; display: grid; justify-items: center; gap: 0.15rem; color: var(--cream); font-size: 1.6rem; font-weight: 800; line-height: 1; }
 .stamp svg { width: 2.4rem; height: auto; fill: var(--accent); }
