@@ -117,6 +117,7 @@ class PlayerActivity : TushflixActivity() {
         private const val PANEL_WIDTH_DP = 520
         private const val TRACK_BUTTON_HEIGHT_DP = 48
         private const val CONTROLLER_TIMEOUT_MS = 5000
+        private const val CONTROLLER_FADE_IN_MS = 200L
         private const val TRACK_BUTTON_MIN_WIDTH_DP = 148
         private const val NOTICE_FADE_IN_MS = 200L
         private const val NOTICE_FADE_OUT_MS = 300L
@@ -513,13 +514,26 @@ class PlayerActivity : TushflixActivity() {
         titleView = binding.playerView.findViewById(R.id.player_title)
         episodeView = binding.playerView.findViewById(R.id.player_episode)
         val durationView = binding.playerView.findViewById<TextView>(R.id.exo_duration)
+        val controller = binding.playerView.findViewById<PlayerControlView>(androidx.media3.ui.R.id.exo_controller)
+        // W4.7.1a: the animation of media3 moves the time bar; the app fades the alpha itself.
+        binding.playerView.setControllerAnimationEnabled(false)
         // Runs after each position update of the controller: the right label shows the remaining time.
-        binding.playerView.findViewById<PlayerControlView>(androidx.media3.ui.R.id.exo_controller).setProgressUpdateListener { position, _ ->
+        controller.setProgressUpdateListener { position, _ ->
             val duration = player?.getPlayer()?.duration ?: C.TIME_UNSET
             durationView.text = remainingTimeLabel(position, duration)
         }
         binding.playerView.setControllerVisibilityListener(
-            PlayerView.ControllerVisibilityListener { visibility -> controllerShown = visibility == View.VISIBLE },
+            PlayerView.ControllerVisibilityListener { visibility ->
+                val shown = visibility == View.VISIBLE
+                if (!shown) {
+                    controller.animate().cancel()
+                    controller.alpha = 1f
+                } else if (!controllerShown) {
+                    controller.alpha = 0f
+                    controller.animate().alpha(1f).setDuration(CONTROLLER_FADE_IN_MS).start()
+                }
+                controllerShown = shown
+            },
         )
         controllerShown = binding.playerView.isControllerFullyVisible
         loaderView = binding.playerView.findViewById(androidx.media3.ui.R.id.exo_buffering)
