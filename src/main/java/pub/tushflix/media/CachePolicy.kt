@@ -77,15 +77,18 @@ fun effectiveLimits(
 internal data class KindBudgets(val budget: Long, val minBudget: Long, val imageBudget: Long, val videoBudget: Long)
 
 /**
- * Budgets for [limits]. The core refuses a zero kind budget, so the smallest value is 1 byte:
- * no entry of that kind fits, the proxy still streams.
+ * Budgets for [limits]. The core refuses any zero budget, shared or per kind, so the smallest
+ * value is 1 byte: no entry fits it, the proxy still streams.
  */
-internal fun kindBudgets(limits: CacheLimits): KindBudgets = KindBudgets(
-    budget = limits.budgetBytes,
-    minBudget = minOf(limits.budgetBytes, MIN_BUDGET_CAP),
-    imageBudget = maxOf(limits.imagesBytes, 1L),
-    videoBudget = maxOf(limits.videoBytes, 1L),
-)
+internal fun kindBudgets(limits: CacheLimits): KindBudgets {
+    val budget = maxOf(limits.budgetBytes, 1L)
+    return KindBudgets(
+        budget = budget,
+        minBudget = minOf(budget, MIN_BUDGET_CAP),
+        imageBudget = maxOf(limits.imagesBytes, 1L),
+        videoBudget = maxOf(limits.videoBytes, 1L),
+    )
+}
 
 /**
  * One D-pad step on a slider: +1 or -1 by 50 MB, kept inside 0..ceiling.
