@@ -13,6 +13,7 @@ import android.view.ViewGroup
 import pub.tushflix.ui.components.ChoiceDialog
 import androidx.core.view.children
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -73,6 +74,11 @@ class InfoActivity : TushflixActivity() {
     private lateinit var binding: ActivityInfoBinding
     private lateinit var similarAdapter: ComponentAdapter<PosterCardModel>
     private val personPill = Pill()
+    /** The action row (R3.3), in screen order. */
+    private lateinit var playButton: View
+    private lateinit var trailerButton: View
+    private lateinit var seasonsButton: View
+    private lateinit var episodesButton: View
     private val similarApplier = ProjectionApplier<ListEntry, Item>(
         notifier = SubmitNotifier,
         map = { (application as TushflixApp).localCatalog.decodeItem(it.payload) },
@@ -105,7 +111,7 @@ class InfoActivity : TushflixActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        handleSearchKey(event) || sections.handleKey(event, binding.actionRow, binding.btnPlay) ||
+        handleSearchKey(event) || sections.handleKey(event, binding.actionRow, playButton) ||
             moveCornerFocus(event) || super.dispatchKeyEvent(event)
 
     /** D-pad moves into, inside and out of the corner button column (R3.3a). */
@@ -119,7 +125,7 @@ class InfoActivity : TushflixActivity() {
             KeyEvent.KEYCODE_DPAD_RIGHT ->
                 column.lastOrNull().takeIf { focused == lastAction || isLastChip(focused) }
             KeyEvent.KEYCODE_DPAD_LEFT ->
-                if (index < 0) null else cornerReturn?.takeIf { it.isShown } ?: binding.btnPlay
+                if (index < 0) null else cornerReturn?.takeIf { it.isShown } ?: playButton
             KeyEvent.KEYCODE_DPAD_UP -> focused.takeIf { index == 0 }
             KeyEvent.KEYCODE_DPAD_DOWN -> lastAction.takeIf { index >= 0 && index == column.lastIndex }
             else -> null
@@ -156,7 +162,13 @@ class InfoActivity : TushflixActivity() {
                 .start()
         }
 
-        binding.btnPlay.setOnClickListener {
+        playButton = addAction(R.string.play, R.drawable.ic_play, PillStyle.PRIMARY)
+        trailerButton = addAction(R.string.trailer_button, R.drawable.ic_play)
+        seasonsButton = addAction(R.string.seasons_button, R.drawable.ic_seasons)
+        episodesButton = addAction(R.string.episodes_button, R.drawable.ic_episodes)
+        listOf(trailerButton, seasonsButton, episodesButton).forEach { it.isVisible = false }
+
+        playButton.setOnClickListener {
             val id = currentItem?.id ?: 0
             if (id > 0) {
                 startActivity(Intent(this, PlayerActivity::class.java).apply {
@@ -165,7 +177,7 @@ class InfoActivity : TushflixActivity() {
             }
         }
 
-        binding.btnTrailer.setOnClickListener {
+        trailerButton.setOnClickListener {
             val item = currentItem ?: return@setOnClickListener
             val url = item.trailer?.url
             if (!url.isNullOrBlank()) {
@@ -179,12 +191,12 @@ class InfoActivity : TushflixActivity() {
         binding.btnBookmark.setOnClickListener {
             showFolderPicker()
         }
-        binding.btnSeasons.setOnClickListener {
+        seasonsButton.setOnClickListener {
             startActivity(Intent(this, SeasonActivity::class.java).apply {
                 putExtra("item_id", currentItem?.id ?: 0)
             })
         }
-        binding.btnEpisodes.setOnClickListener {
+        episodesButton.setOnClickListener {
             startActivity(Intent(this, VideoActivity::class.java).apply {
                 putExtra("item_id", currentItem?.id ?: 0)
             })
@@ -211,13 +223,28 @@ class InfoActivity : TushflixActivity() {
         }
         NavigationDim.attachRows(binding.itemSections)
         // Play takes the first focus of the page: the window would give it to a corner button.
-        binding.btnPlay.requestFocus()
+        playButton.requestFocus()
 
         val itemId = intent.getIntExtra("item_id", 0)
         if (itemId > 0) {
             loadItem(itemId)
             loadSimilar(itemId)
         }
+    }
+
+    /** Appends one split pill to the action row, 12 dp after the one before it. */
+    private fun addAction(label: Int, icon: Int, style: PillStyle = PillStyle.SECONDARY): View {
+        val row = binding.actionRow
+        val pill = Pill()
+        val button = pill.create(row)
+        val text = getString(label)
+        pill.bind(button, PillModel(key = label, iconRes = icon, label = text, style = style))
+        button.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            marginStart = if (row.childCount == 0) 0 else resources.getDimensionPixelSize(R.dimen.action_gap)
+            marginEnd = 0
+        }
+        row.addView(button)
+        return button
     }
 
     /** The backdrop dims under the lists as the page scrolls to them (R3.1a). */
@@ -533,9 +560,9 @@ class InfoActivity : TushflixActivity() {
             R.string.info_director_label, splitNames(item.director), PersonResultsActivity.KIND_DIRECTOR,
         )
         val posterUrl = ImageSizes.detailPoster(item.posters).orEmpty()
-        binding.btnSeasons.visibility =
+        seasonsButton.visibility =
             if (!item.seasons.isNullOrEmpty()) android.view.View.VISIBLE else android.view.View.GONE
-        binding.btnEpisodes.visibility =
+        episodesButton.visibility =
             if ((item.videos?.size ?: 0) > 1) android.view.View.VISIBLE else android.view.View.GONE
         val backdropUrl = ImageSizes.backdrop(item.posters) ?: posterUrl
         if (backdropUrl.isNotBlank() && backdropUrl != shownBackdropUrl) {
@@ -545,7 +572,7 @@ class InfoActivity : TushflixActivity() {
                 size(1920, 1080)
             }
         }
-        binding.btnTrailer.visibility =
+        trailerButton.visibility =
             if (!item.trailer?.url.isNullOrBlank()) View.VISIBLE else View.GONE
         val serial = item.type in SERIAL_TYPES
         binding.btnWatchlist.visibility = if (serial) View.VISIBLE else View.GONE

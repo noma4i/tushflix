@@ -49,6 +49,8 @@
     <dimen name="section_peek">72dp</dimen>
     <!-- Bottom inset of page 1: without sections, and the minimum with them. -->
     <dimen name="info_bottom_margin">40dp</dimen>
+    <!-- Between the buttons of the action row (R3.3). -->
+    <dimen name="action_gap">12dp</dimen>
 
     <dimen name="section_header_height">36dp</dimen>
     <!-- 16:9 card 240 x 135 plus card_spacing above and below. -->
