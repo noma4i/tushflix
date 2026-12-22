@@ -9,6 +9,7 @@
     android:layout_marginEnd="@dimen/space_sm"
     android:focusable="true"
     android:focusableInTouchMode="true"
+    android:gravity="center_vertical"
     android:minHeight="@dimen/button_height"
     android:orientation="vertical">
 
@@ -28,6 +29,13 @@
             android:layout_width="20dp"
             android:layout_height="20dp"
             android:importantForAccessibility="no"
+            android:visibility="gone" />
+
+        <!-- Between the icon part and the text; color and alpha are set in Pill.bind. -->
+        <View
+            android:id="@+id/pl_line"
+            android:layout_width="@dimen/pill_split_line_width"
+            android:layout_height="@dimen/pill_split_line_height"
             android:visibility="gone" />
 
         <TextView

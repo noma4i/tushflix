@@ -875,9 +875,9 @@ class PlayerActivity : TushflixActivity() {
         val pill = Pill()
         val minWidth = dp(TRACK_BUTTON_MIN_WIDTH_DP)
         // Pill.bind resets the min width, so it is set after each bind: the row keeps its width when the labels change.
-        fun bindButton(view: View?, key: String, icon: Int, label: String, selected: Boolean = false) {
+        fun bindButton(view: View?, key: String, icon: Int, label: String, selected: Boolean = false, muted: Boolean = false) {
             view ?: return
-            pill.bind(view, pillModel(key, icon, trackButtonLabel(known, label), selected))
+            pill.bind(view, pillModel(key, icon, trackButtonLabel(known, label), selected, muted))
             view.minimumWidth = minWidth
         }
         bindButton(audioButton, "audio", R.drawable.ic_track_audio, shortAudioLabel(values.audio))
@@ -886,12 +886,12 @@ class PlayerActivity : TushflixActivity() {
         )
         val textOn = !options.textOff
         val subtitleIcon = if (textOn) R.drawable.ic_track_subtitles else R.drawable.ic_track_subtitles_off
-        bindButton(subtitlesButton, "subtitles", subtitleIcon, subtitleLabel, selected = textOn)
+        bindButton(subtitlesButton, "subtitles", subtitleIcon, subtitleLabel, selected = textOn, muted = !textOn)
         bindButton(qualityButton, "quality", R.drawable.ic_track_quality, shortQualityLabel(values.quality))
     }
 
-    private fun pillModel(key: String, icon: Int, label: String, selected: Boolean) =
-        PillModel(key, iconRes = icon, label = label, style = PillStyle.SECONDARY, selected = selected)
+    private fun pillModel(key: String, icon: Int, label: String, selected: Boolean, muted: Boolean) =
+        PillModel(key, iconRes = icon, label = label, style = PillStyle.SECONDARY, selected = selected, muted = muted)
 
     /** Opens the page of the pressed button. The overlay stays until a pick or BACK (W4.7.8). */
     private fun openTrackPanel(page: PanelPage) {

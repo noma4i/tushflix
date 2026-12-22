@@ -21,7 +21,21 @@ class PillTest {
             "label" to (model() to PillViewState("Play", true, false, false, false, PillStyle.SECONDARY)),
             "label and value" to (model(label = "Audio", value = "Dub") to PillViewState("Audio \u00b7 Dub", true, false, false, false, PillStyle.SECONDARY)),
             "blank value" to (model(value = " ") to PillViewState("Play", true, false, false, false, PillStyle.SECONDARY)),
-            "primary with icon" to (model(iconRes = 3, style = PillStyle.PRIMARY) to PillViewState("Play", true, true, false, false, PillStyle.PRIMARY)),
+            "primary text only" to (model(style = PillStyle.PRIMARY) to PillViewState("Play", true, false, false, false, PillStyle.PRIMARY, lineColor = PillColor.TEXT)),
+            "primary with icon" to (model(iconRes = 3, style = PillStyle.PRIMARY) to PillViewState("Play", true, true, false, false, PillStyle.PRIMARY, split = true, lineColor = PillColor.TEXT)),
+            "split normal" to (model(iconRes = 3) to PillViewState("Play", true, true, false, false, PillStyle.SECONDARY, split = true)),
+            "split off" to (
+                model(iconRes = 3).copy(muted = true) to PillViewState(
+                    "Play", true, true, false, false, PillStyle.SECONDARY,
+                    split = true, iconColor = PillColor.MUTED, textColor = PillColor.MUTED,
+                )
+                ),
+            "split on" to (
+                model(iconRes = 3, selected = true) to PillViewState(
+                    "Play", true, true, false, false, PillStyle.SECONDARY,
+                    split = true, iconColor = PillColor.ACCENT, lineColor = PillColor.ACCENT, lineDimmed = false,
+                )
+                ),
             "selected underline" to (model(selected = true) to PillViewState("Play", true, false, false, true, PillStyle.SECONDARY)),
             "icon style hides text" to (model(iconRes = 3, style = PillStyle.ICON) to PillViewState("", false, true, true, false, PillStyle.ICON)),
             "icon style ignores selected" to (model(iconRes = 3, style = PillStyle.ICON, selected = true) to PillViewState("", false, true, true, false, PillStyle.ICON)),

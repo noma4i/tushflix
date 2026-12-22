@@ -39,6 +39,11 @@
     <dimen name="home_row_header_space">32dp</dimen>
     <dimen name="button_height">44dp</dimen>
     <dimen name="button_corner">22dp</dimen>
+    <!-- Split pill (spec 11 C4): the icon part, then the line. The badges share the alpha of the line. -->
+    <dimen name="pill_split_icon_part">50dp</dimen>
+    <dimen name="pill_split_line_width">1.5dp</dimen>
+    <dimen name="pill_split_line_height">24dp</dimen>
+    <item name="split_line_alpha" format="float" type="dimen">0.5</item>
 
     <!-- Item screen. Peek = what the first section takes from page 1: its header plus 36 dp of the row. -->
     <dimen name="section_peek">72dp</dimen>
