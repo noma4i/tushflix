@@ -39,18 +39,23 @@ private val pumps = CoroutineScope(SupervisorJob() + Dispatchers.IO)
  * Cancelling the fetch cancels the call; a response that arrives after the
  * cancel is closed, never dropped.
  */
-class HttpFetcher(client: OkHttpClient = Network.client) : Fetcher {
+class HttpFetcher(clientProvider: () -> OkHttpClient = { Network.client }) : Fetcher {
 
+    constructor(client: OkHttpClient) : this({ client })
+
+    // Made at the first fetch: the core is opened on the main thread (spec M4.1).
     // Own dispatcher: core fetches never queue behind app API calls on the shared
     // Network.client dispatcher, so the core does not run out of download slots.
-    private val client = client.newBuilder()
-        .dispatcher(Dispatcher().apply {
-            maxRequests = MAX_REQUESTS
-            maxRequestsPerHost = MAX_REQUESTS
-        })
-        .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        .build()
+    private val client by lazy {
+        clientProvider().newBuilder()
+            .dispatcher(Dispatcher().apply {
+                maxRequests = MAX_REQUESTS
+                maxRequestsPerHost = MAX_REQUESTS
+            })
+            .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .build()
+    }
 
     override suspend fun fetch(request: FetchRequest): FetchResponse {
         val call = client.newCall(request.toOkHttp())

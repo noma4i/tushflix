@@ -14,9 +14,12 @@ import java.io.IOException
  * code via BuildConfig.OAUTH_CLIENT_SECRET. Never hardcode it here.
  */
 class OauthRepository(
-    private val client: HttpClient,
+    clientProvider: () -> HttpClient,
     private val baseUrl: String = ApiClient.BASE_URL,
 ) {
+    constructor(client: HttpClient, baseUrl: String = ApiClient.BASE_URL) : this({ client }, baseUrl)
+
+    private val client by lazy(clientProvider)
 
     companion object {
         const val CLIENT_ID = "android"

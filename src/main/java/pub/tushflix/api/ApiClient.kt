@@ -27,26 +27,31 @@ import io.ktor.serialization.kotlinx.json.json
  * http://cdn-service.online. (dot at the end).
  * Timeouts: Ktor defaults apply until a device run proves the right call.
  * No request logging: tokens must stay out of logs.
+ * Every client is made at its first use, once (spec M4.1); the constructor builds nothing.
  */
 class ApiClient private constructor(private val context: Context) {
 
     @Volatile
     private var authToken: String? = null
 
-    private val addresses = ApiAddresses(
-        addresses = API_ADDRESSES,
-        probeBase = Network.client,
-        store = PrefsAddressStore(context),
-        wallMs = System::currentTimeMillis,
-        monotonicMs = { TimeUnit.NANOSECONDS.toMillis(System.nanoTime()) },
-        log = { Log.i(LOG_TAG, it) },
-    )
+    private val addresses by lazy {
+        ApiAddresses(
+            addresses = API_ADDRESSES,
+            probeBase = Network.client,
+            store = PrefsAddressStore(context),
+            wallMs = System::currentTimeMillis,
+            monotonicMs = { TimeUnit.NANOSECONDS.toMillis(System.nanoTime()) },
+            log = { Log.i(LOG_TAG, it) },
+        )
+    }
 
     /** The one OkHttp client of API requests; it shares the pool and the dispatcher of [Network]. */
-    val http: OkHttpClient = Network.client.newBuilder()
-        .addInterceptor(addresses)
-        .addNetworkInterceptor(addresses.reachedMarker)
-        .build()
+    val http: OkHttpClient by lazy {
+        Network.client.newBuilder()
+            .addInterceptor(addresses)
+            .addNetworkInterceptor(addresses.reachedMarker)
+            .build()
+    }
 
     private fun newClient(withAuth: Boolean): HttpClient = HttpClient(OkHttp) {
         engine { preconfigured = http }
@@ -64,19 +69,25 @@ class ApiClient private constructor(private val context: Context) {
     @Volatile
     private var sessionHandler: SessionHandler? = null
 
-    private val mainClient = newClient(withAuth = true).also { client ->
-        client.installSessionRenewal(handler = { sessionHandler }, onToken = { authToken = it })
+    private val mainClient by lazy {
+        newClient(withAuth = true).also { client ->
+            client.installSessionRenewal(handler = { sessionHandler }, onToken = { authToken = it })
+        }
     }
-    private val oauthClient = newClient(withAuth = false)
-    private val api2Client = newClient(withAuth = false)
+    private val oauthClient by lazy { newClient(withAuth = false) }
+    private val api2Client by lazy { newClient(withAuth = false) }
 
-    private val oauthRepository: OauthRepository by lazy { OauthRepository(oauthClient) }
-    private val mainRepository: MainRepository by lazy { MainRepository(mainClient) }
-    private val extraRepository: ExtraRepository by lazy { ExtraRepository(api2Client) }
+    /** Makes its client at the first request: the owner of the session is built on the main thread. */
+    val auth: OauthRepository by lazy { OauthRepository({ oauthClient }) }
+    val catalog: MainRepository by lazy { MainRepository(mainClient) }
+    val extra: ExtraRepository by lazy { ExtraRepository(api2Client) }
 
-    val auth: OauthRepository get() = oauthRepository
-    val catalog: MainRepository get() = mainRepository
-    val extra: ExtraRepository get() = extraRepository
+    /** Makes every client now; a first use on another thread waits for the same object. */
+    fun warmUp() {
+        mainClient
+        oauthClient
+        api2Client
+    }
 
     /** Add or remove the Bearer token used by main API requests. */
     fun setAuthToken(token: String?) {

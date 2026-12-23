@@ -93,6 +93,21 @@ class MediaFetcherTest {
     }
 
     @Test
+    fun clientProviderIsAskedOnceAtTheFirstFetch() = runBlocking {
+        val asked = AtomicInteger()
+        val fetcher = HttpFetcher {
+            asked.incrementAndGet()
+            client
+        }
+        assertEquals(0, asked.get())
+        repeat(2) {
+            server.enqueue(MockResponse().setBody("a"))
+            withTimeout(5_000) { fetcher.fetch(request()).body.release() }
+        }
+        assertEquals(1, asked.get())
+    }
+
+    @Test
     fun cancelWhileHeadersDelayedCancelsCall() = runBlocking {
         server.enqueue(MockResponse().setBody("late").setHeadersDelay(10, TimeUnit.SECONDS))
         val fetch = CoroutineScope(Dispatchers.IO).async { HttpFetcher(client).fetch(request()) }

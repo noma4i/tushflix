@@ -97,6 +97,8 @@ class TushflixApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Network.init(this)
+        apiClient = ApiClient.create(this)
+        warmNetwork()
         // MediaLayer core first: images and cache budget depend on it.
         MediaLayerSetup.open(this)
         Images.init(this)
@@ -106,7 +108,6 @@ class TushflixApp : Application() {
             DblayerStore.open(this@TushflixApp)
             resetStreamCacheAtStart(this@TushflixApp)
         }
-        apiClient = ApiClient.create(this)
         authRepository = AuthRepository(TokenStore(this), apiClient.auth)
         apiClient.setSessionHandler(SessionGuard(authRepository, ::openActivation))
         if (authRepository.isTokenValid()) startSession()
@@ -115,6 +116,19 @@ class TushflixApp : Application() {
         watchForeground()
         updates.open()
         cacheKeeper.trigger()
+    }
+
+    /**
+     * Spec M4.1: the HTTP clients are built off the main thread. A failure is not kept, so the first
+     * use builds again and reports it.
+     */
+    private fun warmNetwork() {
+        appScope.launch {
+            runCatching {
+                Network.client
+                apiClient.warmUp()
+            }.onFailure { Log.w("TushflixApp", "network warm-up failed: ${it.javaClass.simpleName}") }
+        }
     }
 
     /** Registered for every process: the first sign-in does not pass [startSession]. */
