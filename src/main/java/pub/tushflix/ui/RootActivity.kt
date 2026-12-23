@@ -189,7 +189,7 @@ class RootActivity : TushflixActivity() {
         if (handleSearchKey(event)) return true
         if (event.action == KeyEvent.ACTION_DOWN) {
             val rows = rowsFragment()
-            if (homeKeyStays(event.keyCode, rows?.isOnFirstRow() == true)) return true
+            if (homeKeyStays(event.keyCode, rows?.isOnFirstRow() == true, rows?.isOnLastRow() == true)) return true
             when (event.keyCode) {
                 KeyEvent.KEYCODE_DPAD_LEFT ->
                     if (rows?.isOnFirstCard() == true && rail.focusHome()) return true

@@ -118,6 +118,10 @@ class HomeRowsFragment : RowsSupportFragment() {
     /** True when focus sits in the top row: DPAD_UP stays there. */
     fun isOnFirstRow(): Boolean = view?.hasFocus() == true && verticalGridView?.selectedPosition == 0
 
+    /** True when focus sits in the bottom row: DPAD_DOWN stays there. */
+    fun isOnLastRow(): Boolean =
+        view?.hasFocus() == true && verticalGridView?.selectedPosition == rowsAdapter.size() - 1
+
     /** Returns focus to the last focused card (row remembers its own card position). */
     fun restoreFocus() {
         if (selectedRow >= 0) setSelectedPosition(selectedRow, false)

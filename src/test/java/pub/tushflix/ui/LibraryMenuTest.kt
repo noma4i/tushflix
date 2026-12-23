@@ -99,10 +99,21 @@ class LibraryMenuTest {
     }
 
     @Test
-    fun upOnTheFirstHomeRowStays() {
-        assertTrue(homeKeyStays(KeyEvent.KEYCODE_DPAD_UP, onFirstRow = true))
-        assertFalse(homeKeyStays(KeyEvent.KEYCODE_DPAD_UP, onFirstRow = false))
-        assertFalse(homeKeyStays(KeyEvent.KEYCODE_DPAD_LEFT, onFirstRow = true))
+    fun edgeKeysOfHomeRowsStay() {
+        val up = KeyEvent.KEYCODE_DPAD_UP
+        val down = KeyEvent.KEYCODE_DPAD_DOWN
+        val left = KeyEvent.KEYCODE_DPAD_LEFT
+        // first, middle, last, only row: (onFirstRow, onLastRow) to stays for (UP, DOWN, LEFT)
+        val cases = listOf(
+            (true to false) to listOf(true, false, false),
+            (false to false) to listOf(false, false, false),
+            (false to true) to listOf(false, true, false),
+            (true to true) to listOf(true, true, false),
+        )
+        cases.forEach { (row, stays) ->
+            val (first, last) = row
+            assertEquals("$row", stays, listOf(up, down, left).map { homeKeyStays(it, first, last) })
+        }
     }
 
     @Test

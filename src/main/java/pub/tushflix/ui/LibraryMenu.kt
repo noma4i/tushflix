@@ -131,8 +131,9 @@ fun moveInRail(order: RailOrder, target: NavTarget, up: Boolean, hidden: Set<Nav
     }
 }
 
-/** UP on the first Home row stays on the card, else the focus search jumps into the rail. */
-fun homeKeyStays(keyCode: Int, onFirstRow: Boolean): Boolean = onFirstRow && keyCode == KeyEvent.KEYCODE_DPAD_UP
+/** UP on the first Home row and DOWN on the last one stay on the card, else the focus search jumps into the rail. */
+fun homeKeyStays(keyCode: Int, onFirstRow: Boolean, onLastRow: Boolean): Boolean =
+    onFirstRow && keyCode == KeyEvent.KEYCODE_DPAD_UP || onLastRow && keyCode == KeyEvent.KEYCODE_DPAD_DOWN
 
 /**
  * Rail rows in screen order: the phone remote when [remote] is on, 3 top items, each section
