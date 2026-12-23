@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Player controller (W4.7.1, W4.7.2): top scrim with the title, bottom scrim with the time bar and one row B
-     (round buttons left, track buttons right, built in code). DPAD: time bar <-> row B, LEFT/RIGHT walk row B. -->
+     (square icon buttons left, track buttons right, built in code). DPAD: time bar <-> row B, LEFT/RIGHT walk row B. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -98,7 +98,7 @@
                 android:id="@+id/exo_rew"
                 android:layout_width="56dp"
                 android:layout_height="56dp"
-                android:background="@drawable/control_round_bg"
+                android:background="@drawable/icon_button_bg"
                 android:contentDescription="@string/player_rewind"
                 android:nextFocusUp="@id/exo_progress"
                 android:src="@drawable/ic_player_rew" />
@@ -109,7 +109,7 @@
                 android:layout_height="64dp"
                 android:layout_marginStart="24dp"
                 android:layout_marginEnd="24dp"
-                android:background="@drawable/control_round_bg"
+                android:background="@drawable/icon_button_bg"
                 android:nextFocusUp="@id/exo_progress"
                 android:src="@drawable/ic_play" />
 
@@ -117,7 +117,7 @@
                 android:id="@+id/exo_ffwd"
                 android:layout_width="56dp"
                 android:layout_height="56dp"
-                android:background="@drawable/control_round_bg"
+                android:background="@drawable/icon_button_bg"
                 android:contentDescription="@string/player_forward"
                 android:nextFocusUp="@id/exo_progress"
                 android:src="@drawable/ic_player_ffwd" />
