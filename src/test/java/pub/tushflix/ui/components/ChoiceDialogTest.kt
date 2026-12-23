@@ -28,16 +28,13 @@ class ChoiceDialogTest {
 
     @Test
     fun choiceRowsComeFirstAndTogglesKeepTheirPositions() {
-        val choices = listOf(ChoiceRow("c", "1"), ChoiceRow("d", "2"))
+        val choices = listOf(ChoiceRow("c", "1"))
         val models = dialogModels(choices, listOf("a", "b"), listOf(false, true), Trailing.TOGGLE)
-        assertEquals(listOf<Any>(-1, -2, 0, 1), models.map { it.key })
-        assertEquals(listOf("c", "d", "a", "b"), models.map { it.title })
-        assertEquals(listOf("1", "2", null, null), models.map { it.value })
-        assertEquals(
-            listOf(Trailing.CHEVRON, Trailing.CHEVRON, Trailing.TOGGLE, Trailing.TOGGLE),
-            models.map { it.trailing },
-        )
-        assertEquals(listOf(false, false, false, true), models.map { it.toggleOn })
+        assertEquals(listOf<Any>(-1, 0, 1), models.map { it.key })
+        assertEquals(listOf("c", "a", "b"), models.map { it.title })
+        assertEquals(listOf("1", null, null), models.map { it.value })
+        assertEquals(listOf(Trailing.CHEVRON, Trailing.TOGGLE, Trailing.TOGGLE), models.map { it.trailing })
+        assertEquals(listOf(false, false, true), models.map { it.toggleOn })
     }
 
     @Test

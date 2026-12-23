@@ -1,8 +1,10 @@
 package pub.tushflix.ui.components
 
 import android.content.Context
+import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AlertDialog
+import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.RecyclerView
 import pub.tushflix.R
 import pub.tushflix.ui.listModel
@@ -32,6 +34,9 @@ private fun choiceKey(index: Int): Int = -1 - index
 
 private fun choiceIndex(key: Int): Int = -1 - key
 
+/** The star row is alone in its adapter. */
+private const val STAR_KEY = 0
+
 /** Rows of [ChoiceDialog]: the [choices] first, then the [choiceModels]. */
 fun dialogModels(
     choices: List<ChoiceRow>,
@@ -45,7 +50,7 @@ fun dialogModels(
 /**
  * Dialog that lists [ListRow] rows. [single] closes on a pick, [multi] stays open and flips the
  * CHECK of the clicked row; [setChecked] changes a row from outside (for example after a failed call),
- * [setChoiceValue] does the same for the value of a choice row.
+ * [setChoiceValue] does the same for the value of a choice row, [setStars] for the star row.
  */
 class ChoiceDialog private constructor(
     private val labels: List<String>,
@@ -53,10 +58,15 @@ class ChoiceDialog private constructor(
     private val adapter: ComponentAdapter<ListRowModel>,
     private val mark: Trailing = Trailing.CHECK,
     private val choices: MutableList<ChoiceRow> = mutableListOf(),
+    private val stars: ComponentAdapter<StarRowModel>? = null,
 ) {
 
     lateinit var dialog: AlertDialog
         private set
+
+    fun setStars(model: StarRowModel) {
+        stars?.submit(listOf(model))
+    }
 
     fun setChecked(index: Int, value: Boolean) {
         if (index !in checked.indices) return
@@ -77,7 +87,8 @@ class ChoiceDialog private constructor(
             // The Done button of a multi dialog sits under the list.
             setUpVerticalList(holdFocusAtEnd = false)
             itemAnimator = null
-            adapter = this@ChoiceDialog.adapter
+            val rows = this@ChoiceDialog.adapter
+            adapter = stars?.let { ConcatAdapter(it, rows) } ?: rows
             // The first row must not touch the title, the focus frame must not touch the window sides.
             resources.getDimensionPixelSize(R.dimen.space_sm).let { setPadding(it, it, it, it) }
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -88,7 +99,7 @@ class ChoiceDialog private constructor(
             .setView(list)
             .apply(build)
             .show()
-        val start = focusIndex.coerceIn(0, (choices.size + labels.size - 1).coerceAtLeast(0))
+        val start = focusIndex.coerceIn(0, ((list.adapter?.itemCount ?: 0) - 1).coerceAtLeast(0))
         list.scrollToPosition(start)
         list.post { list.findViewHolderForAdapterPosition(start)?.itemView?.requestFocus() }
         return this
@@ -110,6 +121,8 @@ class ChoiceDialog private constructor(
         /**
          * A click flips the row and calls [onToggle] with its index and new state; the dialog stays open
          * until [Done]. [choices] stand above the toggles, a click on one calls [onChoice] with its index.
+         * [stars] adds a [StarRow] above all rows: LEFT/RIGHT on it calls [onStarStep] with -1 or +1,
+         * [onStarBlur] is called when it loses the focus.
          */
         fun multi(
             context: Context,
@@ -120,6 +133,9 @@ class ChoiceDialog private constructor(
             mark: Trailing = Trailing.CHECK,
             choices: List<ChoiceRow> = emptyList(),
             onChoice: (index: Int, dialog: ChoiceDialog) -> Unit = { _, _ -> },
+            stars: StarRowModel? = null,
+            onStarStep: (step: Int, dialog: ChoiceDialog) -> Unit = { _, _ -> },
+            onStarBlur: () -> Unit = {},
             onToggle: (index: Int, checked: Boolean, dialog: ChoiceDialog) -> Unit,
         ): ChoiceDialog {
             lateinit var holder: ChoiceDialog
@@ -134,7 +150,17 @@ class ChoiceDialog private constructor(
                     onToggle(key, now, holder)
                 }
             })
-            holder = ChoiceDialog(labels, state, adapter, mark, choices.toMutableList())
+            val starAdapter = stars?.let { model ->
+                val row = StarRow()
+                val component = object : Component<StarRowModel> by row {
+                    override fun create(parent: ViewGroup): View = row.create(parent).also { view ->
+                        row.onStep(view) { onStarStep(it, holder) }
+                        view.setOnFocusChangeListener { _, focused -> if (!focused) onStarBlur() }
+                    }
+                }
+                ComponentAdapter(component, { STAR_KEY }).apply { submit(listOf(model)) }
+            }
+            holder = ChoiceDialog(labels, state, adapter, mark, choices.toMutableList(), starAdapter)
             return holder.show(context, title, 0) { setPositiveButton(doneRes, null) }
         }
     }
