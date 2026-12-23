@@ -5,8 +5,10 @@ import android.content.Intent
 import android.graphics.Rect
 import android.os.Bundle
 import android.util.Log
+import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.View
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import android.view.ViewGroup
@@ -65,11 +67,14 @@ class InfoActivity : TushflixActivity() {
     private companion object {
         const val TAG = "TushflixInfo"
         const val MAX_CAST_CHIPS = 6
-        const val PLOT_MAX_LINES = 6
-        const val PLOT_MIN_LINES = 3
+        const val COLUMN_WEIGHT = 0.44f
+        const val WIDE_COLUMN_WEIGHT = 0.62f
         const val PEEK_MS = 180L
         const val LABEL_FADE_MS = 120L
     }
+
+    /** What the choice of the plot step depends on. */
+    private data class PlotKey(val width: Int, val viewport: Int, val texts: List<String>)
 
     private lateinit var binding: ActivityInfoBinding
     private lateinit var similarAdapter: ComponentAdapter<PosterCardModel>
@@ -98,6 +103,10 @@ class InfoActivity : TushflixActivity() {
     private var resumedOnce = false
     private var cornerReturn: View? = null
     private var peekAnimator: ValueAnimator? = null
+    private var plotKey: PlotKey? = null
+    private var plotStep: PlotStep? = null
+    /** Height of page 1 without its bottom padding when no step fits (R3.2b step 5), else 0. */
+    private var tallPageContent = 0
 
     /** Back from the player or another screen: a stale stored row refetches, a fresh one stays. */
     override fun onResume() {
@@ -112,7 +121,26 @@ class InfoActivity : TushflixActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
         handleSearchKey(event) || sections.handleKey(event, binding.actionRow, playButton) ||
-            moveCornerFocus(event) || super.dispatchKeyEvent(event)
+            movePeopleFocus(event) || moveCornerFocus(event) || super.dispatchKeyEvent(event)
+
+    /** D-pad between cast, director and the action row while cast and director share 1 row (R3.2b). */
+    private fun movePeopleFocus(event: KeyEvent): Boolean {
+        if (event.action != KeyEvent.ACTION_DOWN || binding.infoPeople.orientation != LinearLayout.HORIZONTAL) return false
+        val focused = currentFocus ?: return false
+        val cast = binding.infoCastChips
+        val director = binding.infoDirectorChips
+        val lastCast = cast.getChildAt(cast.childCount - 1)
+        val firstDirector = director.getChildAt(0)
+        val target = when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_RIGHT -> firstDirector.takeIf { focused == lastCast }
+            KeyEvent.KEYCODE_DPAD_LEFT -> lastCast.takeIf { focused == firstDirector }
+            KeyEvent.KEYCODE_DPAD_DOWN -> playButton.takeIf { focused.parent == cast || focused.parent == director }
+            KeyEvent.KEYCODE_DPAD_UP -> (cast.getChildAt(0) ?: firstDirector).takeIf { focused.parent == binding.actionRow }
+            else -> null
+        } ?: return false
+        target.requestFocus()
+        return true
+    }
 
     /** D-pad moves into, inside and out of the corner button column (R3.3a). */
     private fun moveCornerFocus(event: KeyEvent): Boolean {
@@ -146,7 +174,7 @@ class InfoActivity : TushflixActivity() {
         binding = ActivityInfoBinding.inflate(layoutInflater)
         setContentView(binding.root)
         holdFirstFrame()
-        binding.infoColumn.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitPlot() }
+        binding.infoScroll.leastFirstPage = ::leastFirstPage
 
         binding.infoScroll.applyEdgeFade(FadeAxis.Vertical)
 
@@ -250,7 +278,9 @@ class InfoActivity : TushflixActivity() {
     /** The backdrop dims under the lists as the page scrolls to them (R3.1a). */
     private fun dimBackdrop() {
         val scroll = binding.infoScroll
-        binding.infoBackdropDim.alpha = backdropDim(scroll.scrollY, scroll.firstSectionOffset)
+        // A higher page 1 scrolls on its own first: that part is still page 1.
+        val rest = scroll.firstPageRest
+        binding.infoBackdropDim.alpha = backdropDim(scroll.scrollY - rest, scroll.firstSectionOffset - rest)
     }
 
     /** A similar card opens its item as a new screen; BACK returns to this one. */
@@ -315,10 +345,12 @@ class InfoActivity : TushflixActivity() {
     /** The action row keeps [R.dimen.info_bottom_margin] to the screen bottom, or sits above the peek. */
     private fun setPeek(peek: Int) {
         binding.infoScroll.peek = peek
-        val margin = resources.getDimensionPixelSize(R.dimen.info_bottom_margin) - peek
-        val bottom = margin.coerceAtLeast(resources.getDimensionPixelSize(R.dimen.screen_margin_v))
-        binding.infoContent.updatePadding(bottom = bottom)
+        binding.infoContent.updatePadding(bottom = bottomPadding(peek))
     }
+
+    private fun bottomPadding(peek: Int): Int =
+        (resources.getDimensionPixelSize(R.dimen.info_bottom_margin) - peek)
+            .coerceAtLeast(resources.getDimensionPixelSize(R.dimen.screen_margin_v))
 
     /** First frame: any stored list row of the item, until the item stream delivers the full row. */
     private suspend fun bindFromListRow(itemId: Int) {
@@ -516,26 +548,75 @@ class InfoActivity : TushflixActivity() {
         }
     }
 
-    /** Drops plot lines until cast and director rows fit whole in the column (R3.2). */
-    private fun fitPlot() {
-        val column = binding.infoColumn
-        val plot = binding.infoPlot
-        if (column.height <= 0 || plot.lineHeight <= 0) return
-        // The last child gets only the remaining height, so child.height hides overflow: sum natural heights.
-        var content = column.paddingTop + column.paddingBottom
-        val innerWidth = column.width - column.paddingLeft - column.paddingRight
+    /**
+     * R3.2b: runs in the measure pass, so the step stands before the text is drawn. The page of the
+     * choice always has the section peek under it, so sections that arrive later keep the step.
+     */
+    private fun leastFirstPage(width: Int, viewport: Int): Int {
+        if (currentItem == null) return 0
+        val texts = listOf(binding.infoTitle, binding.infoOriginal, binding.infoGenres, binding.infoPlot)
+            .map { it.text.toString() }
+        val people = listOf(binding.infoCastChips, binding.infoDirectorChips)
+            .map { chips -> chips.children.joinToString { it.contentDescription.toString() } }
+        val key = PlotKey(width, viewport, texts + people)
+        val peek = resources.getDimensionPixelSize(R.dimen.section_peek)
+        if (key != plotKey) {
+            val kept = plotStep.takeIf { plotKey?.width == width && plotKey?.viewport == viewport }
+            val page = viewport - peek
+            val choice = choosePlotStep(PLOT_STEPS, page, kept) { pageContentHeight(it, width, peek) }
+            plotKey = key
+            plotStep = choice.step
+            tallPageContent = if (choice.missingHeight > 0) page + choice.missingHeight - bottomPadding(peek) else 0
+            binding.infoScrimLeft.setBackgroundResource(
+                if (choice.step.wide) R.drawable.hero_scrim_left_wide else R.drawable.hero_scrim_left,
+            )
+        }
+        return if (tallPageContent > 0) tallPageContent + binding.infoContent.paddingBottom else 0
+    }
+
+    /** Puts [step] on the views and returns the natural height of page 1 with [peek] under it. */
+    private fun pageContentHeight(step: PlotStep, width: Int, peek: Int): Int {
+        val content = binding.infoContent
+        val weight = if (step.wide) WIDE_COLUMN_WEIGHT else COLUMN_WEIGHT
+        val columnWidth = ((width - content.paddingStart - content.paddingEnd) * weight).toInt()
+        binding.infoColumn.updateLayoutParams<LinearLayout.LayoutParams> { this.weight = weight }
+        placePeople(step.peopleInRow, columnWidth)
+        binding.infoPlot.setTextSize(TypedValue.COMPLEX_UNIT_SP, step.plotSp.toFloat())
+
+        // The column gives its last child only what is left: sum the natural heights.
         val unbounded = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        for (i in 0 until column.childCount) {
-            val child = column.getChildAt(i)
+        var height = content.paddingTop + bottomPadding(peek)
+        for (child in binding.infoColumn.children) {
             if (child.visibility == View.GONE) continue
             val lp = child.layoutParams as ViewGroup.MarginLayoutParams
-            val width = if (child.width > 0) child.width else innerWidth - lp.leftMargin - lp.rightMargin
-            child.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), unbounded)
-            content += child.measuredHeight + lp.topMargin + lp.bottomMargin
+            val childWidth = columnWidth - lp.leftMargin - lp.rightMargin
+            child.measure(View.MeasureSpec.makeMeasureSpec(childWidth, View.MeasureSpec.EXACTLY), unbounded)
+            height += child.measuredHeight + lp.topMargin + lp.bottomMargin
         }
-        val shown = minOf(plot.lineCount, PLOT_MAX_LINES)
-        val fit = plotLinesToFit(column.height, content, plot.lineHeight, shown, PLOT_MIN_LINES, PLOT_MAX_LINES)
-        if (fit != plot.maxLines) plot.maxLines = fit
+        val actions = binding.actionRow
+        actions.measure(unbounded, unbounded)
+        return height + actions.measuredHeight + (actions.layoutParams as ViewGroup.MarginLayoutParams).topMargin
+    }
+
+    /** In 1 row the cast takes the free width; the director stands after it, at most half the column. */
+    private fun placePeople(inRow: Boolean, columnWidth: Int) {
+        val castRow = binding.infoCastRow
+        val directorRow = binding.infoDirectorRow
+        val rowTop = resources.getDimensionPixelSize(R.dimen.space_md)
+        binding.infoPeople.orientation = if (inRow) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        castRow.updateLayoutParams<LinearLayout.LayoutParams> {
+            width = if (inRow) 0 else ViewGroup.LayoutParams.MATCH_PARENT
+            weight = if (inRow) 1f else 0f
+        }
+        directorRow.updateLayoutParams<LinearLayout.LayoutParams> {
+            width = if (inRow) ViewGroup.LayoutParams.WRAP_CONTENT else ViewGroup.LayoutParams.MATCH_PARENT
+            topMargin = if (inRow) rowTop else resources.getDimensionPixelSize(R.dimen.space_sm)
+            marginStart = if (inRow && castRow.isVisible) rowTop else 0
+        }
+        if (!inRow || !castRow.isVisible || !directorRow.isVisible) return
+        val unbounded = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        directorRow.measure(unbounded, unbounded)
+        if (directorRow.measuredWidth > columnWidth / 2) directorRow.updateLayoutParams { width = columnWidth / 2 }
     }
 
     private fun bind(item: Item) {
@@ -547,7 +628,6 @@ class InfoActivity : TushflixActivity() {
             .zip(metaBadges(item))
             .forEach { (view, badge) -> bindBadge(view, badge) }
         binding.infoGenres.text = item.genres?.joinToString(", ") { it.title ?: "" } ?: ""
-        binding.infoPlot.maxLines = PLOT_MAX_LINES
         binding.infoPlot.text = item.plot ?: ""
         bindPeople(
             binding.infoCastRow, binding.infoCast, binding.infoCastChips, R.string.info_cast_label,
@@ -575,6 +655,8 @@ class InfoActivity : TushflixActivity() {
         val serial = item.type in SERIAL_TYPES
         binding.btnWatchlist.visibility = if (serial) View.VISIBLE else View.GONE
         if (serial && !watchlistBusy) showWatchlist(item.inWatchlist == true)
+        // A new text of the same height asks for no layout: ask, so the step is chosen again.
+        binding.infoScroll.requestLayout()
         showSections()
     }
 

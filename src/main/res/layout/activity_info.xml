@@ -18,7 +18,9 @@
         android:background="@color/tushflix_chip_bg"
         android:scaleType="centerCrop" />
 
+    <!-- InfoActivity puts the wide scrim here under the wide text column (R3.2b). -->
     <View
+        android:id="@+id/info_scrim_left"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:background="@drawable/hero_scrim_left" />
@@ -123,10 +125,17 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_lg"
-                android:ellipsize="end"
-                android:maxLines="6"
                 android:textColor="@color/tushflix_text"
                 android:textSize="@dimen/text_hero_plot" />
+
+            <!-- Cast and director: one under the other, or in 1 row (R3.2b); InfoActivity sets it. -->
+            <LinearLayout
+                android:id="@+id/info_people"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:orientation="vertical">
 
             <LinearLayout
                 android:id="@+id/info_cast_row"
@@ -196,6 +205,7 @@
                         android:layout_height="wrap_content"
                         android:orientation="horizontal" />
                 </HorizontalScrollView>
+            </LinearLayout>
             </LinearLayout>
         </LinearLayout>
         </LinearLayout>

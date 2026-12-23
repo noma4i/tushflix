@@ -17,10 +17,11 @@ fun sectionScrollOffset(sectionTop: Int, margin: Int, contentHeight: Int, viewpo
 
 /**
  * Vertical scroll of a first page and sections below it (spec 07 R3.5, R3.6). The content has two
- * children: the first page, as high as the viewport minus [peek], and the container of the sections,
- * so [peek] px of the first section show at rest. Focus alone decides the offset: focus on the first
- * page shows the top, focus in a section shows that section near the top. The scroll view itself
- * never takes focus.
+ * children: the first page, as high as the viewport minus [peek] or as [leastFirstPage] asks, and the
+ * container of the sections, so [peek] px of the first section show at rest under a page of the
+ * viewport. Focus alone decides the offset: focus on the first page shows the top, or the end of a
+ * higher page when the view does not fit at the top; focus in a section shows that section near the
+ * top. The scroll view itself never takes focus.
  */
 class PagedScrollView(context: Context, attrs: AttributeSet?) : NestedScrollView(context, attrs) {
 
@@ -61,10 +62,19 @@ class PagedScrollView(context: Context, attrs: AttributeSet?) : NestedScrollView
             content.getChildAt(0).requestLayout()
         }
 
+    /** Called before the pages are measured; returns the least height of the first page. */
+    var leastFirstPage: ((width: Int, viewport: Int) -> Int)? = null
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        content.getChildAt(0).layoutParams.height = MeasureSpec.getSize(heightMeasureSpec) - peek
+        val viewport = MeasureSpec.getSize(heightMeasureSpec)
+        val least = leastFirstPage?.invoke(MeasureSpec.getSize(widthMeasureSpec), viewport) ?: 0
+        content.getChildAt(0).layoutParams.height = maxOf(viewport - peek, least)
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
+
+    /** Offset at which the end of the first page stands where a page of the viewport ends at rest. */
+    val firstPageRest: Int
+        get() = (content.getChildAt(0).height + peek - height).coerceAtLeast(0)
 
     /** No minimal scroll to the focused view: [requestChildFocus] picks the offset. */
     override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect): Int = 0
@@ -86,8 +96,18 @@ class PagedScrollView(context: Context, attrs: AttributeSet?) : NestedScrollView
     private fun offsetFor(focused: View): Int {
         val sections = content.getChildAt(1)
         var view = focused
-        while (view.parent !== sections) view = view.parent as? View ?: return 0
+        while (view.parent !== sections) {
+            if (view.parent === content) return firstPageOffset(focused)
+            view = view.parent as? View ?: return 0
+        }
         return sectionOffset(sections, view)
+    }
+
+    private fun firstPageOffset(focused: View): Int {
+        val bounds = Rect(0, 0, focused.width, focused.height)
+        content.offsetDescendantRectToMyCoords(focused, bounds)
+        val margin = resources.getDimensionPixelSize(R.dimen.screen_margin_v)
+        return if (bounds.bottom + margin <= height) 0 else firstPageRest
     }
 
     private fun sectionOffset(sections: View, section: View): Int {
