@@ -25,13 +25,21 @@ class OauthRepository(
     /**
      * POST api/oauth2/device?grant_type=device_code&client_id=android&client_secret=<secret>
      * Returns a DeviceCode for the activation screen.
+     * A status other than 2xx or an answer without code or user_code throws.
      */
     suspend fun getDeviceCode(): DeviceCode {
-        return client.post("${ApiClient.BASE_URL}/api/oauth2/device") {
+        val response = client.post("$baseUrl/api/oauth2/device") {
             parameter("grant_type", "device_code")
             parameter("client_id", CLIENT_ID)
             parameter("client_secret", BuildConfig.OAUTH_CLIENT_SECRET)
-        }.body()
+        }
+        val status = response.status.value
+        if (status !in 200..299) throw IOException("device code request failed: HTTP $status")
+        val deviceCode = response.body<DeviceCode>()
+        if (deviceCode.code.isBlank() || deviceCode.user_code.isBlank()) {
+            throw IOException("device code answer has no code")
+        }
+        return deviceCode
     }
 
     /**
@@ -43,7 +51,7 @@ class OauthRepository(
         username: String,
         timestamp: Long
     ): Token {
-        return client.post("${ApiClient.BASE_URL}/api/oauth2/device") {
+        return client.post("$baseUrl/api/oauth2/device") {
             parameter("grant_type", "device_token")
             parameter("client_id", CLIENT_ID)
             parameter("client_secret", BuildConfig.OAUTH_CLIENT_SECRET)

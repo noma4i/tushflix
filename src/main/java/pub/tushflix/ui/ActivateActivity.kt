@@ -15,6 +15,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withStarted
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -30,6 +32,8 @@ import pub.tushflix.tvhome.HomeChannelsWorker
 /**
  * Activation screen (singleTop). Device code flow: show URL + user_code,
  * poll for the token, save tokens, notify the device, open RootActivity.
+ * A code that ended is replaced by the next one; the error state is only for
+ * a failed request for a code.
  * The API verification_uri is preferred; the fixed kino.pub/device URL is
  * only a fallback.
  */
@@ -37,6 +41,7 @@ class ActivateActivity : TushflixActivity() {
 
     private lateinit var binding: ActivityActivateBinding
     private var countdown: Job? = null
+    private var activation: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,6 +51,11 @@ class ActivateActivity : TushflixActivity() {
         startActivation()
     }
 
+    /**
+     * Starts the only activation loop (a running one is cancelled): request a code, show it, poll it
+     * to its end, repeat. The 2nd and later requests wait until the screen is at least STARTED.
+     * A failed request for a code ends the loop with the error state.
+     */
     private fun startActivation() {
         val app = application as TushflixApp
         countdown?.cancel()
@@ -56,19 +66,25 @@ class ActivateActivity : TushflixActivity() {
         binding.retryButton.visibility = View.GONE
         binding.statusText.text = getString(R.string.loading)
 
-        lifecycleScope.launch {
-            try {
-                val deviceCode = app.authRepository.getDeviceCode()
+        activation?.cancel()
+        activation = lifecycleScope.launch {
+            var token: Token? = null
+            var firstRound = true
+            while (token == null) {
+                if (!firstRound) lifecycle.withStarted {}
+                firstRound = false
+                val deviceCode = try {
+                    app.authRepository.getDeviceCode()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    showError()
+                    return@launch
+                }
                 showCode(deviceCode)
-                val token = app.authRepository.pollForToken(
-                    deviceCode = deviceCode.code,
-                    username = "",
-                    interval = deviceCode.interval,
-                )
-                onActivated(app, token)
-            } catch (_: Exception) {
-                showError()
+                token = app.authRepository.pollForToken(deviceCode, username = "")
             }
+            onActivated(app, token)
         }
     }
 
@@ -157,11 +173,15 @@ class ActivateActivity : TushflixActivity() {
         finish()
     }
 
+    /** No code, instruction or countdown; the focused retry button repeats on the first OK press. */
     private fun showError() {
         countdown?.cancel()
+        binding.codeRow.removeAllViews()
+        binding.instructionText.text = ""
         binding.expiresText.text = ""
         binding.progressBar.visibility = View.GONE
         binding.retryButton.visibility = View.VISIBLE
+        binding.retryButton.requestFocus()
         binding.statusText.text = getString(R.string.error_server)
     }
 

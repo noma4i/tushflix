@@ -25,7 +25,7 @@ enum class SessionState {
 
 /**
  * OAuth2 device flow + token persistence + session renewal.
- *  - poll every (interval + 3) s until the 600 s window ends
+ *  - poll every (interval + 3) s while the device code lives (expires_in, at least 30 s)
  *  - token expiry stored as now + expires_in - 60 s
  *  - [ensureSession] is the one owner of renewal: one refresh at a time, rotated tokens saved,
  *    tokens cleared only when the server rejects the refresh token
@@ -36,6 +36,7 @@ class AuthRepository(
     private val tokens: TokenStorage,
     private val oauthRepo: OauthRepository,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val pause: suspend (Long) -> Unit = { delay(it) },
 ) {
 
     companion object {
@@ -45,7 +46,7 @@ class AuthRepository(
         private const val KEY_DEVICE_ID = "device_id"
 
         private const val POLL_OFFSET_MS = 3_000L
-        private const val MAX_ACTIVATION_MS = 600_000L
+        private const val MIN_CODE_LIFETIME_S = 30
         private const val EXPIRY_BUFFER_MS = 60_000L
         private const val REUSE_WINDOW_MS = 4_000L
         private const val REFRESH_TIMEOUT_MS = 15_000L
@@ -62,24 +63,28 @@ class AuthRepository(
     suspend fun getDeviceCode(): DeviceCode = oauthRepo.getDeviceCode()
 
     /**
-     * Poll until the user activates on the website or the window ends.
-     * Server errors keep the loop running until the deadline.
+     * Poll until the user activates on the website or the code ends: its `expires_in`, at least 30 s.
+     * Returns null when the code ended without a login. Server errors keep the loop running;
+     * cancellation is thrown.
      */
-    suspend fun pollForToken(deviceCode: String, username: String, interval: Int): Token {
-        val deadline = clock() + MAX_ACTIVATION_MS
+    suspend fun pollForToken(code: DeviceCode, username: String): Token? {
+        val deadline = clock() + maxOf(code.expires_in, MIN_CODE_LIFETIME_S) * 1000L
+        val step = code.interval * 1000L + POLL_OFFSET_MS
         while (clock() < deadline) {
             val response = try {
-                oauthRepo.getDeviceToken(deviceCode, username, clock())
+                oauthRepo.getDeviceToken(code.code, username, clock())
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
-                delay(interval * 1000L + POLL_OFFSET_MS)
-                continue
+                null
             }
-            if (response.access_token != null && response.refresh_token != null) {
+            if (response?.access_token != null && response.refresh_token != null) {
                 return response
             }
-            delay(interval * 1000L + POLL_OFFSET_MS)
+            // The last pause ends with the code, so the next code is not late.
+            pause(minOf(step, deadline - clock()))
         }
-        throw ActivationTimeoutException("Activation timed out after ${MAX_ACTIVATION_MS / 1000} s")
+        return null
     }
 
     fun saveTokens(token: Token, deviceId: Int) {
@@ -153,5 +158,3 @@ class AuthRepository(
         }
     }
 }
-
-class ActivationTimeoutException(message: String) : RuntimeException(message)
