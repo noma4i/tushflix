@@ -47,3 +47,14 @@ mask() {
     WRANGLER_SEND_METRICS=false npx --no-install wrangler deploy 2>&1
 ) | mask || fail 'deploy failed'
 printf 'site deployed with version %s\n' "$version"
+
+# IndexNow tells the search engines which pages to read again. The key file is named by the key.
+indexnow() {
+  local key body
+  key="$(basename remote/public/????????????????????????????????.txt .txt)"
+  body="$(sed -n 's|.*<loc>\(.*\)</loc>.*|\1|p' remote/public/sitemap.xml |
+    jq -cRn --arg key "$key" '[inputs] as $urls | {host: ($urls[0] | split("/")[2]), key: $key, urlList: $urls}')" &&
+    curl -fsS --max-time 10 -H 'Content-Type: application/json; charset=utf-8' \
+      --data "$body" https://api.indexnow.org/indexnow > /dev/null 2>&1
+}
+indexnow || printf 'site: IndexNow did not accept the addresses\n'

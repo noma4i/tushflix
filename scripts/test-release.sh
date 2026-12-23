@@ -71,7 +71,16 @@ cp public/index.html "$STATE/live.html"
 EOF
 stub "$BIN/curl" <<'EOF'
 #!/usr/bin/env bash
-cat "$STATE/live.html" 2> /dev/null
+case "$*" in
+  *api.indexnow.org*)
+    echo indexnow >> "$STATE/log"
+    while [ "$#" -gt 1 ]; do
+      [ "$1" != --data ] || printf '%s' "$2" > "$STATE/indexnow.json"
+      shift
+    done
+    [ ! -e "$STATE/indexnow-refused" ] || exit 22 ;;
+  *) cat "$STATE/live.html" 2> /dev/null ;;
+esac
 EOF
 stub "$BIN/sleep" <<'EOF'
 #!/usr/bin/env bash
@@ -88,6 +97,7 @@ new_repo() {
   sed -e 's|releases/download/[0-9.]*/tushflix-[0-9.]*\.apk|releases/download/1.1.1/tushflix-1.1.1.apk|' \
     -e 's|<span class="version">[0-9.]*</span>|<span class="version">1.1.1</span>|' \
     "$source_root/remote/public/index.html" > "$repo/remote/public/index.html"
+  cp "$source_root"/remote/public/{sitemap.xml,????????????????????????????????.txt} "$repo/remote/public/"
   printf '        versionCode = 10101\n        versionName = "1.1.1"\n' > "$repo/build.gradle.kts"
   printf '# Changelog\n\n## Unreleased\n\n- New thing.\n\n## 1.1.1 - 2026-01-01\n\n- Old thing.\n' > "$repo/CHANGELOG.md"
   stub "$repo/gradlew" <<'EOF'
@@ -223,5 +233,29 @@ echo true > "$STATE/release-1.2.0/draft"
 ! run site || die 'site: draft release accepted'
 says 'no published GitHub release' && [ ! -s "$STATE/log" ] || die 'site: draft release'
 ok 'site refuses a dirty remote/ and an unpublished version'
+
+echo false > "$STATE/release-1.2.0/draft"
+: > "$STATE/log"
+run site || die 'site: deploy'
+[ "$(logged indexnow)" = 1 ] || die 'indexnow: not posted once'
+jq -e --rawfile sitemap "$repo/remote/public/sitemap.xml" '
+  .host == "tushflix.noma4i.com" and (.key | test("^[0-9a-f]{32}$"))
+  and (.urlList | length) == 6 and all(.urlList[]; . as $url | $sitemap | contains("<loc>" + $url + "</loc>"))' \
+  "$STATE/indexnow.json" > /dev/null || die "indexnow body: $(cat "$STATE/indexnow.json")"
+[ "$(cat "$repo/remote/public/$(jq -r .key "$STATE/indexnow.json").txt")" = "$(jq -r .key "$STATE/indexnow.json")" ] || die 'indexnow: key file'
+ok 'a good deploy posts the addresses once'
+
+: > "$STATE/log"
+: > "$STATE/deploy-fails"
+! run site || die 'site: failed deploy accepted'
+[ "$(logged indexnow)" = 0 ] || die 'indexnow: posted after a failed deploy'
+unlink "$STATE/deploy-fails"
+ok 'a failed deploy posts nothing'
+
+: > "$STATE/log"
+: > "$STATE/indexnow-refused"
+run site || die 'indexnow: a refused post failed the deploy'
+[ "$(logged indexnow)" = 1 ] && says 'IndexNow did not accept' || die 'indexnow: refusal not reported'
+ok 'a refused post leaves exit code 0'
 
 printf 'passed %s\n' "$passed"

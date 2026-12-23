@@ -97,6 +97,22 @@ h1 { margin: 0; }
 .repo { position: absolute; top: 0.25rem; right: 0.75rem; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0.75rem; font-size: 0.875rem; }
 .stars:not([hidden]) { display: inline-flex; align-items: center; gap: 0.3rem; }
 
+/* The top padding keeps the links below the corner link at every width. */
+.menu { display: flex; flex-wrap: wrap; column-gap: 1.5rem; padding-top: 3rem; font-size: 1rem; }
+.menu a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.menu a, .trail a { color: var(--muted); text-decoration: none; }
+.menu a:hover, .trail a:hover { color: var(--text); }
+.menu a[aria-current="page"], .trail li:last-child { color: var(--cream); }
+
+.trail { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1.25rem 0; padding: 0; list-style: none; color: var(--muted); font-size: 0.95rem; }
+.trail li + li::before { content: ">"; margin-right: 0.5rem; color: var(--muted); }
+
+.page h1 { margin-bottom: 0.75rem; color: var(--cream); font-size: clamp(2rem, 5vw, 3rem); }
+.page section.wrap { padding-top: 2.5rem; }
+.page .faq { margin-bottom: 4rem; }
+/* A point of an inner page is an h2 that looks like the h3 of the home page. */
+.faq h2, .feature h2 { margin-bottom: 0.75rem; color: var(--text); font-size: 1.4rem; }
+
 .tv {
   padding: 0.5rem 0.5rem 1rem;
   background: var(--panel);
@@ -157,8 +173,8 @@ footer a { display: inline-block; padding-block: 0.25rem; }
 }
 
 @media (min-width: 62rem) {
-  /* Columns start at the top, so nothing jumps when the prompt opens. The top padding clears the corner link. */
-  .hero { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; padding-top: 4rem; }
+  /* Columns start at the top, so nothing jumps when the prompt opens. */
+  .hero { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; }
   .feature { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 3rem; }
   .feature:nth-of-type(even) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
   .feature:nth-of-type(even) .feature-text { order: 2; }
