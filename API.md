@@ -139,7 +139,7 @@
 | Метод | Путь | Параметры | Ответ |
 | --- | --- | --- | --- |
 | GET | `watching/{type}` | `subscribed` (int). Старое приложение: `movies` и `serials`, `subscribed=1` | `WatchingList` [v5.b0] |
-| GET | `watching/marktime` | `id`, `video`, `time` (фильм) или `id`, `season`, `video`, `time` (сериал). `time` в секундах | `WatchState` [v5.x0] |
+| GET | `watching/marktime` | `id`, `video`, `time` (фильм) или `id`, `season`, `video`, `time` (сериал). `time` в секундах | `WatchState` [v5.x0]. Тело `null` при HTTP 200 = сервер ничего не сохранил (начало фильма, точная граница неизвестна), это не ошибка сети или входа |
 | GET | `watching/toggle` | `id` + опционально `season`, `video`, `status`. Старое приложение отправляет `status=1` (просмотрено) и `-1` | `WatchState` [v5.x0] |
 | GET | `watching/togglewatchlist` | `id` | `WatchlistState` [v5.y0] |
 | GET | `history` | `page` | `HistoryResponse` (раздел 5.3) |
