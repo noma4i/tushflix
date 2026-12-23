@@ -24,6 +24,7 @@ import pub.tushflix.data.isStale
 import pub.tushflix.model.Episode
 import pub.tushflix.net.Network
 import pub.tushflix.player.bestFileUrls
+import pub.tushflix.player.defaultStreamType
 import pub.tushflix.player.selectStreamUrl
 import pub.tushflix.ui.resumePositionMs
 import java.io.IOException
@@ -56,7 +57,9 @@ internal fun warmTarget(itemId: Int?, media: Episode?, fetchedAt: Long?, now: Lo
     val url = selectStreamUrl(urls) ?: return null
     // The rule of the player start: no remembered position exists before the player is open.
     val positionMs = resumePositionMs(null, media?.watching?.time, media?.duration) ?: 0L
-    return WarmTarget("$itemId/${media?.id}@$positionMs", url, positionMs)
+    // The reserve is another target: a warm-up of the main stream does not cover it (spec M1.1i).
+    val stream = if (defaultStreamType(urls) == "hls") "/hls" else ""
+    return WarmTarget("$itemId/${media?.id}@$positionMs$stream", url, positionMs)
 }
 
 /** What the runner does with its job after an offered target. */
@@ -205,7 +208,7 @@ private fun Response.playlistText(): String {
 }
 
 /** Reads a successful response on the OkHttp thread; cancelling also stops the read. */
-private suspend fun <T> Call.Factory.get(
+internal suspend fun <T> Call.Factory.get(
     url: String,
     timeoutSeconds: Long,
     read: (Response) -> T,

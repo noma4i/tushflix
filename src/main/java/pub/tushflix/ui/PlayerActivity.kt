@@ -269,10 +269,21 @@ class PlayerActivity : TushflixActivity() {
                 }
             }
             onPlaybackComplete = ::playNextEpisode
+            onReserveStream = ::tellReserveStream
             initialize()
         }
         binding.playerView.player = player?.getPlayer()
         setUpPills()
+    }
+
+    /** The item id already told about its reserve stream on this screen. */
+    private var reserveToldFor: Int? = null
+
+    /** Spec M1.1i: one message per film or series and player screen. */
+    private fun tellReserveStream(item: TushflixPlayer.PlaybackItem) {
+        if (item.itemId == reserveToldFor) return
+        reserveToldFor = item.itemId
+        Toast.makeText(applicationContext, R.string.player_reserve_stream, Toast.LENGTH_LONG).show()
     }
 
     /** Starts the source named by the intent: channel stream, trailer or stored item. */

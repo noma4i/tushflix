@@ -7,8 +7,11 @@ import java.util.Locale
 /** The URLs of the file the player starts: the best one, by the largest height. */
 internal fun bestFileUrls(media: Episode?): StreamUrls? = media?.files?.maxByOrNull { it.height ?: 0 }?.urls
 
-/** The URL by streaming type: default hls4, fallback hls; hls2; http. Shared by the player and the warm-up. */
-internal fun selectStreamUrl(streamUrls: StreamUrls, type: String = "hls4"): String? {
+/**
+ * The URL by streaming type: default hls4, fallback hls; hls2; http. Shared by the player and the warm-up.
+ * The default type is hls while the reserve is remembered (spec M1.1i).
+ */
+internal fun selectStreamUrl(streamUrls: StreamUrls, type: String = defaultStreamType(streamUrls)): String? {
     fun String?.nonEmpty(): String? = this?.takeIf { it.isNotEmpty() }
     return when (type.lowercase(Locale.US)) {
         "hls4" -> streamUrls.hls4.nonEmpty() ?: streamUrls.hls.nonEmpty()

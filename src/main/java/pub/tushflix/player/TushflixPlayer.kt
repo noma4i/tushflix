@@ -1,8 +1,10 @@
 package pub.tushflix.player
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -13,6 +15,9 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.source.LoadEventInfo
+import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
@@ -25,11 +30,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import pub.tushflix.TushflixApp
 import pub.tushflix.api.ApiClient
 import pub.tushflix.data.DblayerStore
 import pub.tushflix.data.WATCH_STATE_KEYS
 import pub.tushflix.media.MediaLayerSetup
+import pub.tushflix.media.get
 import pub.tushflix.media.isProxyUrl
 import pub.tushflix.model.StreamUrls
 import pub.tushflix.net.Network
@@ -75,6 +82,7 @@ class TushflixPlayer(
         private const val TARGET_BUFFER_BYTES = 64 * 1024 * 1024
         // Above every variant, so an unmeasured network starts at the best quality (spec M1.1d).
         private const val INITIAL_BITRATE_ESTIMATE = 100_000_000L
+        private const val MAX_RESERVE_PLAYLIST_BYTES = 1024L * 1024L
 
         private var processBandwidthMeter: DefaultBandwidthMeter? = null
 
@@ -98,6 +106,25 @@ class TushflixPlayer(
     var onStateChange: ((State) -> Unit)? = null
     var onError: ((Exception) -> Unit)? = null
     var onPlaybackComplete: (() -> Unit)? = null
+    /** The media plays the reserve stream (spec M1.1i); may come more than once for one media. */
+    var onReserveStream: ((PlaybackItem) -> Unit)? = null
+
+    /** The start of the media in the player while it can still move to its other stream. */
+    private class StartWatch(
+        val start: StreamStart,
+        val masterUrl: String,
+        val otherUrl: String,
+        /** The start plays the remembered reserve, [otherUrl] is the main stream. */
+        val backToMain: Boolean,
+        val startPositionMs: Long,
+        val item: PlaybackItem,
+    ) {
+        var timer: Job? = null
+        var question: Job? = null
+    }
+
+    private var startWatch: StartWatch? = null
+    private var movedStream = false
 
     private var player: ExoPlayer? = null
     // Main: every ExoPlayer access runs on the application thread. REST and DB work switch with withContext(IO).
@@ -162,6 +189,7 @@ class TushflixPlayer(
             .build()
 
         player?.addListener(this)
+        player?.addAnalyticsListener(masterLoads)
         onStateChange?.invoke(State.IDLE)
     }
 
@@ -186,7 +214,7 @@ class TushflixPlayer(
         onStateChange?.invoke(State.ERROR)
     }
 
-    fun play(metadata: PlaybackItem, streamUrls: StreamUrls, preferredType: String = "hls4", startPositionMs: Long? = null, playWhenReady: Boolean = true) {
+    fun play(metadata: PlaybackItem, streamUrls: StreamUrls, preferredType: String = defaultStreamType(streamUrls), startPositionMs: Long? = null, playWhenReady: Boolean = true) {
         val url = selectStreamUrl(streamUrls, preferredType)
         if (url == null) {
             onError?.invoke(IllegalStateException("No available stream URLs for type $preferredType"))
@@ -197,6 +225,7 @@ class TushflixPlayer(
         onStateChange?.invoke(State.LOADING)
         // Spec M3.10: a film start is a moment of the cache limits; the start does not wait for it.
         (context.applicationContext as TushflixApp).cacheKeeper.trigger()
+        cancelReserve()
         playJob?.cancel()
         playJob = scope.launch {
             val resolved = try {
@@ -213,15 +242,130 @@ class TushflixPlayer(
             // Named only with its media in the player, so no report pairs these ids with another position.
             currentItem = metadata
             lastReportedPosition = 0L
+            movedStream = false
             player?.setMediaItem(MediaItem.fromUri(resolved), startPositionFor(startPositionMs))
             player?.prepare()
             player?.playWhenReady = playWhenReady
             startReporting()
+            val main = mainUrl(streamUrls, url)
+            (main ?: reserveUrl(streamUrls, url))?.let {
+                watchStart(resolved, it, main != null, startPositionFor(startPositionMs), metadata)
+            }
+            if (main != null) onReserveStream?.invoke(metadata)
         }
+    }
+
+    // --- Reserve stream (spec M1.1i) ---
+
+    /** The master playlist is the manifest load of the URL the player was given. */
+    private val masterLoads = object : AnalyticsListener {
+        override fun onLoadCompleted(
+            eventTime: AnalyticsListener.EventTime,
+            loadEventInfo: LoadEventInfo,
+            mediaLoadData: MediaLoadData,
+        ) {
+            masterWatch(loadEventInfo, mediaLoadData)?.start?.masterLoaded()
+        }
+
+        // wasCanceled marks a fatal error here, so it is a failed load too.
+        override fun onLoadError(
+            eventTime: AnalyticsListener.EventTime,
+            loadEventInfo: LoadEventInfo,
+            mediaLoadData: MediaLoadData,
+            error: java.io.IOException,
+            wasCanceled: Boolean,
+        ) {
+            val watch = masterWatch(loadEventInfo, mediaLoadData) ?: return
+            watch.start.masterFailed()
+            askReserve(watch)
+        }
+    }
+
+    private fun masterWatch(load: LoadEventInfo, data: MediaLoadData): StartWatch? = startWatch?.takeIf {
+        data.dataType == C.DATA_TYPE_MANIFEST && load.dataSpec.uri.toString() == it.masterUrl
+    }
+
+    private fun watchStart(
+        masterUrl: String,
+        otherUrl: String,
+        backToMain: Boolean,
+        startPositionMs: Long,
+        item: PlaybackItem,
+    ) {
+        val start = StreamStart(SystemClock::elapsedRealtime, reserveMemory)
+        val watch = StartWatch(start, masterUrl, otherUrl, backToMain, startPositionMs, item)
+        startWatch = watch
+        watch.timer = scope.launch {
+            delay(start.msToAsk())
+            askReserve(watch)
+        }
+    }
+
+    /** The master is late or failed: a start on hls4 asks the reserve, a start on the reserve goes back. */
+    private fun askReserve(watch: StartWatch) {
+        if (watch.backToMain) {
+            if (watch.start.giveUpReserve()) watch.question = scope.launch { moveToMain(watch) }
+            return
+        }
+        if (!watch.start.ask()) return
+        watch.question = scope.launch {
+            val route = reserveRoute(watch.otherUrl)
+            if (watch.start.answered(route != null) && route != null) {
+                android.util.Log.i(TAG, "main stream does not answer, reserve stream starts")
+                moveStream(watch, route)
+                onReserveStream?.invoke(watch.item)
+            }
+        }
+    }
+
+    private suspend fun moveToMain(watch: StartWatch) {
+        val route = try {
+            withContext(Dispatchers.IO) { MediaLayerSetup.streamUrl(watch.otherUrl) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w(TAG, "main stream route failed: ${e.javaClass.simpleName}")
+            return
+        }
+        android.util.Log.i(TAG, "reserve stream does not answer, main stream starts")
+        moveStream(watch, route)
+    }
+
+    /** The proxy route of the reserve when it sends a playlist within the limit, else null. */
+    private suspend fun reserveRoute(url: String): String? = try {
+        withTimeoutOrNull(RESERVE_ANSWER_LIMIT_MS) {
+            val route = withContext(Dispatchers.IO) { MediaLayerSetup.streamUrl(url) }
+            val isPlaylist = Network.client.get(route, RESERVE_ANSWER_LIMIT_MS / 1000) {
+                it.peekBody(MAX_RESERVE_PLAYLIST_BYTES).string().startsWith("#EXTM3U")
+            }
+            route.takeIf { isPlaylist }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // The class only: messages can carry stream URLs with tokens.
+        android.util.Log.w(TAG, "reserve stream does not answer: ${e.javaClass.simpleName}")
+        null
+    }
+
+    /** The same media from the other server: same position, play or pause state and report ids. */
+    private fun moveStream(watch: StartWatch, route: String) {
+        val exo = player ?: return
+        val positionMs = exo.currentPosition.takeIf { it > 0 } ?: watch.startPositionMs
+        movedStream = true
+        exo.setMediaItem(MediaItem.fromUri(route), positionMs)
+        exo.prepare()
+    }
+
+    private fun cancelReserve() {
+        startWatch?.timer?.cancel()
+        startWatch?.question?.cancel()
+        startWatch = null
     }
 
     /** Drops the ended media before the next one: nothing more is reported for it and its position is gone. */
     fun unload() {
+        cancelReserve()
         playJob?.cancel()
         playJob = null
         reportingJob?.cancel()
@@ -262,12 +406,14 @@ class TushflixPlayer(
         // The position is read on main before the player is released. The scope stays alive so the
         // final report can finish; it holds no resources after its jobs end.
         savePositionToServer()
+        cancelReserve()
         playJob?.cancel()
         playJob = null
         reportingJob?.cancel()
         reportingJob = null
         player?.release()
         player = null
+        onReserveStream = null
         onStateChange = null
         onError = null
         onPlaybackComplete = null
@@ -295,7 +441,10 @@ class TushflixPlayer(
 
     private fun savePositionToServer() {
         val metadata = currentItem ?: return
-        player?.let { reportProgress(metadata, it.currentPosition) }
+        val positionMs = player?.currentPosition ?: return
+        // A changed stream has no position of its own before it plays: 0 would erase the server mark.
+        if (movedStream && positionMs <= 0L) return
+        reportProgress(metadata, positionMs)
     }
 
     private fun reportProgress(metadata: PlaybackItem, positionMs: Long) {
