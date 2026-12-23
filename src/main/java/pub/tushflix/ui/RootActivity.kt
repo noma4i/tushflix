@@ -148,7 +148,7 @@ class RootActivity : TushflixActivity() {
             heroRequest = backdrop.load(url) {
                 placeholder(backdrop.drawable)
                 crossfade(BACKDROP_FADE_MS)
-                size(1920, 1080)
+                size(ImageSizes.backdropSize(this@RootActivity))
             }
         }
         heroBlock.animate().alpha(0f).setDuration(TEXT_FADE_MS).withEndAction {

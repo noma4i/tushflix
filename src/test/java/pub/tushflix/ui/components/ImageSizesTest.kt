@@ -48,6 +48,22 @@ class ImageSizesTest {
     }
 
     @Test
+    fun aDeviceIsWeakByAndroidVersionLowRamFlagOrMemory() {
+        class Device(val sdk: Int, val lowRam: Boolean, val totalMb: Long, val weak: Boolean)
+        listOf(
+            Device(28, false, 2900, true),
+            Device(29, false, 2900, false),
+            Device(31, true, 2900, true),
+            Device(31, false, 1535, true),
+            Device(31, false, 1536, false),
+            // BRAVIA.
+            Device(31, false, 2900, false),
+        ).forEach {
+            assertEquals("${it.sdk} ${it.lowRam} ${it.totalMb}", it.weak, weakDevice(it.sdk, it.lowRam, it.totalMb))
+        }
+    }
+
+    @Test
     fun focusLoadsAfterTheDelay() = runBlocking {
         val loaded = mutableListOf<String>()
         val delayed = FocusDelay<String>(CoroutineScope(Dispatchers.Default), 200, {}, { loaded += it })

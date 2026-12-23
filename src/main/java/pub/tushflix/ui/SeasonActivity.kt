@@ -117,7 +117,7 @@ class SeasonActivity : TushflixActivity() {
         findViewById<TextView>(R.id.screen_title).text = splitTitle(item.title).first
         val backdrop = ImageSizes.backdrop(item.posters)
         if (backdrop != null) findViewById<ImageView>(R.id.season_backdrop).load(backdrop) {
-            size(1920, 1080)
+            size(ImageSizes.backdropSize(this@SeasonActivity))
             crossfade(BACKDROP_FADE_MS)
         }
         if (seasons.isEmpty()) {

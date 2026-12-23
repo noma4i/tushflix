@@ -643,7 +643,7 @@ class InfoActivity : TushflixActivity() {
             shownBackdropUrl = backdropUrl
             binding.infoBackdrop.load(backdropUrl) {
                 crossfade(400)
-                size(1920, 1080)
+                size(ImageSizes.backdropSize(this@InfoActivity))
             }
         }
         trailerButton.visibility =
