@@ -141,7 +141,7 @@ dependencies {
     // MediaLayer: owner media library for images and video streaming.
     // minSdk 33 vs target TV API 31: owner chose force install 2026-12-19
     // (tools:overrideLibrary in AndroidManifest.xml). Runtime risk accepted.
-    implementation("com.noma4i:medialayer:3.80.1")
+    implementation("com.noma4i:medialayer:3.80.2")
 
     // DBlayer: owner local storage library (SQLite, live rows, local-first).
     // Local storage works from API 23; only its uploads, unused here, need API 33.
