@@ -59,7 +59,6 @@ class FilterGenresTest {
             HiddenSwitch.EROTIC to all.copy(second = genres - 21),
             HiddenSwitch.SHORTS to all.copy(second = genres - 26),
             HiddenSwitch.CARTOONS to all,
-            HiddenSwitch.LOW_RATING to all,
             HiddenSwitch.CHINA to all.copy(third = countries - 6 - 17 - 68),
             HiddenSwitch.INDIA to all.copy(third = countries - 38),
             HiddenSwitch.USSR to all.copy(third = countries - 3),

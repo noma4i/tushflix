@@ -12,6 +12,7 @@ import pub.tushflix.ui.CatalogSource
 import pub.tushflix.ui.ListNotifier
 import pub.tushflix.ui.ProjectionApplier
 import pub.tushflix.ui.deliverFilms
+import pub.tushflix.ui.hiddenValueText
 
 class HiddenContentTest {
 
@@ -22,6 +23,23 @@ class HiddenContentTest {
     private fun type(type: String) = Item(type = type)
 
     private fun rated(kp: Double?, imdb: Double?) = Item(kinopoiskRating = kp, imdbRating = imdb)
+
+    private fun made(year: Int?) = Item(year = year)
+
+    /** Items that a choice hides, and near misses that it keeps. */
+    private class Choice(val content: HiddenContent, val hidden: List<Item>, val kept: List<Item>)
+
+    private val choices = listOf(
+        Choice(
+            HiddenContent(belowRating = 6),
+            listOf(rated(5.9, null), rated(null, 5.9), rated(5.9, 0.0), rated(5.0, 5.9)),
+            listOf(
+                rated(6.0, null), rated(5.0, 6.1), rated(0.0, 0.0), rated(null, null), rated(-1.0, null), Item(),
+            ),
+        ),
+        Choice(HiddenContent(beforeYear = 2000), listOf(made(1999)), listOf(made(2000), made(0), made(null))),
+        Choice(HiddenContent(), emptyList(), listOf(rated(1.0, 1.0), made(1900))),
+    )
 
     /** Items that a switch hides, and near misses that it keeps. */
     private class Rule(val switch: HiddenSwitch, val hidden: List<Item>, val kept: List<Item>)
@@ -60,11 +78,6 @@ class HiddenContentTest {
         Rule(HiddenSwitch.TV_SHOWS, listOf(type("tvshow")), listOf(type("serial")) + noType),
         Rule(HiddenSwitch.CONCERTS, listOf(type("concert")), listOf(type("movie")) + noType),
         genre(HiddenSwitch.SHORTS, 26),
-        Rule(
-            HiddenSwitch.LOW_RATING,
-            listOf(rated(4.9, null), rated(null, 4.9), rated(4.9, 0.0), rated(3.0, 4.9)),
-            listOf(rated(0.0, 6.1), rated(4.0, 5.0), rated(0.0, 0.0), rated(null, null), rated(-1.0, null)),
-        ),
     )
 
     @Test
@@ -76,6 +89,10 @@ class HiddenContentTest {
             rule.kept.forEach { assertFalse("${rule.switch} keeps $it", content.hides(it)) }
         }
         assertFalse(HiddenContent().hides(genres(25)))
+        choices.forEach { choice ->
+            choice.hidden.forEach { assertTrue("${choice.content} hides $it", choice.content.hides(it)) }
+            choice.kept.forEach { assertFalse("${choice.content} keeps $it", choice.content.hides(it)) }
+        }
     }
 
     @Test
@@ -91,29 +108,58 @@ class HiddenContentTest {
             listOf(CatalogSource(type = "movie"), CatalogSource(type = "serial"), CatalogSource(type = "", genre = "23"))
         // Each switch alone: its own sources and no other one.
         HiddenSwitch.entries.forEach { switch ->
-            val content = HiddenContent(setOf(switch))
+            val content = HiddenContent(setOf(switch), belowRating = 9, beforeYear = 2020)
             val expected = cases.firstOrNull { it.first == switch }?.second.orEmpty()
             assertEquals(switch.name, expected, all.filter(content::hidesSource))
         }
-        assertEquals(emptyList<CatalogSource>(), all.filter(HiddenContent()::hidesSource))
+        assertEquals(
+            emptyList<CatalogSource>(),
+            all.filter(HiddenContent(belowRating = 9, beforeYear = 2020)::hidesSource),
+        )
     }
 
     private var stored: Set<String>? = null
     private var hideAnime = false
+    private val numbers = mutableMapOf<String, Int>()
 
-    private fun store() = HiddenContentStore({ stored }, { hideAnime }, { stored = it })
+    private fun store() = HiddenContentStore(
+        { stored },
+        { hideAnime },
+        { stored = it },
+        { numbers[it] ?: 0 },
+        { key, value -> numbers[key] = value },
+    )
 
     @Test
     fun storeDefaultsToNothingAndKeepsAChange() {
         assertEquals(HiddenContent(), store().shown.value)
         val first = store()
         first.set(HiddenSwitch.INDIA, true)
-        first.set(HiddenSwitch.LOW_RATING, true)
-        assertEquals(setOf("india", "low_rating"), stored)
-        assertEquals(setOf(HiddenSwitch.INDIA, HiddenSwitch.LOW_RATING), store().shown.value.on)
+        first.set(HiddenSwitch.HORROR, true)
+        first.setBelowRating(6)
+        first.setBeforeYear(2000)
+        assertEquals(setOf("india", "horror"), stored)
+        assertEquals(mapOf("hidden_below_rating" to 6, "hidden_before_year" to 2000), numbers)
+        assertEquals(HiddenContent(setOf(HiddenSwitch.INDIA, HiddenSwitch.HORROR), 6, 2000), store().shown.value)
         first.set(HiddenSwitch.INDIA, false)
-        assertEquals(setOf(HiddenSwitch.LOW_RATING), first.shown.value.on)
-        assertEquals(setOf("low_rating"), stored)
+        assertEquals(HiddenContent(setOf(HiddenSwitch.HORROR), 6, 2000), first.shown.value)
+        assertEquals(setOf("horror"), stored)
+        numbers["hidden_below_rating"] = 10
+        numbers["hidden_before_year"] = 1999
+        assertEquals(HiddenContent(setOf(HiddenSwitch.HORROR)), store().shown.value)
+    }
+
+    @Test
+    fun settingsValueNamesTheActiveParts() {
+        val cases = listOf(
+            HiddenContent() to "none",
+            HiddenContent(belowRating = 6) to "r6",
+            HiddenContent(beforeYear = 2000) to "y2000",
+            HiddenContent(setOf(HiddenSwitch.ANIME, HiddenSwitch.INDIA), 6, 2000) to "r6, y2000, india, anime",
+        )
+        cases.forEach { (content, expected) ->
+            assertEquals(expected, hiddenValueText(content, { "r$it" }, { "y$it" }, { it.id }, "none"))
+        }
     }
 
     @Test
@@ -125,12 +171,19 @@ class HiddenContentTest {
         assertEquals(HiddenContent(), store().shown.value)
     }
 
-    /** A list of rows "id:genre" behind a real applier, as a screen holds it. */
+    /** A list of rows "id:genre" or "id:genre:rating:year" behind a real applier, as a screen holds it. */
     private class Screen {
         val decoded = mutableListOf<String>()
         private val rows = HiddenRows<String>({ it }) { row ->
             decoded += row
-            HiddenContent.matches(Item(genres = listOf(Genre(id = row.substringAfter(':').toInt()))))
+            val parts = row.split(':')
+            HiddenContent.facts(
+                Item(
+                    genres = listOf(Genre(id = parts[1].toInt())),
+                    kinopoiskRating = parts.getOrNull(2)?.toDouble(),
+                    year = parts.getOrNull(3)?.toInt(),
+                ),
+            )
         }
         val applier = ProjectionApplier<String, String>(
             object : ListNotifier {
@@ -196,6 +249,18 @@ class HiddenContentTest {
         screen.deliver(noAnime, 2, 1, emptyList(), first + "d:25")
         assertEquals(listOf("d:25"), screen.decoded)
         assertEquals(listOf("a:1", "c:1"), screen.applier.items)
+
+        // A change of a choice reads no filtered row again.
+        val rated = listOf("e:1:5.9:2020", "f:1:6.0:1999", "g:1:8.0:2000")
+        screen.deliver(noAnime, 3, 2, emptyList(), rated)
+        screen.decoded.clear()
+        screen.deliver(HiddenContent(belowRating = 6), 3, 2, emptyList(), rated)
+        assertEquals(listOf("f:1:6.0:1999", "g:1:8.0:2000"), screen.applier.items)
+        screen.deliver(HiddenContent(beforeYear = 2000), 3, 2, emptyList(), rated)
+        assertEquals(listOf("e:1:5.9:2020", "g:1:8.0:2000"), screen.applier.items)
+        screen.deliver(HiddenContent(belowRating = 9, beforeYear = 2000), 3, 2, emptyList(), rated)
+        assertTrue(screen.applier.items.isEmpty())
+        assertTrue(screen.decoded.isEmpty())
     }
 
     @Test
