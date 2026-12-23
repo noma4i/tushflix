@@ -43,14 +43,14 @@
                 android:contentDescription="@string/remote_qr_description"
                 android:scaleType="center" />
 
-            <!-- Size and place come from the code geometry. -->
+            <!-- Size and place come from the code geometry. The animation is set at the first
+                 opening; without saved state a recreated Home does not read it again (spec M4.2). -->
             <com.airbnb.lottie.LottieAnimationView
                 android:id="@+id/remote_overlay_can"
                 android:layout_width="0dp"
                 android:layout_height="0dp"
-                app:lottie_rawRes="@raw/tushflix_loading"
-                app:lottie_loop="true"
-                app:lottie_autoPlay="false" />
+                android:saveEnabled="false"
+                app:lottie_loop="true" />
         </FrameLayout>
 
         <!-- Spins in place of the code until it is drawn. -->

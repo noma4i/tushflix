@@ -63,6 +63,9 @@ internal class RemoteOverlay(
     /** Null until the open overlay sees a connection. */
     private var fewestPhones: Int? = null
 
+    /** The can animation is read at the first opening, not with Home (spec M4.2). */
+    private var canLoaded = false
+
     init {
         rail.onRemote = ::open
         button.setOnClickListener { askDisconnect() }
@@ -108,6 +111,10 @@ internal class RemoteOverlay(
         shownUrl = null
         hint.setText(R.string.remote_hint)
         largeQr.setImageDrawable(null)
+        if (!canLoaded) {
+            canLoaded = true
+            can.setAnimation(R.raw.tushflix_loading)
+        }
         updateOverlay(state)
         fade(overlay, true)
         largeFrame.requestFocus()
