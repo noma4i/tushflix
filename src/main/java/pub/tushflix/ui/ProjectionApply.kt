@@ -8,6 +8,7 @@ import com.noma4i.dblayer.ListEdit
 import com.noma4i.dblayer.ListProjection
 import com.noma4i.dblayer.models.ListEntry
 import pub.tushflix.data.FilmRows
+import pub.tushflix.model.Item
 
 /** What a screen list tells its widget after one step: the steps of RecyclerView.Adapter. */
 interface ListNotifier {
@@ -45,24 +46,33 @@ class ProjectionApplier<R : Any, T>(
     private val shown = mutableListOf<R>()
     private var revision: Long? = null
 
-    /** Applies one delivery. Returns false when it carries no list or repeats the revision shown. */
-    fun deliver(revision: Long?, base: Long?, edits: List<ListEdit<R>>, rows: List<R>): Boolean {
+    /**
+     * Applies one delivery, [map] makes the screen model of its rows. Returns false when it carries no
+     * list or repeats the revision shown.
+     */
+    fun deliver(
+        revision: Long?,
+        base: Long?,
+        edits: List<ListEdit<R>>,
+        rows: List<R>,
+        map: (R) -> T = this.map,
+    ): Boolean {
         val next = revision ?: return false
         if (next == this.revision) return false
         val continuous = base == null || base == this.revision
         this.revision = next
         if (continuous) {
             try {
-                edits.forEach(::apply)
+                edits.forEach { apply(it, map) }
             } catch (_: IndexOutOfBoundsException) {
                 // The edits did not fit the shown rows: the reconcile below closes the gap.
             }
         }
-        if (shown.map(key) != rows.map(key)) reconcile(rows)
+        if (shown.map(key) != rows.map(key)) reconcile(rows, map)
         return true
     }
 
-    private fun apply(edit: ListEdit<R>) {
+    private fun apply(edit: ListEdit<R>, map: (R) -> T) {
         when (edit) {
             is ListEdit.Insert -> {
                 shown.add(edit.index, edit.row)
@@ -89,7 +99,7 @@ class ProjectionApplier<R : Any, T>(
         }
     }
 
-    private fun reconcile(rows: List<R>) {
+    private fun reconcile(rows: List<R>, map: (R) -> T) {
         rows.forEachIndexed { index, row ->
             when {
                 index >= shown.size -> {
@@ -169,8 +179,12 @@ fun <T> ProjectionApplier<ListEntry, T>.deliverProjection(projection: ListProjec
     deliver(projection.revision, projection.base, projection.lastEdits, projection.rows)
 
 /** Applies one delivery of a list of films, see [pub.tushflix.data.LocalCatalog.filmStream]. */
-fun <R : Any, T> ProjectionApplier<R, T>.deliverFilms(films: FilmRows<R>): Boolean =
-    deliver(films.revision, films.base, films.edits, films.rows)
+fun <R : Any> ProjectionApplier<R, Item>.deliverFilms(films: FilmRows<R>): Boolean =
+    deliver(films.revision, films.base, films.edits, films.rows, films.film)
+
+/** Applier of a list of films: it takes [deliverFilms] only, the films come decoded with each delivery. */
+fun filmApplier(notifier: ListNotifier, items: MutableList<Item> = mutableListOf()) =
+    ProjectionApplier<ListEntry, Item>(notifier, { error("use deliverFilms") }, ::entryKey, items)
 
 /** Empty blocks of one card or row layout, shown while nothing is stored and the first fetch runs. */
 class PlaceholderAdapter(

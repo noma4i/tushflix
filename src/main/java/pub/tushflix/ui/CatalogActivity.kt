@@ -442,7 +442,7 @@ class CatalogActivity : TushflixActivity() {
         val shownSource = source
         sourceJob = Job(lifecycleScope.coroutineContext[Job])
         val scope = lifecycleScope + sourceJob
-        val applier = ProjectionApplier(notifier,{ app.localCatalog.decodeItem(it.payload) }, ::entryKey, page1)
+        val applier = filmApplier(notifier, page1)
         val films = app.localCatalog.filmStream(Prefetch.catalogKey(shownSource), scope)
         scope.launch {
             films.collect {

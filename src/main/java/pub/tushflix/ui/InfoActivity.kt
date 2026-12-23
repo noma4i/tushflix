@@ -84,11 +84,7 @@ class InfoActivity : TushflixActivity() {
     private lateinit var trailerButton: View
     private lateinit var seasonsButton: View
     private lateinit var episodesButton: View
-    private val similarApplier = ProjectionApplier<ListEntry, Item>(
-        notifier = SubmitNotifier,
-        map = { (application as TushflixApp).localCatalog.decodeItem(it.payload) },
-        key = { it.apiId to it.payload },
-    )
+    private val similarApplier = filmApplier(SubmitNotifier)
     private var currentItem: Item? = null
     private var detailShown = false
     private var detailFailed = false

@@ -211,11 +211,7 @@ class SearchActivity : TushflixActivity() {
             val local = app.localCatalog
             val key = searchKey(query, field)
             // The screen diffs the shown rows of all sections, so the steps of one section go nowhere.
-            val applier = ProjectionApplier<ListEntry, Item>(
-                notifier = SilentNotifier,
-                map = { local.decodeItem(it.payload) },
-                key = ::entryKey,
-            )
+            val applier = filmApplier(SilentNotifier)
             var read = false
             var broken = false
             var stored = false

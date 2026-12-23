@@ -181,12 +181,16 @@ class HiddenContentStore(
  * The value of each of [rows] by [key]. A value in [known] is taken over, [decide] runs only for the
  * other rows; keys that left [rows] are dropped.
  */
-fun <R, V> rowValues(rows: List<R>, key: (R) -> Any, known: Map<Any, V>, decide: (R) -> V): Map<Any, V> =
-    rows.associate { row -> key(row).let { it to (known[it] ?: decide(row)) } }
+fun <R, V> rowValues(rows: List<R>, key: (R) -> Any, known: Map<Any, V>, decide: (R) -> V): Map<Any, V> {
+    val values = LinkedHashMap<Any, V>()
+    rows.forEach { row -> key(row).let { values.getOrPut(it) { known[it] ?: decide(row) } } }
+    return values
+}
 
 /**
  * One delivery of a list of films: what a projection applier takes ([revision], [base], [edits],
- * [rows] without the hidden ones) and [stored], the count of all stored rows.
+ * [rows] without the hidden ones), [stored], the count of all stored rows, and [film], the decoded
+ * film of a row of [rows] or of [edits].
  */
 class FilmRows<R : Any>(
     val revision: Long?,
@@ -195,19 +199,25 @@ class FilmRows<R : Any>(
     val rows: List<R>,
     val stored: Int,
     val broken: Boolean,
+    val film: (R) -> Item,
 )
 
+/** A decoded row; its facts are read only while something is hidden. */
+private class DecodedFilm(val item: Item) {
+    val facts by lazy { HiddenContent.facts(item) }
+}
+
 /**
- * Drops the hidden rows of the deliveries of 1 list, in their order (L7.3). With nothing hidden a
- * delivery passes unchanged. A filtered delivery has a revision of its own, below 0, and no edits:
- * the edits of the stream index all rows. For the same reason the first delivery that passes again
- * has none. [facts] reads a row once while its [key] is unchanged.
+ * Decodes the rows of the deliveries of 1 list and drops the hidden ones, in their order (L7.3).
+ * With nothing hidden a delivery passes unchanged. A filtered delivery has a revision of its own,
+ * below 0, and no edits: the edits of the stream index all rows. For the same reason the first
+ * delivery that passes again has none. [decode] reads a row once while its [key] is unchanged.
  */
 class HiddenRows<R : Any>(
     private val key: (R) -> Any,
-    private val facts: (R) -> HiddenFacts,
+    private val decode: (R) -> Item,
 ) {
-    private var known = emptyMap<Any, HiddenFacts>()
+    private var known = emptyMap<Any, DecodedFilm>()
     private var filtered = false
     private var ownRevision = 0L
 
@@ -219,15 +229,24 @@ class HiddenRows<R : Any>(
         rows: List<R>,
         broken: Boolean,
     ): FilmRows<R> {
+        val edited = edits.mapNotNull {
+            when (it) {
+                is ListEdit.Insert -> it.row
+                is ListEdit.Rewrite -> it.row
+                else -> null
+            }
+        }
+        val values = rowValues(rows + edited, key, known) { DecodedFilm(decode(it)) }
+        known = values
+        val film = { row: R -> values.getValue(key(row)).item }
         if (!hidden.any) {
             val passed = if (filtered) emptyList() else edits
             if (revision != null) filtered = false
-            return FilmRows(revision, base, passed, rows, rows.size, broken)
+            return FilmRows(revision, base, passed, rows, rows.size, broken, film)
         }
-        known = rowValues(rows, key, known, facts)
-        val kept = rows.filterNot { row -> hidden.hides(known.getValue(key(row))) }
+        val kept = rows.filterNot { row -> hidden.hides(values.getValue(key(row)).facts) }
         if (revision != null) filtered = true
         val own = revision?.let { --ownRevision }
-        return FilmRows(own, null, emptyList(), kept, rows.size, broken)
+        return FilmRows(own, null, emptyList(), kept, rows.size, broken, film)
     }
 }

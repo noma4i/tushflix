@@ -55,10 +55,10 @@ class HomeRowsFragment : RowsSupportFragment() {
     }
 
     /** The cards of one row: [applier] edits [items] and tells [cards] each step. */
-    private class RowState(val spec: RowSpec, local: LocalCatalog) {
+    private class RowState(val spec: RowSpec) {
         val cards = ArrayObjectAdapter(PosterCardPresenter())
         private val items = mutableListOf<Item>()
-        val applier = ProjectionApplier<ListEntry, Item>(
+        val applier = filmApplier(
             notifier = object : ListNotifier {
                 override fun inserted(index: Int) = cards.add(index, items[index])
                 override fun changed(index: Int) = cards.replace(index, items[index])
@@ -67,8 +67,6 @@ class HomeRowsFragment : RowsSupportFragment() {
                 }
                 override fun moved(from: Int, to: Int) = cards.move(from, to)
             },
-            map = { local.decodeItem(it.payload) },
-            key = ::entryKey,
             items = items,
         )
         var row: ListRow? = null
@@ -138,7 +136,7 @@ class HomeRowsFragment : RowsSupportFragment() {
     private fun loadRows() {
         val local = (requireActivity().application as TushflixApp).localCatalog
         rowSpecs().forEach { spec ->
-            val state = RowState(spec, local)
+            val state = RowState(spec)
             states[spec.key] = state
             viewLifecycleOwner.lifecycleScope.launch {
                 DblayerStore.ready.await()

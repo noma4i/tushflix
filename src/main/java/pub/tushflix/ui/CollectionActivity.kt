@@ -33,6 +33,9 @@ class CollectionActivity : TushflixActivity() {
     /** Rows of the stored list, hidden ones included. */
     private var stored = 0
 
+    /** The stored list arrived, its films decoded, or the stream is broken. */
+    private var read = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_list)
@@ -65,12 +68,7 @@ class CollectionActivity : TushflixActivity() {
             }
         }
         list.adapter = adapter
-        applier = ProjectionApplier(
-            notifier = adapter.asNotifier(),
-            map = { app.localCatalog.decodeItem(it.payload) },
-            key = ::entryKey,
-            items = items,
-        )
+        applier = filmApplier(adapter.asNotifier(), items)
         val key = "collection:$collectionId"
         lifecycleScope.launch {
             DblayerStore.ready.await()
@@ -80,6 +78,7 @@ class CollectionActivity : TushflixActivity() {
                 launch {
                     films.collect {
                         applier.deliverFilms(it)
+                        read = read || it.revision != null || it.broken
                         stored = it.stored
                         showState()
                     }
@@ -88,6 +87,7 @@ class CollectionActivity : TushflixActivity() {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "open stream failed: $key", e)
+                read = true
             }
             val result = local.syncList(key, Ttl.COLLECTIONS) {
                 app.apiClient.catalog.getCollectionItems(collectionId).items.orEmpty()
@@ -106,7 +106,7 @@ class CollectionActivity : TushflixActivity() {
     private fun showState() {
         contentReady()
         val failed = syncFailed
-        if (applier.items.isNotEmpty() || (failed == null && stored == 0)) {
+        if (!read || applier.items.isNotEmpty() || (failed == null && stored == 0)) {
             emptyView.fadeVisible(false)
             return
         }

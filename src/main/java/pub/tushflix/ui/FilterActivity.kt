@@ -384,18 +384,15 @@ class FilterActivity : TushflixActivity() {
             }
         }
         list.adapter = adapter
-        val applier = ProjectionApplier<ListEntry, Item>(
-            notifier = adapter.asNotifier(),
-            map = { local.decodeItem(it.payload) },
-            key = ::entryKey,
-            items = items,
-        )
+        val applier = filmApplier(adapter.asNotifier(), items)
         var failed: Boolean? = null
         var stored = 0
+        // The stored list arrived, its films decoded, or the stream is broken.
+        var read = false
         // Text only when no card shows: "all hidden" when rows are stored, else error after a failed
         // first fetch, empty after a good one.
         fun showState() {
-            if (items.isNotEmpty() || (failed == null && stored == 0)) {
+            if (!read || items.isNotEmpty() || (failed == null && stored == 0)) {
                 emptyView.fadeVisible(false)
                 return
             }
@@ -416,6 +413,7 @@ class FilterActivity : TushflixActivity() {
                 launch {
                     films.collect {
                         applier.deliverFilms(it)
+                        read = read || it.revision != null || it.broken
                         stored = it.stored
                         showState()
                     }
@@ -424,6 +422,7 @@ class FilterActivity : TushflixActivity() {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "open stream failed: $key", e)
+                read = true
             }
             val result = local.syncList(key, Ttl.FILTER_RESULTS) {
                 app.apiClient.catalog.getItems(

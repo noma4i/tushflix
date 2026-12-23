@@ -177,24 +177,26 @@ class HiddenContentTest {
         private val rows = HiddenRows<String>({ it }) { row ->
             decoded += row
             val parts = row.split(':')
-            HiddenContent.facts(
-                Item(
-                    genres = listOf(Genre(id = parts[1].toInt())),
-                    kinopoiskRating = parts.getOrNull(2)?.toDouble(),
-                    year = parts.getOrNull(3)?.toInt(),
-                ),
+            Item(
+                title = row,
+                genres = listOf(Genre(id = parts[1].toInt())),
+                kinopoiskRating = parts.getOrNull(2)?.toDouble(),
+                year = parts.getOrNull(3)?.toInt(),
             )
         }
-        val applier = ProjectionApplier<String, String>(
+        private val applier = ProjectionApplier<String, Item>(
             object : ListNotifier {
                 override fun inserted(index: Int) = Unit
                 override fun changed(index: Int) = Unit
                 override fun removed(index: Int, count: Int) = Unit
                 override fun moved(from: Int, to: Int) = Unit
             },
-            { it },
+            { error("use deliverFilms") },
             { it },
         )
+
+        /** The films on screen, by the row each one was decoded from. */
+        val shown: List<String?> get() = applier.items.map { it.title }
 
         fun deliver(
             hidden: HiddenContent,
@@ -219,8 +221,8 @@ class HiddenContentTest {
         assertEquals(inserts, films.edits)
         assertEquals(first, films.rows)
         assertEquals(3, films.stored)
-        assertEquals(first, screen.applier.items)
-        assertTrue(screen.decoded.isEmpty())
+        assertEquals(first, screen.shown)
+        assertEquals(first, screen.decoded)
     }
 
     @Test
@@ -228,38 +230,48 @@ class HiddenContentTest {
         val screen = Screen()
         screen.deliver(off, 1, null, inserts, first)
         screen.deliver(noAnime, 1, null, inserts, first)
-        assertEquals(listOf("a:1", "c:1"), screen.applier.items)
+        assertEquals(listOf("a:1", "c:1"), screen.shown)
         // The switch goes off: the same stream delivery comes again, its edits must not run.
         val back = screen.deliver(off, 1, null, inserts, first)
         assertTrue(back.edits.isEmpty())
-        assertEquals(first, screen.applier.items)
+        assertEquals(first, screen.shown)
         val insert = listOf(ListEdit.Insert(0, "d:1"))
         val next = screen.deliver(off, 2, 1, insert, listOf("d:1") + first)
         assertEquals(insert, next.edits)
-        assertEquals(listOf("d:1") + first, screen.applier.items)
+        assertEquals(listOf("d:1") + first, screen.shown)
     }
 
     @Test
     fun anUnchangedRowIsDecodedOnce() {
         val screen = Screen()
-        screen.deliver(noAnime, 1, null, inserts, first)
+        screen.deliver(off, 1, null, inserts, first)
         assertEquals(first, screen.decoded)
         screen.decoded.clear()
+        // A switch turned on later decodes nothing again.
+        screen.deliver(noAnime, 1, null, inserts, first)
         screen.deliver(HiddenContent(setOf(HiddenSwitch.HORROR)), 1, null, inserts, first)
+        assertTrue(screen.decoded.isEmpty())
         screen.deliver(noAnime, 2, 1, emptyList(), first + "d:25")
         assertEquals(listOf("d:25"), screen.decoded)
-        assertEquals(listOf("a:1", "c:1"), screen.applier.items)
+        assertEquals(listOf("a:1", "c:1"), screen.shown)
+
+        // A row that is only in the edits is decoded and reaches the screen model.
+        screen.deliver(off, 3, 2, emptyList(), first)
+        screen.decoded.clear()
+        screen.deliver(off, 4, 3, listOf(ListEdit.Insert(3, "z:1"), ListEdit.Remove(3, "z:1")), first)
+        assertEquals(listOf("z:1"), screen.decoded)
+        assertEquals(first, screen.shown)
 
         // A change of a choice reads no filtered row again.
         val rated = listOf("e:1:5.9:2020", "f:1:6.0:1999", "g:1:8.0:2000")
-        screen.deliver(noAnime, 3, 2, emptyList(), rated)
+        screen.deliver(noAnime, 5, 4, emptyList(), rated)
         screen.decoded.clear()
-        screen.deliver(HiddenContent(belowRating = 6), 3, 2, emptyList(), rated)
-        assertEquals(listOf("f:1:6.0:1999", "g:1:8.0:2000"), screen.applier.items)
-        screen.deliver(HiddenContent(beforeYear = 2000), 3, 2, emptyList(), rated)
-        assertEquals(listOf("e:1:5.9:2020", "g:1:8.0:2000"), screen.applier.items)
-        screen.deliver(HiddenContent(belowRating = 9, beforeYear = 2000), 3, 2, emptyList(), rated)
-        assertTrue(screen.applier.items.isEmpty())
+        screen.deliver(HiddenContent(belowRating = 6), 5, 4, emptyList(), rated)
+        assertEquals(listOf("f:1:6.0:1999", "g:1:8.0:2000"), screen.shown)
+        screen.deliver(HiddenContent(beforeYear = 2000), 5, 4, emptyList(), rated)
+        assertEquals(listOf("e:1:5.9:2020", "g:1:8.0:2000"), screen.shown)
+        screen.deliver(HiddenContent(belowRating = 9, beforeYear = 2000), 5, 4, emptyList(), rated)
+        assertTrue(screen.shown.isEmpty())
         assertTrue(screen.decoded.isEmpty())
     }
 
@@ -267,7 +279,7 @@ class HiddenContentTest {
     fun allRowsHiddenStillCountsTheStoredRows() {
         val screen = Screen()
         val films = screen.deliver(noAnime, 1, null, emptyList(), listOf("a:25", "b:25"))
-        assertTrue(screen.applier.items.isEmpty())
+        assertTrue(screen.shown.isEmpty())
         assertTrue(films.rows.isEmpty())
         assertEquals(2, films.stored)
     }
