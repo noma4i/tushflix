@@ -3,6 +3,7 @@ package pub.tushflix.ui.components
 import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
+import androidx.annotation.ColorRes
 import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -13,11 +14,13 @@ import pub.tushflix.R
  * The one setup of a vertical list: [columns] = 1 is a list, more is a grid. The bottom padding is the
  * peek of the next row, and rows fade at the view edges, also while they scroll under that padding.
  * [holdFocusAtEnd] keeps DOWN on the last row; false where a control sits under the list.
+ * [surface] is the colour under the list, for [applyEdgeFade].
  * [isFullWidth] names the positions that take a whole row: section headers of section_header_height.
  */
 fun RecyclerView.setUpVerticalList(
     columns: Int = 1,
     holdFocusAtEnd: Boolean = true,
+    @ColorRes surface: Int = R.color.tushflix_background,
     isFullWidth: ((Int) -> Boolean)? = null,
 ) {
     layoutManager = TvListLayoutManager(this, columns, holdFocusAtEnd, isFullWidth)
@@ -25,7 +28,7 @@ fun RecyclerView.setUpVerticalList(
     updatePadding(bottom = resources.getDimensionPixelSize(R.dimen.list_peek))
     clipToPadding = false
     isVerticalFadingEdgeEnabled = false
-    applyEdgeFade(FadeAxis.Vertical, atViewEdge = true)
+    applyEdgeFade(FadeAxis.Vertical, atViewEdge = true, surface = surface)
 }
 
 /** True when a child spanning [childTop]..[childBottom] has no pixel between [start] and [end]. */

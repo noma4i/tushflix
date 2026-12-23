@@ -85,7 +85,8 @@ class ChoiceDialog private constructor(
     private fun show(context: Context, title: CharSequence?, focusIndex: Int, build: AlertDialog.Builder.() -> Unit): ChoiceDialog {
         val list = RecyclerView(context).apply {
             // The Done button of a multi dialog sits under the list.
-            setUpVerticalList(holdFocusAtEnd = false)
+            // The dialog panel (dialog_bg) is card_bg.
+            setUpVerticalList(holdFocusAtEnd = false, surface = R.color.tushflix_card_bg)
             itemAnimator = null
             val rows = this@ChoiceDialog.adapter
             adapter = stars?.let { ConcatAdapter(it, rows) } ?: rows

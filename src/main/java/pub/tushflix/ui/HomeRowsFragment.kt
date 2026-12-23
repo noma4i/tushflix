@@ -87,7 +87,8 @@ class HomeRowsFragment : RowsSupportFragment() {
         super.onViewCreated(view, savedInstanceState)
         adapter = rowsAdapter
         NavigationDim.attachRows(view)
-        verticalGridView?.applyEdgeFade(FadeAxis.Vertical)
+        // The top edge of the rows lies over the hero picture.
+        verticalGridView?.applyEdgeFade(FadeAxis.Vertical, topOverPicture = true)
         // Leanback aligns row_content, not the row top, to the key line: leave room for the header above it.
         setAlignment(resources.getDimensionPixelSize(R.dimen.home_row_header_space))
         setOnItemViewSelectedListener(
