@@ -6,7 +6,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
@@ -15,31 +14,7 @@ import org.junit.Test
 
 class MarkAllItemsStaleTest {
 
-    private class Row(override var payload: JsonElement, override var fetchedAt: Long) : ItemRow {
-        var writes = 0
-
-        override suspend fun touch(fetchedAt: Long) {
-            writes++
-            this.fetchedAt = fetchedAt
-        }
-
-        override suspend fun replace(payload: JsonElement, fetchedAt: Long) {
-            this.payload = payload
-            touch(fetchedAt)
-        }
-    }
-
-    private class Table : ItemTable {
-        val rows = HashMap<Long, Row>()
-
-        override suspend fun find(id: Long): ItemRow? = rows[id]
-        override suspend fun fetchedFrom(min: Long): List<ItemRow> = rows.values.filter { it.fetchedAt >= min }
-        override suspend fun create(id: Long, payload: JsonElement, fetchedAt: Long) {
-            rows[id] = Row(payload, fetchedAt)
-        }
-    }
-
-    private val table = Table()
+    private val table = FakeItemTable()
     private val now = 200_000_000L
     private val catalog = LocalCatalog(Json, clock = { now }, items = table)
 
@@ -47,8 +22,8 @@ class MarkAllItemsStaleTest {
 
     @Test
     fun marksFreshRowsAndLeavesStaleOnesUntouched() = runBlocking {
-        table.rows[1] = Row(payload("a"), 500L)
-        table.rows[2] = Row(payload("b"), 0L)
+        table.put(1, payload("a").toString(), 500L)
+        table.put(2, payload("b").toString(), 0L)
 
         catalog.markAllItemsStale().getOrThrow()
 
@@ -72,7 +47,7 @@ class MarkAllItemsStaleTest {
 
             catalog.syncItem(1, Ttl.ITEM) { payload("new") }.getOrThrow()
             assertEquals(now, table.rows.getValue(1).fetchedAt)
-            assertEquals(payload("new"), table.rows.getValue(1).payload)
+            assertEquals(payload("new").toString(), table.rows.getValue(1).payload)
         }
     }
 
@@ -91,7 +66,7 @@ class MarkAllItemsStaleTest {
             old.await()
 
             assertEquals(now, table.rows.getValue(1).fetchedAt)
-            assertEquals(payload("new"), table.rows.getValue(1).payload)
+            assertEquals(payload("new").toString(), table.rows.getValue(1).payload)
         }
     }
 

@@ -115,38 +115,66 @@ fun isStale(fetchedAt: Long?, now: Long, ttlMs: Long): Boolean =
 internal const val ITEM_KEEP = 500
 private const val PRUNE_EVERY_WRITES = 50
 
-/** One stored item detail, the part of [CachedItem] that freshness writes touch. */
+/** Cap of the stored item texts in UTF-8 bytes, and the most items one step holds, spec 10 M3.8a. */
+internal const val ITEM_KEEP_BYTES = 40L * 1024 * 1024
+private const val ITEM_PAGE = 10
+
+/**
+ * Number of rows to keep out of rows with the text [sizes], newest first, spec 10 M3.8 and M3.8a: at most
+ * [keep] rows whose sizes together stay within [maxBytes]. The newest row stays even above [maxBytes].
+ */
+internal fun keptItemCount(sizes: List<Long>, keep: Int = ITEM_KEEP, maxBytes: Long = ITEM_KEEP_BYTES): Int {
+    var total = 0L
+    val count = minOf(sizes.size, keep)
+    for (index in 0 until count) {
+        total += sizes[index]
+        if (total > maxBytes) return maxOf(index, 1)
+    }
+    return count
+}
+
+/** One stored item detail: the JSON text of the item and the time of its fetch. */
 interface ItemRow {
-    val payload: JsonElement
+    val key: String
+    val payload: String
     val fetchedAt: Long
 
     suspend fun touch(fetchedAt: Long)
-    suspend fun replace(payload: JsonElement, fetchedAt: Long)
+    suspend fun replace(payload: String, fetchedAt: Long)
+    suspend fun destroy()
 }
 
 /** Stored item details. The app uses DBlayer; a JVM test has no native store. */
 interface ItemTable {
     suspend fun find(id: Long): ItemRow?
 
-    /** Rows with [ItemRow.fetchedAt] >= [min], one read. */
-    suspend fun fetchedFrom(min: Long): List<ItemRow>
+    /** At most [limit] rows with [ItemRow.fetchedAt] >= [min], one read. */
+    suspend fun fetchedFrom(min: Long, limit: Int): List<ItemRow>
 
-    suspend fun create(id: Long, payload: JsonElement, fetchedAt: Long)
+    /** At most [limit] rows from position [offset] of all rows, newest [ItemRow.fetchedAt] first. */
+    suspend fun newest(offset: Int, limit: Int): List<ItemRow>
+
+    suspend fun create(id: Long, payload: String, fetchedAt: Long)
 }
 
 private object DbItemTable : ItemTable {
     override suspend fun find(id: Long): ItemRow? =
         CachedItem.where(CachedItem.apiId eq id).read().firstOrNull()?.let(::DbItemRow)
 
-    override suspend fun fetchedFrom(min: Long): List<ItemRow> =
-        CachedItem.where(CachedItem.fetchedAt gte min).read().map(::DbItemRow)
+    override suspend fun fetchedFrom(min: Long, limit: Int): List<ItemRow> =
+        CachedItem.where(CachedItem.fetchedAt gte min).limit(limit).read().map(::DbItemRow)
 
-    override suspend fun create(id: Long, payload: JsonElement, fetchedAt: Long) {
+    override suspend fun newest(offset: Int, limit: Int): List<ItemRow> =
+        CachedItem.where(CachedItem.fetchedAt gte 0L).order(CachedItem.fetchedAt.desc)
+            .limit(limit).offset(offset).read().map(::DbItemRow)
+
+    override suspend fun create(id: Long, payload: String, fetchedAt: Long) {
         CachedItem.create(apiId = id, payload = payload, fetchedAt = fetchedAt)
     }
 }
 
 private class DbItemRow(private val row: CachedItem) : ItemRow {
+    override val key get() = row.id
     override val payload get() = row.payload
     override val fetchedAt get() = row.fetchedAt
 
@@ -154,8 +182,12 @@ private class DbItemRow(private val row: CachedItem) : ItemRow {
         row.update(fetchedAt = fetchedAt)
     }
 
-    override suspend fun replace(payload: JsonElement, fetchedAt: Long) {
+    override suspend fun replace(payload: String, fetchedAt: Long) {
         row.update(payload = payload, fetchedAt = fetchedAt)
+    }
+
+    override suspend fun destroy() {
+        row.destroy()
     }
 }
 
@@ -227,6 +259,9 @@ class LocalCatalog(
 
     fun decodeItem(payload: JsonElement): Item = decode(payload, Item.serializer())
 
+    /** The stored text of an item detail. */
+    fun decodeItem(payload: String): Item = json.decodeFromString(Item.serializer(), payload)
+
     fun <T> encode(value: T, serializer: KSerializer<T>): JsonObject =
         json.encodeToJsonElement(serializer, value) as JsonObject
 
@@ -246,7 +281,8 @@ class LocalCatalog(
     suspend fun markAllItemsStale(): Result<Unit> = attempt {
         itemRows.withLock {
             staleMarks++
-            items.fetchedFrom(1L).forEach { it.touch(0L) }
+            // A marked row leaves the query, so each step reads from the start again.
+            drainItems({ items.fetchedFrom(1L, ITEM_PAGE) }) { it.touch(0L) }
         }
     }
 
@@ -272,16 +308,40 @@ class LocalCatalog(
         }
     }
 
-    /** Keeps the [keep] stored items with the newest [CachedItem.fetchedAt] and destroys the rest, spec 10 M3.8. */
+    /**
+     * Keeps the newest stored items by [CachedItem.fetchedAt], at most [keep] rows and [ITEM_KEEP_BYTES] of
+     * text, and destroys the rest, spec 10 M3.8 and M3.8a.
+     */
     suspend fun pruneItems(keep: Int = ITEM_KEEP): Result<Unit> = attempt {
         itemRows.withLock { dropOldItems(keep) }
     }
 
     /** Caller holds [itemRows]. */
     private suspend fun dropOldItems(keep: Int) {
-        val rows = CachedItem.where(CachedItem.fetchedAt gte 0L).read()
-        val drop = keysToDrop(rows.map { it.id to it.fetchedAt }, "", keep).toSet()
-        rows.filter { it.id in drop }.forEach { it.destroy() }
+        val sizes = ArrayList<Long>()
+        do {
+            val page = items.newest(sizes.size, ITEM_PAGE)
+            page.forEach { sizes.add(it.payload.encodeToByteArray().size.toLong()) }
+        } while (page.size == ITEM_PAGE && sizes.size < keep)
+        val kept = keptItemCount(sizes, keep)
+        // Destroyed rows leave the query, so each step reads at the same offset.
+        drainItems({ items.newest(kept, ITEM_PAGE) }) { it.destroy() }
+    }
+
+    /**
+     * Applies [change] to the rows of [page] until it is empty; [change] must take the row out of [page].
+     * A row that comes back did not change: the call fails and does not loop.
+     */
+    private suspend fun drainItems(page: suspend () -> List<ItemRow>, change: suspend (ItemRow) -> Unit) {
+        val changed = HashSet<String>()
+        while (true) {
+            val rows = page()
+            if (rows.isEmpty()) return
+            rows.forEach {
+                check(changed.add(it.key)) { "item row ${it.key} did not change" }
+                change(it)
+            }
+        }
     }
 
     private fun joinOrStart(key: String, block: suspend () -> Result<Unit>): Deferred<Result<Unit>> {
@@ -353,7 +413,7 @@ class LocalCatalog(
             val stored = items.find(id)
             if (!isStale(stored?.fetchedAt, clock(), ttlMs)) return@attempt
             val marks = staleMarks
-            val payload = fetch()
+            val payload = fetch().toString()
             itemRows.withLock {
                 // Read again: a prune can destroy the row while the fetch runs.
                 val current = items.find(id)

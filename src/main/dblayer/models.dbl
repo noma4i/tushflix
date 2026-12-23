@@ -34,7 +34,7 @@ end
 
 model CachedItem, storage: :local do
   attribute :apiId, :int
-  attribute :payload, :json
+  attribute :payload, :string
   attribute :fetchedAt, :int
   index :apiId
 end
