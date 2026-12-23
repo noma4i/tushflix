@@ -25,6 +25,7 @@ import io.ktor.serialization.kotlinx.json.json
  * Requests are built on [BASE_URL] and go to the current address of [ApiAddresses] (spec M1.1h),
  * in rank order: https://cdn-service.online, http://cdn-service.online,
  * http://cdn-service.online. (dot at the end).
+ * A 429 answer repeats after a wait ([RateLimitRetry], spec M1.1k).
  * Timeouts: Ktor defaults apply until a device run proves the right call.
  * No request logging: tokens must stay out of logs.
  * Every client is made at its first use, once (spec M4.1); the constructor builds nothing.
@@ -48,6 +49,7 @@ class ApiClient private constructor(private val context: Context) {
     /** The one OkHttp client of API requests; it shares the pool and the dispatcher of [Network]. */
     val http: OkHttpClient by lazy {
         Network.client.newBuilder()
+            .addInterceptor(RateLimitRetry(::waitUnlessCanceled) { Log.i(RATE_LOG_TAG, it) })
             .addInterceptor(addresses)
             .addNetworkInterceptor(addresses.reachedMarker)
             .build()
@@ -119,6 +121,7 @@ class ApiClient private constructor(private val context: Context) {
         const val BASE_URL = "https://cdn-service.online"
 
         private const val LOG_TAG = "ApiAddress"
+        private const val RATE_LOG_TAG = "ApiRateLimit"
 
         /** The one Json instance of the app: REST bodies and stored payloads decode with it. */
         val json = Json {
