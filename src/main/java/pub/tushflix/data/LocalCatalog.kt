@@ -15,6 +15,13 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -25,6 +32,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import pub.tushflix.model.Item
+import pub.tushflix.ui.entryKey
 
 /** Freshness windows of stored data, spec 08-local-first L2.2. */
 object Ttl {
@@ -227,6 +235,7 @@ class LocalCatalog(
     private val clock: () -> Long = System::currentTimeMillis,
     private val items: ItemTable = DbItemTable,
     private val lists: ListMarkTable = DbListMarkTable,
+    private val hidden: StateFlow<HiddenContent> = MutableStateFlow(HiddenContent()),
 ) {
 
     private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -247,6 +256,26 @@ class LocalCatalog(
         ListEntry,
         scope,
     )
+
+    /**
+     * [listStream] of a list of films without the hidden ones, spec 08-local-first L7.3: the one place
+     * where a stored list meets the switches. A change of them delivers again. The rule runs off the
+     * main thread; with no switch on nothing is decoded.
+     */
+    fun filmStream(key: String, scope: CoroutineScope): Flow<FilmRows<ListEntry>> {
+        val source = listStream(key, scope).projection
+        return flow {
+            val films = HiddenRows(::entryKey) { HiddenContent.matches(decodeItem(it.payload)) }
+            emitAll(
+                combine(source, hidden, ::Pair).map { (list, content) ->
+                    fun next() = films.next(
+                        content, list.revision, list.base, list.lastEdits, list.rows, list.error != null,
+                    )
+                    if (content.any) withContext(Dispatchers.Default) { next() } else next()
+                },
+            )
+        }
+    }
 
     fun itemStream(id: Long, scope: CoroutineScope): Projected<CachedItem> = Projected(
         AccountScope.current().stream(CachedItem.where(CachedItem.apiId eq id)),

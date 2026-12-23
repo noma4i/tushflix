@@ -215,19 +215,23 @@ class SearchActivity : TushflixActivity() {
             var read = false
             var broken = false
             var stored = false
+            // Stored rows that arrived, hidden ones included.
+            var arrived = 0
             var sync: Result<Unit>? = null
             fun publish() {
                 // Synced only when the rows the sync stored arrived too: else a later section would show first.
                 // A broken stream brings no rows, so nothing is waited for.
-                val synced = sync != null && read && (broken || !stored || applier.items.isNotEmpty())
-                report(SearchSection(applier.items.toList(), synced, sync?.isFailure == true))
+                val synced = sync != null && read && (broken || !stored || arrived > 0)
+                // With stored rows the section is answered, also when all of them are hidden (L7.7).
+                report(SearchSection(applier.items.toList(), synced, sync?.isFailure == true && arrived == 0))
             }
             try {
-                val stream = local.listStream(key, this)
+                val films = local.filmStream(key, this)
                 launch {
-                    stream.projection.collect {
-                        applier.deliverProjection(it)
-                        broken = it.error != null
+                    films.collect {
+                        applier.deliverFilms(it)
+                        arrived = it.stored
+                        broken = it.broken
                         read = it.revision != null || broken
                         publish()
                     }

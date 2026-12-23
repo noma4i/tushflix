@@ -44,7 +44,8 @@ class PersonResultsActivity : TushflixActivity() {
     }
 
     private fun load(person: String, kind: String) {
-        val catalog = (application as TushflixApp).apiClient.catalog
+        val app = application as TushflixApp
+        val catalog = app.apiClient.catalog
         lifecycleScope.launch {
             try {
                 val response = if (kind == KIND_DIRECTOR) {
@@ -53,15 +54,8 @@ class PersonResultsActivity : TushflixActivity() {
                     catalog.getItemsByActor(person, SORT_NEWEST, PER_PAGE)
                 }
                 val items = response.items.orEmpty().filter { (it.id ?: 0) > 0 }
-                if (items.isEmpty()) {
-                    showMessage(R.string.search_empty)
-                    return@launch
-                }
-                list.adapter = ItemCardsAdapter(items) { id ->
-                    startActivity(Intent(this@PersonResultsActivity, InfoActivity::class.java).apply {
-                        putExtra("item_id", id)
-                    })
-                }
+                // The answer is not stored: the switches apply to it here, and again after each change.
+                app.hiddenContent.shown.collect { hidden -> show(items.filterNot(hidden::hides)) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -69,6 +63,13 @@ class PersonResultsActivity : TushflixActivity() {
                 showMessage(R.string.error_server)
             }
         }
+    }
+
+    private fun show(items: List<Item>) {
+        list.adapter = ItemCardsAdapter(items) { id ->
+            startActivity(Intent(this, InfoActivity::class.java).apply { putExtra("item_id", id) })
+        }
+        if (items.isEmpty()) showMessage(R.string.search_empty) else emptyView.fadeVisible(false)
     }
 
     private fun showMessage(text: Int) {

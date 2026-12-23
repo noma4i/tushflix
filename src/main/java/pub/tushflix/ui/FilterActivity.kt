@@ -343,23 +343,26 @@ class FilterActivity : TushflixActivity() {
             items = items,
         )
         var failed: Boolean? = null
-        // Text only when nothing is stored: error after a failed first fetch, empty after a good one.
+        var stored = 0
+        // Text only when no card shows: error after a failed first fetch, empty after a good one or
+        // when every stored row is hidden.
         fun showState() {
-            if (items.isNotEmpty() || failed == null) {
+            if (items.isNotEmpty() || (failed == null && stored == 0)) {
                 emptyView.fadeVisible(false)
                 return
             }
-            emptyView.setText(if (failed == true) R.string.error_server else R.string.search_empty)
+            emptyView.setText(if (failed == true && stored == 0) R.string.error_server else R.string.search_empty)
             emptyView.fadeVisible(true)
         }
         resultsJob?.cancel()
         resultsJob = lifecycleScope.launch {
             DblayerStore.ready.await()
             try {
-                val stream = local.listStream(key, this)
+                val films = local.filmStream(key, this)
                 launch {
-                    stream.projection.collect {
-                        applier.deliverProjection(it)
+                    films.collect {
+                        applier.deliverFilms(it)
+                        stored = it.stored
                         showState()
                     }
                 }

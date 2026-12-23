@@ -27,6 +27,7 @@ import pub.tushflix.auth.SessionGuard
 import pub.tushflix.ui.ActivateActivity
 import java.util.concurrent.atomic.AtomicBoolean
 import pub.tushflix.data.DblayerStore
+import pub.tushflix.data.HiddenContentStore
 import pub.tushflix.data.LocalCatalog
 import pub.tushflix.data.Prefetch
 import pub.tushflix.data.TokenStore
@@ -54,7 +55,10 @@ class TushflixApp : Application() {
     lateinit var authRepository: AuthRepository
         private set
 
-    val localCatalog: LocalCatalog by lazy { LocalCatalog(ApiClient.json) }
+    val localCatalog: LocalCatalog by lazy { LocalCatalog(ApiClient.json, hidden = hiddenContent.shown) }
+
+    /** The switches of the hidden content, spec 08-local-first L7. */
+    val hiddenContent: HiddenContentStore by lazy { HiddenContentStore(this) }
 
     /** The phone remote, spec 12. */
     lateinit var remote: RemoteLink

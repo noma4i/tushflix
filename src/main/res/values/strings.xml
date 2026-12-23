@@ -364,4 +364,26 @@
     <string name="episode_cell_none">—</string>
     <string name="hide_anime">Скрыть аниме</string>
     <string name="list_settings">Настройки списка</string>
+
+    <!-- Hidden content -->
+    <string name="hidden_content_section">Каталог</string>
+    <string name="hidden_content_title">Скрывать в каталоге</string>
+    <string name="hidden_content_none">Ничего</string>
+    <string name="hidden_india">Индия</string>
+    <string name="hidden_china">Китай, Гонконг, Тайвань</string>
+    <string name="hidden_korea">Южная Корея</string>
+    <string name="hidden_turkey">Турция</string>
+    <string name="hidden_japan">Япония</string>
+    <string name="hidden_thailand">Таиланд</string>
+    <string name="hidden_russia">Россия</string>
+    <string name="hidden_ussr">СССР</string>
+    <string name="hidden_anime">Аниме</string>
+    <string name="hidden_cartoons">Мультфильмы</string>
+    <string name="hidden_horror">Ужасы</string>
+    <string name="hidden_erotic">Эротика</string>
+    <string name="hidden_documentary">Документальное</string>
+    <string name="hidden_tvshows">ТВ-шоу</string>
+    <string name="hidden_concerts">Концерты</string>
+    <string name="hidden_shorts">Короткометражки</string>
+    <string name="hidden_low_rating">Рейтинг ниже 5</string>
 </resources>

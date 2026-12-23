@@ -30,6 +30,9 @@ class CollectionActivity : TushflixActivity() {
     private lateinit var applier: ProjectionApplier<ListEntry, Item>
     private var syncFailed: Boolean? = null
 
+    /** Rows of the stored list, hidden ones included. */
+    private var stored = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_list)
@@ -73,10 +76,11 @@ class CollectionActivity : TushflixActivity() {
             DblayerStore.ready.await()
             val local = app.localCatalog
             try {
-                val stream = local.listStream(key, this)
+                val films = local.filmStream(key, this)
                 launch {
-                    stream.projection.collect {
-                        applier.deliverProjection(it)
+                    films.collect {
+                        applier.deliverFilms(it)
+                        stored = it.stored
                         showState()
                     }
                 }
@@ -95,15 +99,18 @@ class CollectionActivity : TushflixActivity() {
         }
     }
 
-    /** Text only when nothing is stored: error after a failed first fetch, empty after a good one. */
+    /**
+     * Text only when no card shows: error after a failed first fetch, empty after a good one or when
+     * every stored row is hidden.
+     */
     private fun showState() {
         contentReady()
         val failed = syncFailed
-        if (applier.items.isNotEmpty() || failed == null) {
+        if (applier.items.isNotEmpty() || (failed == null && stored == 0)) {
             emptyView.fadeVisible(false)
             return
         }
-        emptyView.setText(if (failed) R.string.error_server else R.string.collections_empty)
+        emptyView.setText(if (failed == true && stored == 0) R.string.error_server else R.string.collections_empty)
         emptyView.fadeVisible(true)
     }
 

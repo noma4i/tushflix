@@ -7,6 +7,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.noma4i.dblayer.ListEdit
 import com.noma4i.dblayer.ListProjection
 import com.noma4i.dblayer.models.ListEntry
+import pub.tushflix.data.FilmRows
 
 /** What a screen list tells its widget after one step: the steps of RecyclerView.Adapter. */
 interface ListNotifier {
@@ -166,6 +167,10 @@ abstract class EntryAdapter<VH : RecyclerView.ViewHolder>(
 /** Applies the last delivery of a DBlayer list [projection]. */
 fun <T> ProjectionApplier<ListEntry, T>.deliverProjection(projection: ListProjection<ListEntry>): Boolean =
     deliver(projection.revision, projection.base, projection.lastEdits, projection.rows)
+
+/** Applies one delivery of a list of films, see [pub.tushflix.data.LocalCatalog.filmStream]. */
+fun <R : Any, T> ProjectionApplier<R, T>.deliverFilms(films: FilmRows<R>): Boolean =
+    deliver(films.revision, films.base, films.edits, films.rows)
 
 /** Empty blocks of one card or row layout, shown while nothing is stored and the first fetch runs. */
 class PlaceholderAdapter(

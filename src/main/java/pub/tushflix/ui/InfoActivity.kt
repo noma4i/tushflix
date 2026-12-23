@@ -267,12 +267,10 @@ class InfoActivity : TushflixActivity() {
             DblayerStore.ready.await()
             val local = app.localCatalog
             try {
-                val stream = local.listStream(key, this)
+                val films = local.filmStream(key, this)
                 launch {
-                    stream.projection.collect { projection ->
-                        similarApplier.deliver(
-                            projection.revision, projection.base, projection.lastEdits, projection.rows,
-                        )
+                    films.collect {
+                        similarApplier.deliverFilms(it)
                         similarAdapter.submit(similarApplier.items.map { it.toPosterCardModel() })
                         hasSimilar = similarApplier.items.isNotEmpty()
                         showSections()

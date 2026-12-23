@@ -14,13 +14,13 @@ import androidx.leanback.widget.OnItemViewClickedListener
 import androidx.leanback.widget.OnItemViewSelectedListener
 import androidx.leanback.widget.RowPresenter
 import androidx.lifecycle.lifecycleScope
-import com.noma4i.dblayer.ListProjection
 import com.noma4i.dblayer.models.ListEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.data.DblayerStore
+import pub.tushflix.data.FilmRows
 import pub.tushflix.data.HomeFeed
 import pub.tushflix.data.LocalCatalog
 import pub.tushflix.data.homeFeeds
@@ -139,8 +139,8 @@ class HomeRowsFragment : RowsSupportFragment() {
             viewLifecycleOwner.lifecycleScope.launch {
                 DblayerStore.ready.await()
                 // The stream opens before the sync: stored rows render before any network answer.
-                val projected = try {
-                    local.listStream(spec.key, viewLifecycleOwner.lifecycleScope)
+                val films = try {
+                    local.filmStream(spec.key, viewLifecycleOwner.lifecycleScope)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -148,7 +148,7 @@ class HomeRowsFragment : RowsSupportFragment() {
                     syncFinished()
                     return@launch
                 }
-                launch { projected.projection.collect { deliver(state, it) } }
+                launch { films.collect { deliver(state, it) } }
                 sync(local, spec)
                 syncFinished()
             }
@@ -166,8 +166,8 @@ class HomeRowsFragment : RowsSupportFragment() {
     }
 
     /** One delivery of one row: edits go to its adapter in place, then the row appears or goes. */
-    private fun deliver(state: RowState, projection: ListProjection<ListEntry>) {
-        if (!state.applier.deliverProjection(projection)) return
+    private fun deliver(state: RowState, films: FilmRows<ListEntry>) {
+        if (!state.applier.deliverFilms(films)) return
         delivered.add(state.spec.key)
         updateRow(state)
         updatePlaceholder()
