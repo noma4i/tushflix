@@ -385,5 +385,11 @@
     <string name="hidden_tvshows">ТВ-шоу</string>
     <string name="hidden_concerts">Концерты</string>
     <string name="hidden_shorts">Короткометражки</string>
-    <string name="hidden_low_rating">Рейтинг ниже 5</string>
+    <string name="hidden_rating_title">Скрывать с рейтингом ниже</string>
+    <string name="hidden_rating_off">Не скрывать</string>
+    <string name="hidden_rating_stars">%1$d ★</string>
+    <string name="hidden_rating_part">от %1$d ★</string>
+    <string name="hidden_year_title">Не старше</string>
+    <string name="hidden_year_off">Любой год</string>
+    <string name="hidden_year_part">не старше %1$d</string>
 </resources>

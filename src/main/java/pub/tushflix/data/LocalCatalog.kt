@@ -259,13 +259,13 @@ class LocalCatalog(
 
     /**
      * [listStream] of a list of films without the hidden ones, spec 08-local-first L7.3: the one place
-     * where a stored list meets the switches. A change of them delivers again. The rule runs off the
-     * main thread; with no switch on nothing is decoded.
+     * where a stored list meets the switches and choices. A change of them delivers again. The rule runs
+     * off the main thread; with nothing hidden nothing is decoded.
      */
     fun filmStream(key: String, scope: CoroutineScope): Flow<FilmRows<ListEntry>> {
         val source = listStream(key, scope).projection
         return flow {
-            val films = HiddenRows(::entryKey) { HiddenContent.matches(decodeItem(it.payload)) }
+            val films = HiddenRows(::entryKey) { HiddenContent.facts(decodeItem(it.payload)) }
             emitAll(
                 combine(source, hidden, ::Pair).map { (list, content) ->
                     fun next() = films.next(
