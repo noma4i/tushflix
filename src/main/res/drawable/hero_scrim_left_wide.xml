@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Left scrim under the wide text column (R3.2b): solid to 63%, eased fade to clear at 92%. -->
+<!-- Left scrim under the wide text column (R3.2b): solid to 46%, eased fade
+     to clear at 92%, as hero_scrim_left stands to the 44% column. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="100dp"
@@ -15,13 +16,13 @@
                 android:endX="100"
                 android:endY="0">
                 <item android:offset="0" android:color="#ff0b0b0f" />
-                <item android:offset="0.63" android:color="#ff0b0b0f" />
-                <item android:offset="0.68" android:color="#f20b0b0f" />
-                <item android:offset="0.72" android:color="#d90b0b0f" />
-                <item android:offset="0.76" android:color="#a60b0b0f" />
-                <item android:offset="0.8" android:color="#6b0b0b0f" />
-                <item android:offset="0.84" android:color="#380b0b0f" />
-                <item android:offset="0.88" android:color="#140b0b0f" />
+                <item android:offset="0.46" android:color="#ff0b0b0f" />
+                <item android:offset="0.55" android:color="#f20b0b0f" />
+                <item android:offset="0.62" android:color="#d90b0b0f" />
+                <item android:offset="0.67" android:color="#a60b0b0f" />
+                <item android:offset="0.73" android:color="#6b0b0b0f" />
+                <item android:offset="0.79" android:color="#380b0b0f" />
+                <item android:offset="0.85" android:color="#140b0b0f" />
                 <item android:offset="0.92" android:color="#000b0b0f" />
                 <item android:offset="1" android:color="#000b0b0f" />
             </gradient>

@@ -6,6 +6,8 @@ internal data class PlotStep(val wide: Boolean, val peopleInRow: Boolean, val pl
 /** In the order of preference: the first one that holds the whole plot wins. */
 internal val PLOT_STEPS: List<PlotStep> = listOf(
     PlotStep(wide = false, peopleInRow = false, plotSp = 16),
+    PlotStep(wide = false, peopleInRow = false, plotSp = 15),
+    PlotStep(wide = false, peopleInRow = false, plotSp = 14),
     PlotStep(wide = true, peopleInRow = false, plotSp = 16),
 ) + listOf(16, 15, 14, 13, 12).map { PlotStep(wide = true, peopleInRow = true, plotSp = it) }
 
