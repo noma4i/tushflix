@@ -82,6 +82,26 @@ class TvListTest {
         }
     }
 
+    private data class Sectioned(val position: Int, val last: Boolean, val underHeader: Boolean)
+
+    /** 4 films, a header at 4, 5 films in rows of 3: rows 0-2, 3, header, 5-7, 8-9. */
+    @Test
+    fun rowsAreCountedAroundAnInnerHeader() {
+        val header = { position: Int -> position == 4 }
+        listOf(
+            Sectioned(0, last = false, underHeader = false),
+            Sectioned(3, last = false, underHeader = false),
+            Sectioned(4, last = false, underHeader = false),
+            Sectioned(5, last = false, underHeader = true),
+            Sectioned(7, last = false, underHeader = true),
+            Sectioned(8, last = true, underHeader = false),
+            Sectioned(9, last = true, underHeader = false),
+        ).forEach { case ->
+            assertEquals(case.toString(), case.last, isInLastRow(case.position, 10, 3, header))
+            assertEquals(case.toString(), case.underHeader, isUnderFullWidth(case.position, 3, header))
+        }
+    }
+
     @Test
     fun verticalListsAreBuiltOnlyByTheHelper() {
         val manager = Regex("""(?<!\w)(?:LinearLayoutManager|GridLayoutManager)\(([^)]*)\)""")

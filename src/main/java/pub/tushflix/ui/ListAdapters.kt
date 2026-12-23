@@ -1,7 +1,9 @@
 package pub.tushflix.ui
 
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import pub.tushflix.R
@@ -34,7 +36,14 @@ fun attachTouchFocusSync(list: RecyclerView) {
             if (!touched || rv.scrollState != RecyclerView.SCROLL_STATE_IDLE) return
             touched = false
             val lm = rv.layoutManager as? LinearLayoutManager ?: return
-            val child = lm.findViewByPosition(lm.findFirstVisibleItemPosition())
+            var first = lm.findFirstVisibleItemPosition()
+            // A full width row of a grid is a section header: it takes no focus, the card after it does.
+            if (lm is GridLayoutManager && lm.spanCount > 1 && first != RecyclerView.NO_POSITION &&
+                lm.spanSizeLookup.getSpanSize(first) == lm.spanCount
+            ) {
+                first++
+            }
+            val child = lm.findViewByPosition(first)
             if (child != null && !child.hasFocus()) {
                 child.isFocusable = true
                 child.requestFocus()
@@ -87,20 +96,25 @@ class ItemCardsAdapter(
 
     override fun onBindViewHolder(holder: ComponentHolder, position: Int) {
         val item = items[position]
-        card.bind(
-            holder.itemView,
-            PosterCardModel(
-                key = item.id ?: position,
-                posterUrl = posterUrlOf(item),
-                title = splitTitle(item.title).first,
-                meta = item.year?.toString(),
-                badge = badgeOf(item),
-            ),
-        )
-        holder.itemView.setOnClickListener { onClick(item.id ?: 0) }
+        card.bindItem(holder.itemView, item, position, badgeOf(item), onClick)
     }
 
     override fun onViewRecycled(holder: ComponentHolder) = card.unbind(holder.itemView)
+}
+
+/** The card of one item: poster, local title, year; click by item id. */
+internal fun PosterCard.bindItem(view: View, item: Item, position: Int, badge: String?, onClick: (Int) -> Unit) {
+    bind(
+        view,
+        PosterCardModel(
+            key = item.id ?: position,
+            posterUrl = posterUrlOf(item),
+            title = splitTitle(item.title).first,
+            meta = item.year?.toString(),
+            badge = badge,
+        ),
+    )
+    view.setOnClickListener { onClick(item.id ?: 0) }
 }
 
 /**

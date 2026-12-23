@@ -7,6 +7,9 @@ import com.noma4i.dblayer.gte
 import com.noma4i.dblayer.models.CachedItem
 import com.noma4i.dblayer.models.ListEntry
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import pub.tushflix.TushflixApp
 import pub.tushflix.api.PaginationResponse
@@ -26,9 +29,13 @@ import pub.tushflix.ui.LastEpisode
 import pub.tushflix.ui.PlayerActivity
 import pub.tushflix.ui.SERIAL_TYPES
 import pub.tushflix.ui.SHORTCUT_ROWS
+import pub.tushflix.ui.SearchField
+import pub.tushflix.ui.SearchRow
+import pub.tushflix.ui.SearchSection
 import pub.tushflix.ui.episodeCode
 import pub.tushflix.ui.historyRows
 import pub.tushflix.ui.searchKey
+import pub.tushflix.ui.searchRows
 import pub.tushflix.ui.syncSearch
 import pub.tushflix.ui.syncStoredItem
 import com.noma4i.dblayer.models.HistoryEntry as DbHistoryEntry
@@ -75,7 +82,18 @@ class AppRemoteData(
 
     override suspend fun search(query: String, page: Int): ItemPage {
         DblayerStore.ready.await()
-        return window(page, stored(searchKey(query), syncSearch(app, query)))
+        val answers = coroutineScope {
+            SearchField.entries.map { field ->
+                async {
+                    val synced = syncSearch(app, query, field)
+                    synced to read(searchKey(query, field)).map { local.decodeItem(it.payload) }
+                }
+            }.awaitAll()
+        }
+        val sections = answers.map { (synced, items) -> SearchSection(items, synced = true, failed = synced.isFailure) }
+        val films = searchRows(sections).filterIsInstance<SearchRow.Film>().map { it.item }
+        if (films.isEmpty()) answers.forEach { (synced, _) -> synced.getOrThrow() }
+        return window(page, films)
     }
 
     override suspend fun folders(): List<FolderCard> {
@@ -104,9 +122,11 @@ class AppRemoteData(
     }
 
     /** Stored rows of [key]; a failed sync with nothing stored is a failed request. */
-    private suspend fun rows(key: String, synced: Result<Unit>): List<ListEntry> = withContext(Dispatchers.IO) {
+    private suspend fun rows(key: String, synced: Result<Unit>): List<ListEntry> =
+        read(key).also { if (it.isEmpty()) synced.getOrThrow() }
+
+    private suspend fun read(key: String): List<ListEntry> = withContext(Dispatchers.IO) {
         ListEntry.where(ListEntry.listKey eq key).order(ListEntry.position.asc).read()
-            .also { if (it.isEmpty()) synced.getOrThrow() }
     }
 
     private suspend fun stored(key: String, synced: Result<Unit>): List<Item> =

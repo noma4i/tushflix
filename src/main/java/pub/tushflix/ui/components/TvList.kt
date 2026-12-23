@@ -13,9 +13,14 @@ import pub.tushflix.R
  * The one setup of a vertical list: [columns] = 1 is a list, more is a grid. The bottom padding is the
  * peek of the next row, and rows fade at the view edges, also while they scroll under that padding.
  * [holdFocusAtEnd] keeps DOWN on the last row; false where a control sits under the list.
+ * [isFullWidth] names the positions that take a whole row: section headers of section_header_height.
  */
-fun RecyclerView.setUpVerticalList(columns: Int = 1, holdFocusAtEnd: Boolean = true) {
-    layoutManager = TvListLayoutManager(this, columns, holdFocusAtEnd)
+fun RecyclerView.setUpVerticalList(
+    columns: Int = 1,
+    holdFocusAtEnd: Boolean = true,
+    isFullWidth: ((Int) -> Boolean)? = null,
+) {
+    layoutManager = TvListLayoutManager(this, columns, holdFocusAtEnd, isFullWidth)
     (itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
     updatePadding(bottom = resources.getDimensionPixelSize(R.dimen.list_peek))
     clipToPadding = false
@@ -50,9 +55,34 @@ internal fun coverFocused(
     extra[1] = maxOf(extra[1], childBottom - (height - paddingBottom))
 }
 
+/** The grid row of [position] in rows of [columns]; a full width position takes a row of its own. */
+internal fun gridRow(position: Int, columns: Int, isFullWidth: ((Int) -> Boolean)?): Int {
+    if (isFullWidth == null) return position / columns
+    var row = 0
+    var used = 0
+    for (index in 0..position) {
+        val span = if (isFullWidth(index)) columns else 1
+        if (used + span > columns) {
+            row++
+            used = 0
+        }
+        used += span
+    }
+    return row
+}
+
 /** True when [position] of [count] items in rows of [columns] sits in the last row. */
-internal fun isInLastRow(position: Int, count: Int, columns: Int): Boolean =
-    position >= 0 && count > 0 && position / columns == (count - 1) / columns
+internal fun isInLastRow(position: Int, count: Int, columns: Int, isFullWidth: ((Int) -> Boolean)? = null): Boolean =
+    position >= 0 && count > 0 && gridRow(position, columns, isFullWidth) == gridRow(count - 1, columns, isFullWidth)
+
+/** True when the row right above [position] is a full width one. */
+internal fun isUnderFullWidth(position: Int, columns: Int, isFullWidth: (Int) -> Boolean): Boolean {
+    if (position < 0 || isFullWidth(position)) return false
+    val row = gridRow(position, columns, isFullWidth)
+    var first = position
+    while (first > 0 && gridRow(first - 1, columns, isFullWidth) == row) first--
+    return first > 0 && isFullWidth(first - 1)
+}
 
 /**
  * Keeps the focused child laid out while the list scrolls to it, else a layout pass drops it and
@@ -63,10 +93,21 @@ private class TvListLayoutManager(
     list: RecyclerView,
     columns: Int,
     private val holdFocusAtEnd: Boolean,
+    private val isFullWidth: ((Int) -> Boolean)?,
 ) : GridLayoutManager(list.context, columns) {
 
     private val above = list.resources.getDimensionPixelSize(R.dimen.list_fade_edge) +
         list.resources.getDimensionPixelSize(R.dimen.space_sm)
+    private val headerHeight = list.resources.getDimensionPixelSize(R.dimen.section_header_height)
+
+    init {
+        // No span cache: a swapped adapter would keep the rows of the old one.
+        if (isFullWidth != null) {
+            spanSizeLookup = object : SpanSizeLookup() {
+                override fun getSpanSize(position: Int): Int = if (isFullWidth.invoke(position)) spanCount else 1
+            }
+        }
+    }
 
     override fun requestChildRectangleOnScreen(
         parent: RecyclerView,
@@ -75,8 +116,14 @@ private class TvListLayoutManager(
         immediate: Boolean,
         focusedChildVisible: Boolean,
     ): Boolean {
-        val margin = (child.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
-        val insets = focusInsets(child.height, height - paddingTop - paddingBottom, above, margin)
+        val margins = child.layoutParams as ViewGroup.MarginLayoutParams
+        // The header over the row of the child comes into view with it.
+        val header = if (isFullWidth != null && isUnderFullWidth(getPosition(child), spanCount, isFullWidth)) {
+            headerHeight + margins.topMargin
+        } else {
+            0
+        }
+        val insets = focusInsets(child.height, height - paddingTop - paddingBottom, above + header, margins.bottomMargin)
         val grown = Rect(rect.left, rect.top - insets.top, rect.right, rect.bottom + insets.bottom)
         // The whole view, not the padded area: clipToPadding is off, so a row in the padding is seen.
         val unseen = isFullyOutside(child.top, child.bottom, 0, height)
@@ -88,7 +135,7 @@ private class TvListLayoutManager(
     override fun onInterceptFocusSearch(focused: View, direction: Int): View? {
         if (holdFocusAtEnd && direction == View.FOCUS_DOWN) {
             val item = findContainingItemView(focused)
-            if (item != null && isInLastRow(getPosition(item), itemCount, spanCount)) return focused
+            if (item != null && isInLastRow(getPosition(item), itemCount, spanCount, isFullWidth)) return focused
         }
         return super.onInterceptFocusSearch(focused, direction)
     }

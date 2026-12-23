@@ -95,6 +95,7 @@
     <!-- List screens -->
     <string name="search_action">Найти</string>
     <string name="search_empty">Ничего не найдено</string>
+    <string name="search_cast_header">Актёры</string>
     <string name="bookmarks_empty">Закладок нет</string>
     <string name="upload_channel_title">Tushflix</string>
     <string name="upload_channel_text">Фоновая загрузка файлов</string>

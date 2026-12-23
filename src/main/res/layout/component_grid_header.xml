@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Full width section header inside a card grid (W4.6b): the look of section_header of the item screen,
+     start aligned with the cards; takes no focus. TvList counts section_header_height for it. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="@dimen/section_header_height"
+    android:layout_marginStart="@dimen/card_spacing"
+    android:focusable="false"
+    android:gravity="center_vertical"
+    android:singleLine="true"
+    android:textColor="@color/tushflix_text"
+    android:textSize="@dimen/text_meta"
+    android:textStyle="bold" />
