@@ -184,7 +184,11 @@ class SearchActivity : TushflixActivity() {
             val message = searchMessage(sections)
             if (message != SearchMessage.NONE) {
                 emptyView.setText(
-                    if (message == SearchMessage.SERVER_ERROR) R.string.error_server else R.string.search_empty,
+                    when (message) {
+                        SearchMessage.SERVER_ERROR -> R.string.error_server
+                        SearchMessage.ALL_HIDDEN -> R.string.hidden_content_all
+                        else -> R.string.search_empty
+                    },
                 )
             }
             emptyView.fadeVisible(message != SearchMessage.NONE)
@@ -223,7 +227,9 @@ class SearchActivity : TushflixActivity() {
                 // A broken stream brings no rows, so nothing is waited for.
                 val synced = sync != null && read && (broken || !stored || arrived > 0)
                 // With stored rows the section is answered, also when all of them are hidden (L7.7).
-                report(SearchSection(applier.items.toList(), synced, sync?.isFailure == true && arrived == 0))
+                val rows = applier.items.toList()
+                val failed = sync?.isFailure == true && arrived == 0
+                report(SearchSection(rows, synced, failed, allHidden = arrived > 0 && rows.isEmpty()))
             }
             try {
                 val films = local.filmStream(key, this)

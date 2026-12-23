@@ -48,6 +48,11 @@ class SearchSectionsTest {
             Message("all empty, one failed", listOf(done(), failed, done()), SearchMessage.SERVER_ERROR),
             Message("one failed beside rows", listOf(failed, done(2), done()), SearchMessage.NONE),
             Message("still running", listOf(done(), failed, running()), SearchMessage.NONE),
+            Message(
+                "found films all hidden, one failed",
+                listOf(done().copy(allHidden = true), failed, done()),
+                SearchMessage.ALL_HIDDEN,
+            ),
         ).forEach { case ->
             assertEquals(case.name, case.message, searchMessage(case.sections))
         }

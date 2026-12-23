@@ -362,13 +362,13 @@
     <string name="view_list">Вид: список</string>
     <string name="episode_cell_loading">…</string>
     <string name="episode_cell_none">—</string>
-    <string name="hide_anime">Скрыть аниме</string>
     <string name="list_settings">Настройки списка</string>
 
     <!-- Hidden content -->
     <string name="hidden_content_section">Каталог</string>
-    <string name="hidden_content_title">Скрывать в каталоге</string>
+    <string name="hidden_content_title">Что скрывать</string>
     <string name="hidden_content_none">Ничего</string>
+    <string name="hidden_content_all">Всё скрыто настройками</string>
     <string name="hidden_india">Индия</string>
     <string name="hidden_china">Китай, Гонконг, Тайвань</string>
     <string name="hidden_korea">Южная Корея</string>

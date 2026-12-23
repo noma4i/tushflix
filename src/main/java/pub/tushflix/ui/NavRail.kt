@@ -1,5 +1,7 @@
 package pub.tushflix.ui
 
+import pub.tushflix.data.ANIME_GENRE_ID
+
 import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.content.Context

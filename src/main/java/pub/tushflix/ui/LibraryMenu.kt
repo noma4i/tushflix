@@ -21,23 +21,18 @@ data class CatalogSource(
     }
 }
 
-/** The API genre of anime. */
-const val ANIME_GENRE_ID = 25
-
-fun isAnime(item: Item): Boolean = item.genres.orEmpty().any { it.id == ANIME_GENRE_ID }
-
-/** With anime hidden, further pages load while fewer cards than this show (spec 08-local-first L6.12b). */
-const val HIDE_ANIME_MIN_CARDS = 24
+/** With a switch on, further pages load while fewer cards than this show (spec 08-local-first L6.12c). */
+const val FILL_MIN_CARDS = 24
 
 /** Hard cap of the extra pages of one run. */
-const val HIDE_ANIME_MAX_EXTRA_PAGES = 10
+const val FILL_MAX_EXTRA_PAGES = 10
 
 /**
- * True when the next page must load on its own with anime hidden: fewer than [HIDE_ANIME_MIN_CARDS]
+ * True when the next page must load on its own while something is hidden: fewer than [FILL_MIN_CARDS]
  * cards show, or the focus is [nearEnd] (a page that adds no card causes no focus change).
  */
-fun shouldFillAnimeGap(
-    hideAnime: Boolean,
+fun shouldFillGap(
+    hiding: Boolean,
     shownCount: Int,
     extraPages: Int,
     loadedPage: Int,
@@ -45,17 +40,10 @@ fun shouldFillAnimeGap(
     exhausted: Boolean,
     nearEnd: Boolean = false,
 ): Boolean {
-    if (!hideAnime || exhausted || extraPages >= HIDE_ANIME_MAX_EXTRA_PAGES) return false
+    if (!hiding || exhausted || extraPages >= FILL_MAX_EXTRA_PAGES) return false
     if (totalPages != null && loadedPage >= totalPages) return false
-    return shownCount < HIDE_ANIME_MIN_CARDS || nearEnd
+    return shownCount < FILL_MIN_CARDS || nearEnd
 }
-
-/**
- * The anime answer of each of [rows] by [key]. An answer in [known] is taken over, [decide] runs only
- * for the other rows; keys that left [rows] are dropped.
- */
-fun <R> animeFlags(rows: List<R>, key: (R) -> Any, known: Map<Any, Boolean>, decide: (R) -> Boolean): Map<Any, Boolean> =
-    rows.associate { row -> key(row).let { it to (known[it] ?: decide(row)) } }
 
 /** Tabs of the "new episodes" screen (spec 08-local-first L6.12): label and the serials of one type by update. */
 val NEW_EPISODE_TABS: List<Pair<Int, CatalogSource>> = listOf(

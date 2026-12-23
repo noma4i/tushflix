@@ -146,6 +146,22 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_lg"
         android:layout_marginBottom="@dimen/space_sm"
+        android:text="@string/hidden_content_section"
+        android:textColor="@color/tushflix_text"
+        android:textSize="@dimen/text_row_header"
+        android:textStyle="bold" />
+
+    <LinearLayout
+        android:id="@+id/settings_catalog_rows"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_lg"
+        android:layout_marginBottom="@dimen/space_sm"
         android:text="@string/tvhome_section"
         android:textColor="@color/tushflix_text"
         android:textSize="@dimen/text_row_header"

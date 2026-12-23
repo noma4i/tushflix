@@ -8,12 +8,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import pub.tushflix.data.CatalogView
-import pub.tushflix.data.HideAnimeStore
 import pub.tushflix.data.NewEpisodesViewStore
 import pub.tushflix.model.Item
 
@@ -59,17 +56,6 @@ class NewEpisodesListTest {
         assertEquals(CatalogView.LIST, NewEpisodesViewStore({ stored }, { stored = it }).load())
         stored = "other"
         assertEquals(CatalogView.GRID, store.load())
-    }
-
-    @Test
-    fun hideAnimeDefaultsToOffAndPersists() {
-        var stored: Boolean? = null
-        val store = HideAnimeStore({ stored ?: false }, { stored = it })
-        assertFalse(store.load())
-        store.save(true)
-        assertTrue(HideAnimeStore({ stored ?: false }, { stored = it }).load())
-        store.save(false)
-        assertFalse(store.load())
     }
 
     @Test

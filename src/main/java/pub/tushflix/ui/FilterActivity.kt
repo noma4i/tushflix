@@ -344,14 +344,20 @@ class FilterActivity : TushflixActivity() {
         )
         var failed: Boolean? = null
         var stored = 0
-        // Text only when no card shows: error after a failed first fetch, empty after a good one or
-        // when every stored row is hidden.
+        // Text only when no card shows: "all hidden" when rows are stored, else error after a failed
+        // first fetch, empty after a good one.
         fun showState() {
             if (items.isNotEmpty() || (failed == null && stored == 0)) {
                 emptyView.fadeVisible(false)
                 return
             }
-            emptyView.setText(if (failed == true && stored == 0) R.string.error_server else R.string.search_empty)
+            emptyView.setText(
+                when {
+                    stored > 0 -> R.string.hidden_content_all
+                    failed == true -> R.string.error_server
+                    else -> R.string.search_empty
+                },
+            )
             emptyView.fadeVisible(true)
         }
         resultsJob?.cancel()

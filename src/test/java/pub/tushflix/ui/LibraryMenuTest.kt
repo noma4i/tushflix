@@ -7,6 +7,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import pub.tushflix.R
+import pub.tushflix.data.HiddenSwitch
+import pub.tushflix.data.rowValues
 import pub.tushflix.model.Genre
 import pub.tushflix.model.Item
 
@@ -149,6 +151,7 @@ class LibraryMenuTest {
 
     @Test
     fun animeIsGenre25() {
+        val isAnime = HiddenSwitch.ANIME.hides
         assertTrue(isAnime(Item(id = 1, genres = listOf(Genre(id = 1), Genre(id = 25)))))
         assertFalse(isAnime(Item(id = 2, genres = listOf(Genre(id = 1)))))
         assertFalse(isAnime(Item(id = 3, genres = emptyList())))
@@ -164,12 +167,12 @@ class LibraryMenuTest {
         total: Int? = null,
         exhausted: Boolean = false,
         nearEnd: Boolean = false,
-    ) = shouldFillAnimeGap(hideAnime, shown, extra, page, total, exhausted, nearEnd)
+    ) = shouldFillGap(hideAnime, shown, extra, page, total, exhausted, nearEnd)
 
     @Test
     fun fillDecision() {
-        assertEquals(24, HIDE_ANIME_MIN_CARDS)
-        assertEquals(10, HIDE_ANIME_MAX_EXTRA_PAGES)
+        assertEquals(24, FILL_MIN_CARDS)
+        assertEquals(10, FILL_MAX_EXTRA_PAGES)
         assertTrue(fill())
         assertFalse(fill(hideAnime = false, nearEnd = true))
         assertTrue(fill(shown = 23))
@@ -193,13 +196,13 @@ class LibraryMenuTest {
     }
 
     @Test
-    fun animeFlagsDecideEachRowOnceAndDropGoneKeys() {
+    fun rowValuesDecideEachRowOnceAndDropGoneKeys() {
         val decided = mutableListOf<String>()
         val decide = { row: String -> decided.add(row); row.startsWith("a") }
-        val first = animeFlags(listOf("a1", "b1"), { it }, emptyMap(), decide)
+        val first = rowValues(listOf("a1", "b1"), { it }, emptyMap(), decide)
         assertEquals(mapOf<Any, Boolean>("a1" to true, "b1" to false), first)
         decided.clear()
-        val second = animeFlags(listOf("b1", "a2"), { it }, first, decide)
+        val second = rowValues(listOf("b1", "a2"), { it }, first, decide)
         assertEquals(mapOf<Any, Boolean>("b1" to false, "a2" to true), second)
         assertEquals(listOf("a2"), decided)
     }

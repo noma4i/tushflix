@@ -16,9 +16,14 @@ enum class SearchField(val field: String, val prefix: String, @StringRes val hea
 
 /**
  * One section of a search: its stored [rows]; [synced] once its sync ended and the rows it stored were
- * read; [failed] when that sync failed.
+ * read; [failed] when that sync failed; [allHidden] when it has stored rows and the switches hide each.
  */
-data class SearchSection(val rows: List<Item> = emptyList(), val synced: Boolean = false, val failed: Boolean = false) {
+data class SearchSection(
+    val rows: List<Item> = emptyList(),
+    val synced: Boolean = false,
+    val failed: Boolean = false,
+    val allHidden: Boolean = false,
+) {
     val answered: Boolean get() = rows.isNotEmpty() || synced
 }
 
@@ -53,11 +58,13 @@ fun searchRows(sections: List<SearchSection>): List<SearchRow> {
     }
 }
 
-enum class SearchMessage { NONE, EMPTY, SERVER_ERROR }
+enum class SearchMessage { NONE, EMPTY, ALL_HIDDEN, SERVER_ERROR }
 
-/** The message over the results: only when every sync ended and no section has a film. */
+/** The message over the results: only when every sync ended and no section shows a film. */
 fun searchMessage(sections: List<SearchSection>): SearchMessage = when {
     sections.any { !it.synced || it.rows.isNotEmpty() } -> SearchMessage.NONE
+    // Films were found: never a server error, also when another section failed (L7.7).
+    sections.any { it.allHidden } -> SearchMessage.ALL_HIDDEN
     sections.any { it.failed } -> SearchMessage.SERVER_ERROR
     else -> SearchMessage.EMPTY
 }

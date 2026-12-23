@@ -55,7 +55,9 @@ class PersonResultsActivity : TushflixActivity() {
                 }
                 val items = response.items.orEmpty().filter { (it.id ?: 0) > 0 }
                 // The answer is not stored: the switches apply to it here, and again after each change.
-                app.hiddenContent.shown.collect { hidden -> show(items.filterNot(hidden::hides)) }
+                app.hiddenContent.shown.collect { hidden ->
+                    show(items.filterNot(hidden::hides), answered = items.size)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -65,11 +67,16 @@ class PersonResultsActivity : TushflixActivity() {
         }
     }
 
-    private fun show(items: List<Item>) {
+    /** [answered] counts the films of the answer, hidden ones included. */
+    private fun show(items: List<Item>, answered: Int) {
         list.adapter = ItemCardsAdapter(items) { id ->
             startActivity(Intent(this, InfoActivity::class.java).apply { putExtra("item_id", id) })
         }
-        if (items.isEmpty()) showMessage(R.string.search_empty) else emptyView.fadeVisible(false)
+        when {
+            items.isNotEmpty() -> emptyView.fadeVisible(false)
+            answered > 0 -> showMessage(R.string.hidden_content_all)
+            else -> showMessage(R.string.search_empty)
+        }
     }
 
     private fun showMessage(text: Int) {

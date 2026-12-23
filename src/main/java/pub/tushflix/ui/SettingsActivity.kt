@@ -138,6 +138,7 @@ class SettingsActivity : TushflixActivity() {
         UpdateSettings(this, findViewById(R.id.settings_update_rows))
         PlayerSettings(this, findViewById(R.id.settings_player_rows))
         RemoteSettings(this, findViewById(R.id.settings_remote_rows))
+        HiddenContentSettings(this, findViewById(R.id.settings_catalog_rows))
         HomeScreenSettings(this, findViewById(R.id.settings_home_rows))
         cache = CacheSection(this,findViewById(R.id.settings_cache_rows)).also { it.build() }
         startAccount(userRow, subRow)

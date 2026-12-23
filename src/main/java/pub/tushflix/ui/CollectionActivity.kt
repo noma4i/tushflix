@@ -100,8 +100,8 @@ class CollectionActivity : TushflixActivity() {
     }
 
     /**
-     * Text only when no card shows: error after a failed first fetch, empty after a good one or when
-     * every stored row is hidden.
+     * Text only when no card shows: "all hidden" when rows are stored, else error after a failed first
+     * fetch, empty after a good one.
      */
     private fun showState() {
         contentReady()
@@ -110,7 +110,13 @@ class CollectionActivity : TushflixActivity() {
             emptyView.fadeVisible(false)
             return
         }
-        emptyView.setText(if (failed == true && stored == 0) R.string.error_server else R.string.collections_empty)
+        emptyView.setText(
+            when {
+                stored > 0 -> R.string.hidden_content_all
+                failed == true -> R.string.error_server
+                else -> R.string.collections_empty
+            },
+        )
         emptyView.fadeVisible(true)
     }
 

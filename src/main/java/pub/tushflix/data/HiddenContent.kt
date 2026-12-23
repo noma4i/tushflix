@@ -72,7 +72,7 @@ data class HiddenContent(val on: Set<HiddenSwitch> = emptySet()) {
 
 /**
  * The stored switches (L7.6): SharedPreferences "tushflix_view", key "hidden_content" = set of ids.
- * The first read without this key takes over the former "hide anime" switch. Main thread only.
+ * The first read without this key takes over the former "hide anime" switch. [set]: main thread only.
  */
 class HiddenContentStore(
     read: () -> Set<String>?,
