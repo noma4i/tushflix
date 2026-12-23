@@ -25,19 +25,16 @@ import pub.tushflix.ui.components.NavigationDim
 import pub.tushflix.ui.components.PosterCard
 import pub.tushflix.ui.components.fadeVisible
 import pub.tushflix.ui.components.setUpVerticalList
-import com.noma4i.dblayer.eq
-import com.noma4i.dblayer.models.ListEntry
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.data.DblayerStore
 import pub.tushflix.data.Ttl
+import pub.tushflix.data.firstLoadSynced
 import pub.tushflix.model.Item
 
 private const val SEARCH_DEBOUNCE_MS = 400L
@@ -220,8 +217,7 @@ class SearchActivity : TushflixActivity() {
             var sync: Result<Unit>? = null
             fun publish() {
                 // Synced only when the rows the sync stored arrived too: else a later section would show first.
-                // A broken stream brings no rows, so nothing is waited for.
-                val synced = sync != null && read && (broken || !stored || arrived > 0)
+                val synced = firstLoadSynced(sync != null, read, broken, stored, arrived)
                 // With stored rows the section is answered, also when all of them are hidden (L7.7).
                 val rows = applier.items.toList()
                 val failed = sync?.isFailure == true && arrived == 0
@@ -246,21 +242,10 @@ class SearchActivity : TushflixActivity() {
                 broken = true
             }
             val result = syncSearch(app, query, field)
-            stored = hasStoredRows(key)
+            stored = local.hasStoredRows(key)
             sync = result
             publish()
         }
-
-    private suspend fun hasStoredRows(key: String): Boolean = withContext(Dispatchers.IO) {
-        try {
-            ListEntry.where(ListEntry.listKey eq key).read().isNotEmpty()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (e: Exception) {
-            Log.e(TAG, "read failed: $key", e)
-            false
-        }
-    }
 }
 
 private object SilentNotifier : ListNotifier {

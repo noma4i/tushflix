@@ -1,5 +1,6 @@
 package pub.tushflix.data
 
+import android.util.Log
 import com.noma4i.dblayer.AccountScope
 import com.noma4i.dblayer.Projected
 import com.noma4i.dblayer.eq
@@ -275,6 +276,18 @@ class LocalCatalog(
                     }
                 },
             )
+        }
+    }
+
+    /** True when the list [key] has a stored row; false also when the read fails. */
+    suspend fun hasStoredRows(key: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            ListEntry.where(ListEntry.listKey eq key).read().isNotEmpty()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            Log.e("TushflixCatalog", "read failed: $key", e)
+            false
         }
     }
 

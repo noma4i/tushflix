@@ -17,6 +17,7 @@ import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.data.DblayerStore
 import pub.tushflix.data.Ttl
+import pub.tushflix.data.firstLoadSynced
 import pub.tushflix.model.Item
 
 /**
@@ -35,6 +36,10 @@ class CollectionActivity : TushflixActivity() {
 
     /** The stored list arrived, its films decoded, or the stream is broken. */
     private var read = false
+    private var broken = false
+
+    /** The store has rows after the sync, they may still be on the way here. */
+    private var rowsStored = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -79,6 +84,7 @@ class CollectionActivity : TushflixActivity() {
                     films.collect {
                         applier.deliverFilms(it)
                         read = read || it.revision != null || it.broken
+                        broken = it.broken
                         stored = it.stored
                         showState()
                     }
@@ -88,12 +94,14 @@ class CollectionActivity : TushflixActivity() {
             } catch (e: Exception) {
                 Log.e(TAG, "open stream failed: $key", e)
                 read = true
+                broken = true
             }
             val result = local.syncList(key, Ttl.COLLECTIONS) {
                 app.apiClient.catalog.getCollectionItems(collectionId).items.orEmpty()
                     .map { local.encode(it, Item.serializer()) }
             }
             result.exceptionOrNull()?.let { Log.w(TAG, "sync failed: $key", it) }
+            rowsStored = local.hasStoredRows(key)
             syncFailed = result.isFailure
             showState()
         }
@@ -106,7 +114,9 @@ class CollectionActivity : TushflixActivity() {
     private fun showState() {
         contentReady()
         val failed = syncFailed
-        if (!read || applier.items.isNotEmpty() || (failed == null && stored == 0)) {
+        // Rows that arrived and are all hidden are an answer also while the sync runs.
+        val answered = stored > 0 || firstLoadSynced(failed != null, read, broken, rowsStored, stored)
+        if (applier.items.isNotEmpty() || !answered) {
             emptyView.fadeVisible(false)
             return
         }

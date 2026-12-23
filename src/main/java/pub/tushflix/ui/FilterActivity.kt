@@ -16,6 +16,7 @@ import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.data.DblayerStore
 import pub.tushflix.data.HiddenContent
+import pub.tushflix.data.firstLoadSynced
 import pub.tushflix.data.Prefetch
 import pub.tushflix.data.SubtitleOption
 import pub.tushflix.data.Ttl
@@ -389,10 +390,15 @@ class FilterActivity : TushflixActivity() {
         var stored = 0
         // The stored list arrived, its films decoded, or the stream is broken.
         var read = false
+        var broken = false
+        // The store has rows after the sync, they may still be on the way here.
+        var rowsStored = false
         // Text only when no card shows: "all hidden" when rows are stored, else error after a failed
         // first fetch, empty after a good one.
         fun showState() {
-            if (!read || items.isNotEmpty() || (failed == null && stored == 0)) {
+            // Rows that arrived and are all hidden are an answer also while the sync runs.
+            val answered = stored > 0 || firstLoadSynced(failed != null, read, broken, rowsStored, stored)
+            if (items.isNotEmpty() || !answered) {
                 emptyView.fadeVisible(false)
                 return
             }
@@ -414,6 +420,7 @@ class FilterActivity : TushflixActivity() {
                     films.collect {
                         applier.deliverFilms(it)
                         read = read || it.revision != null || it.broken
+                        broken = it.broken
                         stored = it.stored
                         showState()
                     }
@@ -423,6 +430,7 @@ class FilterActivity : TushflixActivity() {
             } catch (e: Exception) {
                 Log.e(TAG, "open stream failed: $key", e)
                 read = true
+                broken = true
             }
             val result = local.syncList(key, Ttl.FILTER_RESULTS) {
                 app.apiClient.catalog.getItems(
@@ -434,6 +442,7 @@ class FilterActivity : TushflixActivity() {
                 ).items.orEmpty().map { local.encode(it, Item.serializer()) }
             }
             result.exceptionOrNull()?.let { Log.w(TAG, "sync failed: $key", it) }
+            rowsStored = local.hasStoredRows(key)
             failed = result.isFailure
             showState()
         }

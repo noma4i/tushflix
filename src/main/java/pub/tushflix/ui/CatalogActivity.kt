@@ -26,6 +26,7 @@ import pub.tushflix.TushflixApp
 import pub.tushflix.data.CatalogView
 import pub.tushflix.data.DblayerStore
 import pub.tushflix.data.HiddenContent
+import pub.tushflix.data.firstLoadSynced
 import pub.tushflix.data.NewEpisodesViewStore
 import pub.tushflix.data.Prefetch
 import pub.tushflix.data.Ttl
@@ -131,6 +132,10 @@ class CatalogActivity : TushflixActivity() {
 
     /** Rows of the stored page 1, hidden ones included. */
     private var page1Stored = 0
+
+    /** The store has rows of page 1 after the sync, they may still be on the way here. */
+    private var rowsStored = false
+    private var broken = false
 
     /** Pages loaded in the current run; a focus move near the end starts a new run. */
     private var extraPages = 0
@@ -419,6 +424,8 @@ class CatalogActivity : TushflixActivity() {
         synced = false
         failed = false
         page1Stored = 0
+        rowsStored = false
+        broken = false
         extraPages = 0
         pageFailed = false
         source = next
@@ -448,12 +455,14 @@ class CatalogActivity : TushflixActivity() {
             films.collect {
                 if (applier.deliverFilms(it)) delivered = true
                 page1Stored = it.stored
+                broken = it.broken
                 fillGap()
                 render()
             }
         }
         scope.launch {
             failed = Prefetch.syncCatalog(app, shownSource, Ttl.CATALOG).isFailure
+            rowsStored = app.localCatalog.hasStoredRows(Prefetch.catalogKey(shownSource))
             synced = true
             render()
         }
@@ -473,7 +482,9 @@ class CatalogActivity : TushflixActivity() {
             return
         }
         if (!delivered && !synced) return
-        if (!synced || (hidden.any && loading)) {
+        // The rows the sync stored are still on the way: the screen stays as during the sync.
+        val waiting = delivered && !firstLoadSynced(synced, delivered, broken, rowsStored, page1Stored)
+        if (!synced || waiting || (hidden.any && loading)) {
             emptyView.fadeVisible(false)
             showPlaceholders()
             contentBound()
