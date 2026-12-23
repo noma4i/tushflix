@@ -26,7 +26,7 @@ android {
 
     defaultConfig {
         applicationId = "pub.tushflix"
-        // DBlayer needs lifecycle 2.11 (minSdk 23). TV-only app: devices are API 31.
+        // DBlayer needs lifecycle 2.11 (minSdk 23). TV-only app: BRAVIA is API 31, old projectors are API 23.
         minSdk = 23
         targetSdk = 31
         // versionCode = major * 10000 + minor * 100 + patch
@@ -144,8 +144,8 @@ dependencies {
     implementation("com.noma4i:medialayer:3.77.1")
 
     // DBlayer: owner local storage library (SQLite, live rows, local-first).
-    // minSdk 33 like MediaLayer; same overrideLibrary decision.
-    implementation("com.noma4i:dblayer:6.59.7")
+    // Local storage works from API 23; only its uploads, unused here, need API 33.
+    implementation("com.noma4i:dblayer:6.63.0")
     // Generated models carry @Immutable from Compose runtime annotations.
     implementation("androidx.compose.runtime:runtime:1.7.6")
 
