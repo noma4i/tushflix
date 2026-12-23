@@ -45,10 +45,10 @@ class StarRow : Component<StarRowModel> {
     override fun bind(view: View, model: StarRowModel) {
         view.findViewById<TextView>(R.id.st_title).text = model.title
         view.findViewById<TextView>(R.id.st_value).text = model.valueText
-        val filled = ContextCompat.getColor(view.context, R.color.tushflix_accent)
-        val empty = ContextCompat.getColor(view.context, R.color.tushflix_chip_bg)
+        val filled = ContextCompat.getColorStateList(view.context, R.color.tushflix_accent)
+        val empty = ContextCompat.getColorStateList(view.context, R.color.tushflix_chip_bg)
         val stars = view.findViewById<LinearLayout>(R.id.st_stars).children.filterIsInstance<ImageView>()
-        stars.zip(filledStars(model.stars).asSequence()).forEach { (star, on) -> star.setColorFilter(if (on) filled else empty) }
+        stars.zip(filledStars(model.stars).asSequence()).forEach { (star, on) -> star.imageTintList = if (on) filled else empty }
         view.contentDescription = model.title
         ViewCompat.setStateDescription(view, model.valueText)
     }
