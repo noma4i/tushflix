@@ -60,10 +60,15 @@ class SpeedtestActivity : TushflixActivity() {
     }
 
     private suspend fun measureApi(app: TushflixApp): Long = withContext(Dispatchers.IO) {
+        // The API client of the app, so the measured address is the one the app uses.
+        val api = app.apiClient.http.newBuilder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .build()
         var total = 0L
         repeat(3) {
             val started = System.nanoTime()
-            client.newCall(Request.Builder().url("${ApiClient.BASE_URL}/api/v1/items/main?page=1").build())
+            api.newCall(Request.Builder().url("${ApiClient.BASE_URL}/api/v1/items/main?page=1").build())
                 .execute().use { response -> response.body?.string() }
             total += (System.nanoTime() - started) / 1_000_000
         }

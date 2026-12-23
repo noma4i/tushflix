@@ -3,6 +3,8 @@ package pub.tushflix.api
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.util.Log
+import java.util.concurrent.TimeUnit
 import io.ktor.client.*
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.contentnegotiation.*
@@ -10,6 +12,7 @@ import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.*
 import io.ktor.http.*
 import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
 import pub.tushflix.net.Network
 import io.ktor.serialization.kotlinx.json.json
 
@@ -19,7 +22,9 @@ import io.ktor.serialization.kotlinx.json.json
  *  - oauth: no token, api/oauth2
  *  - api2:  no token, api2/v1.1
  *
- * Base URL: http://cdn-service.online.
+ * Requests are built on [BASE_URL] and go to the current address of [ApiAddresses] (spec M1.1h),
+ * in rank order: https://cdn-service.online, http://cdn-service.online,
+ * http://cdn-service.online. (dot at the end).
  * Timeouts: Ktor defaults apply until a device run proves the right call.
  * No request logging: tokens must stay out of logs.
  */
@@ -28,8 +33,23 @@ class ApiClient private constructor(private val context: Context) {
     @Volatile
     private var authToken: String? = null
 
+    private val addresses = ApiAddresses(
+        addresses = API_ADDRESSES,
+        probeBase = Network.client,
+        store = PrefsAddressStore(context),
+        wallMs = System::currentTimeMillis,
+        monotonicMs = { TimeUnit.NANOSECONDS.toMillis(System.nanoTime()) },
+        log = { Log.i(LOG_TAG, it) },
+    )
+
+    /** The one OkHttp client of API requests; it shares the pool and the dispatcher of [Network]. */
+    val http: OkHttpClient = Network.client.newBuilder()
+        .addInterceptor(addresses)
+        .addNetworkInterceptor(addresses.reachedMarker)
+        .build()
+
     private fun newClient(withAuth: Boolean): HttpClient = HttpClient(OkHttp) {
-        engine { preconfigured = Network.client }
+        engine { preconfigured = http }
         install(ContentNegotiation) { json(json) }
         if (withAuth) {
             defaultRequest {
@@ -85,7 +105,9 @@ class ApiClient private constructor(private val context: Context) {
     }
 
     companion object {
-        const val BASE_URL = "http://cdn-service.online"
+        const val BASE_URL = "https://cdn-service.online"
+
+        private const val LOG_TAG = "ApiAddress"
 
         /** The one Json instance of the app: REST bodies and stored payloads decode with it. */
         val json = Json {
