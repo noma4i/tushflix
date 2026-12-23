@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Shader
+import android.os.Build
 import android.view.View
 import androidx.annotation.ColorRes
 import androidx.leanback.widget.BaseGridView
@@ -26,7 +27,7 @@ enum class FadeAxis { Vertical, Horizontal, Both }
  * fades the view edge itself (not the padding edge) and only on an edge that hides content.
  * [atViewEdge] gives the same to a RecyclerView whose cards scroll under its padding.
  * [topOverPicture] marks a grid whose top edge lies over a picture, [surface] is the colour under the
- * grid: the painted fade of a weak device goes to it (spec 10 M4.5).
+ * grid: up to API 25 the painted fade goes to it, from API 26 every device draws with a layer (spec 10 M4.5).
  */
 fun View.applyEdgeFade(
     axis: FadeAxis,
@@ -38,7 +39,7 @@ fun View.applyEdgeFade(
     val vertical = axis != FadeAxis.Horizontal
     val horizontal = axis != FadeAxis.Vertical
     if (this is BaseGridView || (atViewEdge && this is RecyclerView)) {
-        val paintColor = if (isWeakDevice(context)) context.getColor(surface) else null
+        val paintColor = if (paintsEdgeFade(Build.VERSION.SDK_INT)) context.getColor(surface) else null
         replaceGridFade(GridEdgeFade(vertical, horizontal, length, paintColor, topOverPicture))
         return
     }
@@ -54,6 +55,9 @@ private fun RecyclerView.replaceGridFade(fade: GridEdgeFade) {
     }
     addItemDecoration(fade)
 }
+
+/** Android 7.1 or older: the renderer pays for a whole-grid layer (spec 10 M4.5). */
+internal fun paintsEdgeFade(sdk: Int): Boolean = sdk <= 25
 
 /** A rectangle in grid coordinates. Mutable, so a draw pass allocates nothing. */
 internal class Bounds(var left: Float = 0f, var top: Float = 0f, var right: Float = 0f, var bottom: Float = 0f) {
@@ -90,7 +94,7 @@ internal fun coverStrip(strip: Bounds, child: Bounds, alongX: Boolean, out: Boun
  * layer and composites it back. The layer is a hardware layer: hardware poster bitmaps draw as usual
  * (W0.4a: no software canvas).
  *
- * Painted (weak device, spec 10 M4.5): no layer. After the children a gradient of [paintColor] is drawn
+ * Painted (up to API 25, spec 10 M4.5): no layer. After the children a gradient of [paintColor] is drawn
  * over each child that reaches into the strip of an edge. With [topOverPicture] the top edge keeps the
  * layer way, opened only while a child is cut by that edge.
  */

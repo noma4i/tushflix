@@ -6,6 +6,13 @@ import org.junit.Test
 class EdgeFadeTest {
 
     @Test
+    fun theGradientIsPaintedUpToApi25() {
+        listOf(23 to true, 24 to true, 25 to true, 26 to false, 28 to false, 31 to false).forEach { (sdk, painted) ->
+            assertEquals("API $sdk", painted, paintsEdgeFade(sdk))
+        }
+    }
+
+    @Test
     fun stripCoversOnlyTheChildInTheEdge() {
         class Case(val name: String, val strip: Bounds, val child: Bounds, val alongX: Boolean, val cover: List<Float>?)
 
