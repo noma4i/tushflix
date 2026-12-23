@@ -289,7 +289,7 @@ class LocalCatalog(
             inFlight[key]?.let { return@synchronized it to false }
             val deferred = syncScope.async(start = CoroutineStart.LAZY) { block() }
             inFlight[key] = deferred
-            deferred.invokeOnCompletion { synchronized(inFlight) { inFlight.remove(key, deferred) } }
+            deferred.invokeOnCompletion { synchronized(inFlight) { if (inFlight[key] === deferred) inFlight.remove(key) } }
             deferred to true
         }
         if (created.second) created.first.start()

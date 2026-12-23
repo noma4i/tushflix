@@ -3,8 +3,6 @@ package pub.tushflix.remote
 import android.app.Activity
 import android.app.Application
 import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -19,6 +17,7 @@ import kotlinx.coroutines.SupervisorJob
 import pub.tushflix.TushflixApp
 import pub.tushflix.data.TokenStore
 import pub.tushflix.net.Network
+import pub.tushflix.net.watchNetworks
 
 /** Builds the remote of the app: it follows the foreground state and tracks the resumed screen. */
 fun startRemote(app: TushflixApp): RemoteLink {
@@ -58,15 +57,7 @@ private fun watchNetwork(app: Application, link: RemoteLink) {
         override fun onAvailable(network: android.net.Network) = link.networkChanged(network)
     }
     // Without the callback the heartbeat still finds a dead socket.
-    runCatching {
-        val manager = app.getSystemService(ConnectivityManager::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            manager.registerDefaultNetworkCallback(callback)
-        } else {
-            val request = NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
-            manager.registerNetworkCallback(request, callback)
-        }
-    }
+    runCatching { app.getSystemService(ConnectivityManager::class.java).watchNetworks(callback) }
 }
 
 /** The resumed activity: the screen that can start the player. */

@@ -41,6 +41,7 @@ import pub.tushflix.data.Ttl
 import pub.tushflix.data.isStale
 import pub.tushflix.media.COUNTDOWN_WARM_DELAY_MS
 import pub.tushflix.media.warmTarget
+import pub.tushflix.net.watchNetworks
 import pub.tushflix.player.bestFileUrls
 import pub.tushflix.databinding.ActivityPlayerBinding
 import pub.tushflix.model.Episode
@@ -639,7 +640,7 @@ class PlayerActivity : TushflixActivity() {
                 runOnUiThread { retryAfterNetworkReturns() }
             }
         }
-        applicationContext.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(callback)
+        applicationContext.getSystemService(ConnectivityManager::class.java)?.watchNetworks(callback)
         networkCallback = callback
     }
 

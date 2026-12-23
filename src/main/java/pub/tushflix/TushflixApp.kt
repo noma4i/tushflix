@@ -34,6 +34,7 @@ import pub.tushflix.data.shouldPrefetchOnStart
 import pub.tushflix.media.Images
 import pub.tushflix.media.MediaLayerSetup
 import pub.tushflix.media.resetStreamCacheAtStart
+import pub.tushflix.net.Network
 import pub.tushflix.remote.RemoteLink
 import pub.tushflix.remote.startRemote
 import pub.tushflix.tvhome.HomeChannelsSync
@@ -91,6 +92,7 @@ class TushflixApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Network.init(this)
         // MediaLayer core first: images and cache budget depend on it.
         MediaLayerSetup.open(this)
         Images.init(this)

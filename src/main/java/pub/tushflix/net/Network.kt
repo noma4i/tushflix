@@ -1,9 +1,12 @@
 package pub.tushflix.net
 
+import android.content.Context
+import android.os.Build
 import okhttp3.Dns
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.dnsoverhttps.DnsOverHttps
+import pub.tushflix.R
 import java.io.IOException
 import java.net.InetAddress
 import java.net.UnknownHostException
@@ -22,10 +25,32 @@ object Network {
     private const val CLOUDFLARE_DOH_URL = "https://cloudflare-dns.com/dns-query"
     private const val BOOTSTRAP_TIMEOUT_SECONDS = 5L
 
+    @Volatile
+    private var appContext: Context? = null
+
+    /** Call before the first use of [client]: up to API 25 it reads certificates from the resources. */
+    fun init(context: Context) {
+        appContext = context.applicationContext
+    }
+
+    /** Throws up to API 25 without [init]: a client without the added roots must not be built. */
+    private val oldTrust by lazy {
+        oldAndroidTrust(Build.VERSION.SDK_INT) {
+            val resources = checkNotNull(appContext) { "Network.init was not called" }.resources
+            listOf(R.raw.isrg_root_x1, R.raw.isrg_root_x2).map { resources.openRawResource(it) }
+        }
+    }
+
+    private fun clientBuilder(): OkHttpClient.Builder {
+        val builder = OkHttpClient.Builder()
+        oldTrust?.let { builder.sslSocketFactory(it.sslSocketFactory(), it.trustManager) }
+        return builder
+    }
+
     val client: OkHttpClient by lazy {
         val google = dohDns(GOOGLE_DOH_URL, ipv4(8, 8, 8, 8), ipv4(8, 8, 4, 4))
         val cloudflare = dohDns(CLOUDFLARE_DOH_URL, ipv4(1, 1, 1, 1), ipv4(1, 0, 0, 1))
-        OkHttpClient.Builder()
+        clientBuilder()
             .dns(
                 CachingDns(dnsChain(google, cloudflare, Dns.SYSTEM)) {
                     TimeUnit.NANOSECONDS.toMillis(System.nanoTime())
@@ -41,7 +66,7 @@ object Network {
         InetAddress.getByAddress(byteArrayOf(a.toByte(), b.toByte(), c.toByte(), d.toByte()))
 
     private fun dohDns(url: String, vararg bootstrap: InetAddress): Dns {
-        val bootstrapClient = OkHttpClient.Builder()
+        val bootstrapClient = clientBuilder()
             .connectTimeout(BOOTSTRAP_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .readTimeout(BOOTSTRAP_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .writeTimeout(BOOTSTRAP_TIMEOUT_SECONDS, TimeUnit.SECONDS)

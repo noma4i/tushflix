@@ -81,6 +81,8 @@ android {
     }
 
     compileOptions {
+        // Java 8 classes that Android 6 does not have, also for library code (spec A1).
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -99,6 +101,8 @@ kotlin {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
+
     debugImplementation("com.squareup.leakcanary:leakcanary-android:2.14")
 
     // Android TV (Leanback)
@@ -123,6 +127,7 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:5.5.0")
     implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:5.5.0")
     implementation("com.squareup.okhttp3:okhttp-sse:5.5.0")
+    implementation("com.squareup.okhttp3:okhttp-tls:5.5.0")
 
     // Media3 ExoPlayer + UI (HLS module: .m3u8 playback)
     implementation("androidx.media3:media3-exoplayer:1.5.1")
