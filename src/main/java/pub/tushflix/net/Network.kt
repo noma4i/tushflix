@@ -9,6 +9,10 @@ import okhttp3.dnsoverhttps.DnsOverHttps
 import pub.tushflix.R
 import java.io.IOException
 import java.net.InetAddress
+import java.net.Proxy
+import java.net.ProxySelector
+import java.net.SocketAddress
+import java.net.URI
 import java.net.UnknownHostException
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
@@ -56,6 +60,7 @@ object Network {
                     TimeUnit.NANOSECONDS.toMillis(System.nanoTime())
                 },
             )
+            .proxySelector(LoopbackDirectProxySelector)
             .build()
     }
 
@@ -77,6 +82,30 @@ object Network {
             .bootstrapDnsHosts(*bootstrap)
             .includeIPv6(false)
             .build()
+    }
+}
+
+/**
+ * The system proxy for every outside host, no proxy for this device itself (spec M1.1j).
+ * The default selector is read at each call: the system replaces it when the network changes.
+ */
+internal object LoopbackDirectProxySelector : ProxySelector() {
+
+    private val loopbackIpv4 = Regex("""127(\.\d{1,3}){3}""")
+
+    override fun select(uri: URI): List<Proxy> {
+        if (isLoopback(uri.host)) return listOf(Proxy.NO_PROXY)
+        return getDefault()?.select(uri) ?: listOf(Proxy.NO_PROXY)
+    }
+
+    override fun connectFailed(uri: URI, address: SocketAddress, failure: IOException) {
+        getDefault()?.connectFailed(uri, address, failure)
+    }
+
+    /** Decides by the text of the host only: no name lookup. */
+    private fun isLoopback(host: String?): Boolean {
+        val name = host?.removeSurrounding("[", "]") ?: return false
+        return name == "::1" || name.equals("localhost", ignoreCase = true) || loopbackIpv4.matches(name)
     }
 }
 
