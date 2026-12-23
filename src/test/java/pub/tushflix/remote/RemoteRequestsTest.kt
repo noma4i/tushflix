@@ -108,10 +108,25 @@ class RemoteRequestsTest {
         val pages = (0 until 3).map { p -> List(50) { Item(id = p * 50 + it + 1) } }
         val next: suspend (Int) -> Pair<List<Item>, Boolean> = { pages[it - 1] to (it < pages.size) }
 
-        assertEquals((1..24).toList(), window(1, pages[0], next).items.map { it.id })
-        assertEquals((49..72).toList(), window(3, pages[0], next).items.map { it.id })
-        val last = window(7, pages[0], next)
+        assertEquals((1..24).toList(), window(1, pages[0], next = next).items.map { it.id })
+        assertEquals((49..72).toList(), window(3, pages[0], next = next).items.map { it.id })
+        val last = window(7, pages[0], next = next)
         assertEquals((145..150).toList(), last.items.map { it.id })
         assertFalse(last.more)
+    }
+
+    @Test
+    fun `a short page keeps more and loses no item`() = runBlocking {
+        val pages = (0 until 2).map { p -> List(50) { Item(id = p * 50 + it + 1) } }
+        val next: suspend (Int) -> Pair<List<Item>, Boolean> = { pages[it - 1] to (it < pages.size) }
+        // Cards of each of the 3 phone pages, the whole second one.
+        val hidden = setOf(1, 24, 72) + (25..48)
+        val hides: (Item) -> Boolean = { it.id in hidden }
+
+        val answers = (1..3).map { window(it, pages[0], hides, next) }
+
+        assertEquals((1..72).toList() - hidden, answers.flatMap { page -> page.items.map { it.id } })
+        assertEquals(listOf(22, 0, 23), answers.map { it.items.size })
+        assertEquals(listOf(true, true, true), answers.map { it.more })
     }
 }

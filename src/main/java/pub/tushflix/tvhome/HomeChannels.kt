@@ -27,6 +27,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import pub.tushflix.R
 import pub.tushflix.data.DblayerStore
+import pub.tushflix.data.HiddenContent
 import pub.tushflix.data.LocalCatalog
 import pub.tushflix.data.Prefetch
 import pub.tushflix.model.Item
@@ -54,6 +55,7 @@ internal fun channelSources(channel: HomeChannel): List<String> = when (channel)
 class HomeChannels(
     private val context: Context,
     private val localCatalog: LocalCatalog,
+    private val hidden: () -> HiddenContent,
     private val signedIn: () -> Boolean,
 ) {
 
@@ -170,7 +172,7 @@ class HomeChannels(
         }
 
     private suspend fun channelList(channel: HomeChannel): List<Item> =
-        channelSources(channel).map { storedItems(it) }.reduce { first, second -> interleave(first, second) }
+        channelCandidates(channelSources(channel).map { storedItems(it) }, hidden())
 
     /** The stored item detail with its fetch time. */
     private suspend fun detail(itemId: Int): Pair<Item, Long>? {

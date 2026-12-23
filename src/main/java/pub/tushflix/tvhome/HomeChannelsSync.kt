@@ -2,10 +2,13 @@ package pub.tushflix.tvhome
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import pub.tushflix.TushflixApp
 import pub.tushflix.data.DblayerStore
@@ -22,6 +25,7 @@ import pub.tushflix.ui.syncStoredItem
  */
 object HomeChannelsSync {
     private const val PARALLEL_DETAILS = 2
+    private const val SWITCHES_REST_MS = 2_000L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
@@ -31,8 +35,27 @@ object HomeChannelsSync {
     @Volatile
     var videoOnScreen = false
 
-    fun channels(app: TushflixApp) =
-        HomeChannels(app, app.localCatalog) { app.authRepository.getRefreshToken() != null }
+    fun channels(app: TushflixApp) = HomeChannels(
+        context = app,
+        localCatalog = app.localCatalog,
+        hidden = { app.hiddenContent.shown.value },
+        signedIn = { app.authRepository.getRefreshToken() != null },
+    )
+
+    /**
+     * Publishes again after a change of the hidden content switches (L7.9), once they rested
+     * [SWITCHES_REST_MS]; the stored lists only, no request. Once per process.
+     */
+    @OptIn(FlowPreview::class)
+    fun followSwitches(app: TushflixApp) {
+        val switches = app.hiddenContent.shown
+        scope.launch {
+            // The first value is the state at the start, which the start sync publishes.
+            switches.drop(1).debounce(SWITCHES_REST_MS).collect {
+                if (app.authRepository.getRefreshToken() != null) publish(app)
+            }
+        }
+    }
 
     /** Publishes the stored lists now. A failure is logged, never thrown. */
     suspend fun publish(app: TushflixApp) {

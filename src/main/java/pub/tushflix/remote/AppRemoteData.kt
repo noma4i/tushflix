@@ -59,7 +59,7 @@ class AppRemoteData(
                 val feed = homeFeeds { app.apiClient.catalog }.first { it.key == shortcut.key }
                 val synced = local.syncHomeFeed(feed)
                 val source = CatalogSource(type = shortcut.type, sort = null, shortcut = shortcut.shortcut)
-                window(page, stored(shortcut.key, synced)) { app.apiClient.catalog.catalogPage(source, it).serverPage(it) }
+                window(page, stored(shortcut.key, synced), hidden()) { app.apiClient.catalog.catalogPage(source, it).serverPage(it) }
             }
             src == "watching" -> {
                 val rows = listOf("serials", "movies").flatMap {
@@ -93,8 +93,11 @@ class AppRemoteData(
         val sections = answers.map { (synced, items) -> SearchSection(items, synced = true, failed = synced.isFailure) }
         val films = searchRows(sections).filterIsInstance<SearchRow.Film>().map { it.item }
         if (films.isEmpty()) answers.forEach { (synced, _) -> synced.getOrThrow() }
-        return window(page, films)
+        return window(page, films, hidden())
     }
+
+    /** The rule of the hidden content as it is now, for the shortcut lists and search (L7.4). */
+    private fun hidden(): (Item) -> Boolean = app.hiddenContent.shown.value::hides
 
     override suspend fun folders(): List<FolderCard> {
         DblayerStore.ready.await()

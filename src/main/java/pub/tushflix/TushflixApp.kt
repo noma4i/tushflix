@@ -110,6 +110,7 @@ class TushflixApp : Application() {
         authRepository = AuthRepository(TokenStore(this), apiClient.auth)
         apiClient.setSessionHandler(SessionGuard(authRepository, ::openActivation))
         if (authRepository.isTokenValid()) startSession()
+        HomeChannelsSync.followSwitches(this)
         remote = startRemote(this)
         watchForeground()
         updates.open()

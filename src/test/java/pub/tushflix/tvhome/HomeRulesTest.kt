@@ -5,6 +5,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pub.tushflix.data.HiddenContent
+import pub.tushflix.data.HiddenSwitch
 import pub.tushflix.data.Ttl
 import pub.tushflix.model.Item
 
@@ -106,6 +108,18 @@ class HomeRulesTest {
         val items = interleave(listOf(Item(id = 1), Item(id = 2)), listOf(Item(id = 1), Item(id = 3)))
         assertEquals(listOf(1, 3), channelItems(items, removed = setOf(2)).map { it.id })
         assertEquals(CHANNEL_MAX, channelItems((1..30).map { Item(id = it) }, emptySet()).size)
+    }
+
+    @Test
+    fun aChannelIsRefilledAfterHiding() {
+        fun list(ids: IntRange) = ids.map { Item(id = it, type = if (it % 2 == 0) "tvshow" else "serial") }
+        val lists = listOf(list(1..30), list(101..130))
+        val off = channelItems(channelCandidates(lists, HiddenContent()), emptySet())
+        assertEquals((1..10).flatMap { listOf(it, it + 100) }, off.map { it.id })
+        val on = channelItems(channelCandidates(lists, HiddenContent(setOf(HiddenSwitch.TV_SHOWS))), removed = setOf(1))
+        assertEquals(CHANNEL_MAX, on.size)
+        assertEquals((101..119 step 2).toList(), on.map { it.id!! }.filter { it > 100 })
+        assertEquals((3..21 step 2).toList(), on.map { it.id!! }.filter { it < 100 })
     }
 
     @Test

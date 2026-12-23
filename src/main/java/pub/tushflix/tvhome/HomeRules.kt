@@ -1,6 +1,7 @@
 package pub.tushflix.tvhome
 
 import pub.tushflix.R
+import pub.tushflix.data.HiddenContent
 import pub.tushflix.data.isStale
 import pub.tushflix.model.Item
 import java.security.MessageDigest
@@ -129,6 +130,13 @@ fun <T> interleave(first: List<T>, second: List<T>): List<T> = buildList {
         second.getOrNull(i)?.let(::add)
     }
 }
+
+/**
+ * The items a channel is filled from: its [lists] one by one, without the hidden ones (L7.4), so
+ * [channelItems] still finds up to its maximum.
+ */
+fun channelCandidates(lists: List<List<Item>>, hidden: HiddenContent): List<Item> =
+    lists.reduce { first, second -> interleave(first, second) }.filterNot(hidden::hides)
 
 /** Valid and not removed items, each id once, first [CHANNEL_MAX]. */
 fun channelItems(items: List<Item>, removed: Set<Int>): List<Item> =
