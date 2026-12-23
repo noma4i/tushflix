@@ -82,23 +82,52 @@ class TvListTest {
         }
     }
 
-    private data class Sectioned(val position: Int, val last: Boolean, val underHeader: Boolean)
+    private data class Sectioned(
+        val position: Int,
+        val last: Boolean,
+        val underHeader: Boolean,
+        val overHeader: Boolean,
+    )
 
     /** 4 films, a header at 4, 5 films in rows of 3: rows 0-2, 3, header, 5-7, 8-9. */
     @Test
     fun rowsAreCountedAroundAnInnerHeader() {
         val header = { position: Int -> position == 4 }
         listOf(
-            Sectioned(0, last = false, underHeader = false),
-            Sectioned(3, last = false, underHeader = false),
-            Sectioned(4, last = false, underHeader = false),
-            Sectioned(5, last = false, underHeader = true),
-            Sectioned(7, last = false, underHeader = true),
-            Sectioned(8, last = true, underHeader = false),
-            Sectioned(9, last = true, underHeader = false),
+            Sectioned(0, last = false, underHeader = false, overHeader = false),
+            Sectioned(3, last = false, underHeader = false, overHeader = true),
+            Sectioned(4, last = false, underHeader = false, overHeader = false),
+            Sectioned(5, last = false, underHeader = true, overHeader = false),
+            Sectioned(7, last = false, underHeader = true, overHeader = false),
+            Sectioned(8, last = true, underHeader = false, overHeader = false),
+            Sectioned(9, last = true, underHeader = false, overHeader = false),
         ).forEach { case ->
             assertEquals(case.toString(), case.last, isInLastRow(case.position, 10, 3, header))
             assertEquals(case.toString(), case.underHeader, isUnderFullWidth(case.position, 3, header))
+            assertEquals(case.toString(), case.overHeader, isOverFullWidth(case.position, 10, 3, header))
+        }
+    }
+
+    private data class Move(val name: String, val from: Int, val down: Boolean, val to: Int?)
+
+    /** 20 cards (rows of 6, the last of 2), a header at 20, 1 card, a header at 22, 19 cards. */
+    @Test
+    fun upAndDownReachTheNearestRowOfCards() {
+        val header = { position: Int -> position == 20 || position == 22 }
+        listOf(
+            Move("short row to the director", from = 18, down = true, to = 21),
+            Move("full row above a short one", from = 17, down = true, to = 19),
+            Move("director to the actors", from = 21, down = true, to = 23),
+            Move("actors to the director", from = 23, down = false, to = 21),
+            Move("last column of the actors to the director", from = 28, down = false, to = 21),
+            Move("director to the short row", from = 21, down = false, to = 18),
+            Move("short row to the full one", from = 19, down = false, to = 13),
+            Move("rows inside a section", from = 30, down = false, to = 24),
+            Move("into the last row of 1", from = 40, down = true, to = 41),
+            Move("up from the first row", from = 3, down = false, to = null),
+            Move("down from the last row", from = 41, down = true, to = null),
+        ).forEach { case ->
+            assertEquals(case.name, case.to, cardInNextRow(case.from, case.down, 42, 6, header))
         }
     }
 
