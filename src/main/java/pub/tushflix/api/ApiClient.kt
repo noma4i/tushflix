@@ -28,7 +28,7 @@ import io.ktor.serialization.kotlinx.json.json
  * A 429 answer repeats after a wait ([RateLimitRetry], spec M1.1k).
  * Timeouts: Ktor defaults apply until a device run proves the right call.
  * No request logging: tokens must stay out of logs.
- * Every client is made at its first use, once (spec M4.1); the constructor builds nothing.
+ * Every client is made at its first use, once (spec M4.1); the constructor builds no client.
  */
 class ApiClient private constructor(private val context: Context) {
 
@@ -46,10 +46,13 @@ class ApiClient private constructor(private val context: Context) {
         )
     }
 
+    /** The repeat after a 429, and what the background waits on; it needs no client. */
+    internal val rateLimit = RateLimitRetry(::waitUnlessCanceled, { Log.i(RATE_LOG_TAG, it) })
+
     /** The one OkHttp client of API requests; it shares the pool and the dispatcher of [Network]. */
     val http: OkHttpClient by lazy {
         Network.client.newBuilder()
-            .addInterceptor(RateLimitRetry(::waitUnlessCanceled) { Log.i(RATE_LOG_TAG, it) })
+            .addInterceptor(rateLimit)
             .addInterceptor(addresses)
             .addNetworkInterceptor(addresses.reachedMarker)
             .build()

@@ -123,6 +123,8 @@ object HomeChannelsSync {
     suspend fun refreshDetails(app: TushflixApp) {
         val ids = HomeChannels.guardProvider("detail ids") { channels(app).detailIds() }.orEmpty()
         for (batch in ids.chunked(PARALLEL_DETAILS)) {
+            // Before the player check: a player can open during the wait.
+            app.apiClient.rateLimit.awaitQuiet()
             if (videoOnScreen) break
             coroutineScope {
                 batch.map { async { syncStoredItem(app.localCatalog, app.apiClient, it, Ttl.TRAILER) } }.awaitAll()

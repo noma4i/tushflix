@@ -95,8 +95,8 @@ object Prefetch {
             DblayerStore.ready.await()
             // Spec 10 M3.11: the reset of a new version marks the stored data before it is fetched again.
             app.startReset.join()
-            step("prune items") { app.localCatalog.pruneItems() }
-            step("prune comments") { app.localCatalog.pruneLists("comments:", 0) }
+            step(app, "prune items") { app.localCatalog.pruneItems() }
+            step(app, "prune comments") { app.localCatalog.pruneLists("comments:", 0) }
             runAll(app)
         }
     }
@@ -108,12 +108,12 @@ object Prefetch {
     suspend fun runAll(app: TushflixApp) {
         DblayerStore.ready.await()
         homeFeeds { app.apiClient.catalog }.forEach { feed ->
-            step(feed.key) { app.localCatalog.syncHomeFeed(feed, Ttl.START_WINDOW) }
+            step(app, feed.key) { app.localCatalog.syncHomeFeed(feed, Ttl.START_WINDOW) }
         }
         catalogSteps().forEach { source ->
-            step(catalogKey(source)) { syncCatalog(app, source, Ttl.START_WINDOW) }
+            step(app, catalogKey(source)) { syncCatalog(app, source, Ttl.START_WINDOW) }
         }
-        userSteps.forEach { (name, block) -> step(name) { block(app) } }
+        userSteps.forEach { (name, block) -> step(app, name) { block(app) } }
         HomeChannelsSync.refreshAndPublish(app)
     }
 
@@ -140,7 +140,9 @@ object Prefetch {
         "filter:subtitles" to { app -> syncSubtitles(app, 0) },
     )
 
-    private suspend fun step(name: String, block: suspend () -> Result<Unit>) {
+    /** One background step; it starts only when the request limit lets it (spec M1.1k). */
+    private suspend fun step(app: TushflixApp, name: String, block: suspend () -> Result<Unit>) {
+        app.apiClient.rateLimit.awaitQuiet()
         try {
             val failure = block().exceptionOrNull()
             if (failure == null) Log.i(TAG, "prefetch ok: $name") else Log.w(TAG, "prefetch failed: $name", failure)
@@ -168,7 +170,7 @@ object Prefetch {
     /** Every stored folder in row order, one after another; a failed folder is logged and the next one runs. */
     private suspend fun syncAllBookmarkItems(app: TushflixApp): Result<Unit> {
         val folders = ListEntry.where(ListEntry.listKey eq BOOKMARKS_KEY).order(ListEntry.position.asc).read()
-        folders.forEach { step("bookmark:${it.apiId}") { syncBookmarkItems(app, it.apiId.toInt(), 0) } }
+        folders.forEach { step(app, "bookmark:${it.apiId}") { syncBookmarkItems(app, it.apiId.toInt(), 0) } }
         return Result.success(Unit)
     }
 
