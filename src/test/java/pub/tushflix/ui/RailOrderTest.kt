@@ -107,6 +107,33 @@ class RailOrderTest {
     }
 
     @Test
+    fun aMoveGoesPastHiddenNeighbours() {
+        val hidden = setOf(ANIME, CONCERTS, TVSHOWS)
+        val order = defaultRailOrder()
+        val up = moveInRail(order, DOCUMOVIES, up = true, hidden = hidden)
+        assertEquals(
+            listOf(NEWEST, MOVIES, DOCUMOVIES, SERIALS, ANIME, CONCERTS, DOCUSERIALS, TVSHOWS, SPORT),
+            up.library,
+        )
+        val down = moveInRail(order, SERIALS, up = false, hidden = hidden)
+        assertEquals(
+            listOf(NEWEST, MOVIES, ANIME, CONCERTS, DOCUMOVIES, SERIALS, DOCUSERIALS, TVSHOWS, SPORT),
+            down.library,
+        )
+        // Only a hidden item below in the section: the next shown slot is across the border.
+        val across = moveInRail(order, TVSHOWS, up = false, hidden = setOf(SPORT))
+        assertEquals(library - TVSHOWS, across.library)
+        assertEquals(listOf(TVSHOWS) + more, across.more)
+        // A hidden item at the head of MORE does not hold the way back.
+        val parked = RailOrder(library - ANIME, listOf(ANIME) + more)
+        val back = moveInRail(parked, WATCHING, up = true, hidden = hidden)
+        assertEquals(library - ANIME + WATCHING, back.library)
+        assertEquals(listOf(ANIME) + more - WATCHING, back.more)
+        // Nothing shown above: the top of the rail stays put.
+        assertEquals(order, moveInRail(order, MOVIES, up = true, hidden = setOf(NEWEST)))
+    }
+
+    @Test
     fun railRowsKeepFixedItemsAndHeaders() {
         val order = moveInRail(defaultRailOrder(), SPORT, up = false)
         listOf(false, true).forEach { remote ->

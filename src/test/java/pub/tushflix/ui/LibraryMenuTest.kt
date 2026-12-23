@@ -7,9 +7,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import pub.tushflix.R
+import pub.tushflix.data.HiddenContent
 import pub.tushflix.data.HiddenSwitch
 import pub.tushflix.data.rowValues
-import pub.tushflix.model.Genre
 import pub.tushflix.model.Item
 
 class LibraryMenuTest {
@@ -64,6 +64,38 @@ class LibraryMenuTest {
         )
         assertEquals(off, on.drop(1))
         assertFalse(RailRow.Entry(NavTarget.REMOTE) in off)
+    }
+
+    @Test
+    fun hiddenTargetsLeaveTheRailAndReturnToTheirPlaces() {
+        val order = moveInRail(defaultRailOrder(), NavTarget.ANIME, up = true)
+        val hidden = hiddenRailTargets(
+            HiddenContent(setOf(HiddenSwitch.ANIME, HiddenSwitch.CONCERTS, HiddenSwitch.DOCUMENTARY, HiddenSwitch.TV_SHOWS)),
+        )
+        val gone = listOf(
+            NavTarget.ANIME, NavTarget.CONCERTS, NavTarget.DOCUMOVIES, NavTarget.DOCUSERIALS, NavTarget.TVSHOWS,
+        )
+        assertEquals(gone.toSet(), hidden)
+        val all = railRows(order)
+        assertEquals(all - gone.map { RailRow.Entry(it) }.toSet(), railRows(order, hidden = hidden))
+        assertEquals(all, railRows(order, hidden = hiddenRailTargets(HiddenContent())))
+    }
+
+    @Test
+    fun tabsOfHiddenSourcesAreNotShown() {
+        val serials = R.string.nav_serials
+        val docu = R.string.nav_docuserials
+        val tv = R.string.nav_tvshows
+        val cases = listOf(
+            emptySet<HiddenSwitch>() to listOf(serials, docu, tv),
+            setOf(HiddenSwitch.DOCUMENTARY) to listOf(serials, tv),
+            setOf(HiddenSwitch.TV_SHOWS) to listOf(serials, docu),
+            setOf(HiddenSwitch.DOCUMENTARY, HiddenSwitch.TV_SHOWS) to listOf(serials),
+        )
+        cases.forEach { (on, labels) ->
+            assertEquals("$on", labels, visibleTabs(NEW_EPISODE_TABS, HiddenContent(on)).map { it.first })
+        }
+        assertEquals(NEWEST_TABS, visibleTabs(NEWEST_TABS, HiddenContent(HiddenSwitch.entries.toSet())))
     }
 
     @Test
@@ -147,16 +179,6 @@ class LibraryMenuTest {
         assertTrue(shouldLoadNextPage(focusedIndex = 49, itemCount = 50, loadedPage = 1, totalPages = null))
         assertFalse(shouldLoadNextPage(focusedIndex = -1, itemCount = 50, loadedPage = 1, totalPages = 5))
         assertFalse(shouldLoadNextPage(focusedIndex = 0, itemCount = 0, loadedPage = 0, totalPages = 5))
-    }
-
-    @Test
-    fun animeIsGenre25() {
-        val isAnime = HiddenSwitch.ANIME.hides
-        assertTrue(isAnime(Item(id = 1, genres = listOf(Genre(id = 1), Genre(id = 25)))))
-        assertFalse(isAnime(Item(id = 2, genres = listOf(Genre(id = 1)))))
-        assertFalse(isAnime(Item(id = 3, genres = emptyList())))
-        assertFalse(isAnime(Item(id = 4, genres = null)))
-        assertEquals("25", NavTarget.ANIME.source?.genre)
     }
 
     private fun fill(

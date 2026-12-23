@@ -1,7 +1,5 @@
 package pub.tushflix.ui
 
-import pub.tushflix.data.ANIME_GENRE_ID
-
 import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.content.Context
@@ -25,6 +23,7 @@ import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import androidx.core.view.doOnPreDraw
 import pub.tushflix.R
+import pub.tushflix.data.ANIME_GENRE_ID
 import pub.tushflix.data.RailOrderStore
 import pub.tushflix.ui.components.FADE_MS
 import pub.tushflix.ui.components.FadeAxis
@@ -115,6 +114,9 @@ class NavRail @JvmOverloads constructor(
     private var moving: NavTarget? = null
     private var remoteShown = false
 
+    /** The targets a switch of the hidden content takes out of the rail; [order] keeps their places. */
+    private var hidden = emptySet<NavTarget>()
+
     /** OK on the phone remote item. */
     var onRemote: () -> Unit = {}
     private var longHandled = false
@@ -141,7 +143,7 @@ class NavRail @JvmOverloads constructor(
     /** Items sit in a scroll view so the focused item is always visible; the spacers center them when all fit. */
     private fun addScrollingItems() {
         addSpacer()
-        // Built once and kept aside: setRemote puts it in and takes it out.
+        // Built once and kept aside: setRemote and setHidden put items in and take them out.
         createItem(NavTarget.REMOTE)
         railRows(order).forEach { row ->
             when (row) {
@@ -275,6 +277,26 @@ class NavRail @JvmOverloads constructor(
         }
     }
 
+    /**
+     * Takes the [next] targets out of the rail and puts the others back in their places. Only these
+     * views change; the focused item keeps its focus, a focused item that leaves gives it to Home.
+     */
+    fun setHidden(next: Set<NavTarget>) {
+        if (next == hidden) return
+        val leaving = (next - hidden).mapNotNull { itemViews[it] }
+        val returning = hidden - next
+        if (moving in next) endMove()
+        if (leaving.any { it.hasFocus() }) focusHome()
+        if (anchor in leaving) anchor = null
+        keepAnchorInPlace()
+        leaving.forEach(items::removeView)
+        hidden = next
+        railRows(order, remoteShown, hidden).forEachIndexed { index, row ->
+            // 1 = the top spacer.
+            if (row is RailRow.Entry && row.target in returning) items.addView(itemViews.getValue(row.target), index + 1)
+        }
+    }
+
     /** Moves focus to the phone remote item; false when it is not in the rail. */
     fun focusRemote(): Boolean = remoteShown && pills[NavTarget.REMOTE]?.requestFocus() == true
 
@@ -358,11 +380,11 @@ class NavRail @JvmOverloads constructor(
 
     /** One slot up or down: the item view moves in the list, focus stays on its pill, the rail stays expanded. */
     private fun move(target: NavTarget, up: Boolean) {
-        val moved = moveInRail(order, target, up)
+        val moved = moveInRail(order, target, up, hidden)
         if (moved == order) return
         order = moved
         val view = itemViews[target] ?: return
-        val at = railRows(order, remoteShown).indexOf(RailRow.Entry(target)) + 1
+        val at = railRows(order, remoteShown, hidden).indexOf(RailRow.Entry(target)) + 1
         rebuilding = true
         items.removeView(view)
         items.addView(view, at)

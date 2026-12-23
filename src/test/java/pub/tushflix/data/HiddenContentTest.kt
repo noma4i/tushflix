@@ -8,6 +8,7 @@ import org.junit.Test
 import pub.tushflix.model.Genre
 import pub.tushflix.model.IdTitle
 import pub.tushflix.model.Item
+import pub.tushflix.ui.CatalogSource
 import pub.tushflix.ui.ListNotifier
 import pub.tushflix.ui.ProjectionApplier
 import pub.tushflix.ui.deliverFilms
@@ -75,6 +76,26 @@ class HiddenContentTest {
             rule.kept.forEach { assertFalse("${rule.switch} keeps $it", content.hides(it)) }
         }
         assertFalse(HiddenContent().hides(genres(25)))
+    }
+
+    @Test
+    fun aSwitchHidesItsWholeSource() {
+        val anime = CatalogSource(type = "", genre = "25")
+        val cases = listOf(
+            HiddenSwitch.ANIME to listOf(anime),
+            HiddenSwitch.CONCERTS to listOf(CatalogSource(type = "concert")),
+            HiddenSwitch.DOCUMENTARY to listOf(CatalogSource(type = "documovie"), CatalogSource(type = "docuserial")),
+            HiddenSwitch.TV_SHOWS to listOf(CatalogSource(type = "tvshow")),
+        )
+        val all = cases.flatMap { it.second } +
+            listOf(CatalogSource(type = "movie"), CatalogSource(type = "serial"), CatalogSource(type = "", genre = "23"))
+        // Each switch alone: its own sources and no other one.
+        HiddenSwitch.entries.forEach { switch ->
+            val content = HiddenContent(setOf(switch))
+            val expected = cases.firstOrNull { it.first == switch }?.second.orEmpty()
+            assertEquals(switch.name, expected, all.filter(content::hidesSource))
+        }
+        assertEquals(emptyList<CatalogSource>(), all.filter(HiddenContent()::hidesSource))
     }
 
     private var stored: Set<String>? = null

@@ -3,6 +3,8 @@ package pub.tushflix.ui
 import android.view.KeyEvent
 import androidx.annotation.StringRes
 import pub.tushflix.R
+import pub.tushflix.data.HiddenContent
+import pub.tushflix.data.hidesSource
 import pub.tushflix.model.Item
 
 /**
@@ -65,6 +67,14 @@ val TAB_SETS: Map<String, List<Pair<Int, CatalogSource>>> = mapOf(
     "newest" to NEWEST_TABS,
 )
 
+/** The tabs of [set] whose source no switch hides (L7.8). */
+fun visibleTabs(set: List<Pair<Int, CatalogSource>>, hidden: HiddenContent): List<Pair<Int, CatalogSource>> =
+    set.filterNot { hidden.hidesSource(it.second) }
+
+/** The rail targets whose whole source a switch hides (L7.8). */
+fun hiddenRailTargets(hidden: HiddenContent): Set<NavTarget> =
+    NavTarget.entries.filterTo(HashSet()) { it.source?.let(hidden::hidesSource) == true }
+
 /** One row of the rail: a section header or a target. */
 sealed interface RailRow {
     data class Header(@StringRes val label: Int) : RailRow
@@ -98,17 +108,20 @@ fun resolveRailOrder(stored: Map<NavSection, List<String>>?): RailOrder {
 }
 
 /**
- * Moves [target] one slot. Crossing the section border: the last LIBRARY slot down = first MORE slot,
- * the first MORE slot up = last LIBRARY slot. The top and the bottom of the rail stay put (no-op).
+ * Moves [target] one shown slot: past the [hidden] neighbours, whose order among the others stays.
+ * Crossing the section border: the last shown LIBRARY slot down = first MORE slot, the first shown
+ * MORE slot up = last LIBRARY slot. The top and the bottom of the rail stay put (no-op).
  */
-fun moveInRail(order: RailOrder, target: NavTarget, up: Boolean): RailOrder {
+fun moveInRail(order: RailOrder, target: NavTarget, up: Boolean, hidden: Set<NavTarget> = emptySet()): RailOrder {
     val inLibrary = target in order.library
     val list = (if (inLibrary) order.library else order.more).toMutableList()
     val at = list.indexOf(target)
     if (at < 0) return order
-    val to = if (up) at - 1 else at + 1
-    if (to in list.indices) {
-        list[to] = list[at].also { list[at] = list[to] }
+    val step = if (up) -1 else 1
+    val to = generateSequence(at + step) { it + step }.takeWhile { it in list.indices }.firstOrNull { list[it] !in hidden }
+    if (to != null) {
+        list.removeAt(at)
+        list.add(to, target)
         return if (inLibrary) order.copy(library = list) else order.copy(more = list)
     }
     return when {
@@ -123,9 +136,13 @@ fun homeKeyStays(keyCode: Int, onFirstRow: Boolean): Boolean = onFirstRow && key
 
 /**
  * Rail rows in screen order: the phone remote when [remote] is on, 3 top items, each section
- * (header + its items), then 2 bottom items.
+ * (header + its items), then 2 bottom items. The [hidden] targets are left out.
  */
-fun railRows(order: RailOrder = defaultRailOrder(), remote: Boolean = false): List<RailRow> = buildList {
+fun railRows(
+    order: RailOrder = defaultRailOrder(),
+    remote: Boolean = false,
+    hidden: Set<NavTarget> = emptySet(),
+): List<RailRow> = buildList {
     if (remote) add(RailRow.Entry(NavTarget.REMOTE))
     add(RailRow.Entry(NavTarget.SEARCH))
     add(RailRow.Entry(NavTarget.HOME))
@@ -136,7 +153,7 @@ fun railRows(order: RailOrder = defaultRailOrder(), remote: Boolean = false): Li
     order.more.forEach { add(RailRow.Entry(it)) }
     add(RailRow.Entry(NavTarget.FILTER))
     add(RailRow.Entry(NavTarget.SETTINGS))
-}
+}.filterNot { it is RailRow.Entry && it.target in hidden }
 
 /** Sum of the `new` episode counters; a missing counter counts as 0. */
 fun newEpisodesTotal(items: List<Item>): Int = items.sumOf { (it.newItem ?: 0).coerceAtLeast(0) }

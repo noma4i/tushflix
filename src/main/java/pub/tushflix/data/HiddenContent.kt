@@ -7,7 +7,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import pub.tushflix.R
+import pub.tushflix.model.Genre
+import pub.tushflix.model.IdTitle
 import pub.tushflix.model.Item
+import pub.tushflix.ui.CatalogSource
 
 /** The API genre of anime. */
 const val ANIME_GENRE_ID = 25
@@ -69,6 +72,23 @@ data class HiddenContent(val on: Set<HiddenSwitch> = emptySet()) {
         fun matches(item: Item): Set<HiddenSwitch> = HiddenSwitch.entries.filterTo(HashSet()) { it.hides(item) }
     }
 }
+
+/**
+ * True when 1 switch hides everything of this [type], [genreId] or first [countryId] (L7.8): the rule
+ * of 1 item on an item that has nothing else. The cartoon genre is no whole one: anime stays in it.
+ */
+fun HiddenContent.hidesWhole(type: String? = null, genreId: Int? = null, countryId: Int? = null): Boolean =
+    hides(
+        Item(
+            type = type,
+            genres = genreId?.takeIf { it != CARTOON_GENRE_ID }?.let { listOf(Genre(id = it)) },
+            countries = countryId?.let { listOf(IdTitle(id = it)) },
+        ),
+    )
+
+/** True when a switch hides the whole [source] (L7.8). */
+fun HiddenContent.hidesSource(source: CatalogSource): Boolean =
+    hidesWhole(type = source.type, genreId = source.genre?.toIntOrNull())
 
 /**
  * The stored switches (L7.6): SharedPreferences "tushflix_view", key "hidden_content" = set of ids.

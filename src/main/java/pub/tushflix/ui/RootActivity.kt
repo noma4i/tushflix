@@ -9,7 +9,9 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import coil.load
 import coil.request.Disposable
 import kotlinx.coroutines.CancellationException
@@ -66,6 +68,11 @@ class RootActivity : TushflixActivity() {
         rail.bindOverlay(findViewById(R.id.nav_dim), findViewById(R.id.nav_shadow))
         subscriptionLine = SubscriptionLine(this, findViewById(R.id.subscription_line))
         remoteOverlay = RemoteOverlay(this, rail)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                (application as TushflixApp).hiddenContent.shown.collect { rail.setHidden(hiddenRailTargets(it)) }
+            }
+        }
         // The rail is last: the window asks it whether it had the focus.
         updateWindow = UpdateWindow(this, remoteOverlay.isOpen, listOf<ViewGroup>(findViewById(R.id.rows_container), rail)) { railHadFocus ->
             if (railHadFocus) rail.focusHome() else rowsFragment()?.restoreFocus()

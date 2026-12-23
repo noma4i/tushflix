@@ -90,6 +90,8 @@ class CatalogActivity : TushflixActivity() {
     private val tabOffset: Int get() = if (viewStore != null) 1 else 0
     private var tabsAdapter: ComponentAdapter<PillModel>? = null
     private var tabsRow: RecyclerView? = null
+    /** Every tab of the screen; [tabs] are the shown ones, without the hidden sources (L7.8). */
+    private var allTabs: List<Pair<Int, CatalogSource>> = emptyList()
     private var tabs: List<Pair<Int, CatalogSource>> = emptyList()
     private var selectedTab = 0
 
@@ -178,10 +180,14 @@ class CatalogActivity : TushflixActivity() {
         }
     }
 
-    /** A change of the switches shows the same source again, through the crossfade when on screen. */
+    /**
+     * A change of the switches shows the same source again, through the crossfade when on screen; a tab
+     * that became hidden gives way to the first one.
+     */
     private fun applyHidden(next: HiddenContent) {
         if (next == hidden) return
         hidden = next
+        showTabs()
         if (!started) return
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
             crossfade.swap(list) { reload(source) }
@@ -308,19 +314,31 @@ class CatalogActivity : TushflixActivity() {
                 }
             },
         )
-        tabs = set
+        allTabs = set
         tabsAdapter = pills
         tabsRow = row
         row.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         row.itemAnimator = null
         row.adapter = pills
         row.visibility = View.VISIBLE
-        source = tabs[selectedTab].second
-        submitTabs()
+        showTabs()
         // The view switch stands first; the screen still opens on the selected tab.
         if (viewStore != null) {
             row.doOnPreDraw { row.findViewHolderForAdapterPosition(tabOffset + selectedTab)?.itemView?.requestFocus() }
         }
+    }
+
+    /** Puts the tabs whose source is not hidden on the row and keeps the source of the selected one. */
+    private fun showTabs() {
+        val next = visibleTabs(allTabs, hidden)
+        if (next == tabs) return
+        // A pending focus holds an index of the former row.
+        tabSwitch.cancel()
+        selectedTab = next.indexOfFirst { it.second == source }.coerceAtLeast(0)
+        markedTab = selectedTab
+        tabs = next
+        source = next[selectedTab].second
+        submitTabs()
     }
 
     /**

@@ -15,9 +15,11 @@ import kotlinx.serialization.KSerializer
 import pub.tushflix.R
 import pub.tushflix.TushflixApp
 import pub.tushflix.data.DblayerStore
+import pub.tushflix.data.HiddenContent
 import pub.tushflix.data.Prefetch
 import pub.tushflix.data.SubtitleOption
 import pub.tushflix.data.Ttl
+import pub.tushflix.data.hidesWhole
 import pub.tushflix.model.Genre
 import pub.tushflix.model.IdTitle
 import pub.tushflix.model.Item
@@ -53,6 +55,21 @@ internal fun genreTypeOf(itemType: String): String = when (itemType) {
 internal fun genreFits(genreType: String?, itemType: String): Boolean =
     genreType.isNullOrBlank() || genreType == genreTypeOf(itemType)
 
+/** Item types of the type picker with their labels, in the order of the dialog. */
+private val FILTER_TYPES = listOf(
+    "movie" to R.string.row_movies,
+    "serial" to R.string.row_serials,
+    "3D" to R.string.row_3d,
+    "concert" to R.string.row_concerts,
+    "documovie" to R.string.row_documentary,
+    "docuserial" to R.string.row_documentary_series,
+    "tvshow" to R.string.row_tv_shows,
+)
+
+/** The types the picker offers: none that a switch hides as a whole (L7.8). */
+internal fun filterTypes(hidden: HiddenContent): List<Pair<String, Int>> =
+    FILTER_TYPES.filterNot { hidden.hidesWhole(type = it.first) }
+
 /** Pick rows: label left, picked value and chevron right; the last row (blank value) only shows the results. */
 internal fun filterModels(rows: List<Pair<String, String>>): List<ListRowModel> =
     rows.mapIndexed { index, (label, value) ->
@@ -84,7 +101,7 @@ class FilterActivity : TushflixActivity() {
     private lateinit var emptyView: TextView
     private lateinit var titleView: TextView
 
-    private var type: String = TYPE_IDS.first()
+    private var type: String = FILTER_TYPES.first().first
     private var genreId: Int? = null
     private var genreTitle: String? = null
     private var genreType: String? = null
@@ -98,6 +115,7 @@ class FilterActivity : TushflixActivity() {
     private var resultsJob: Job? = null
 
     private val local get() = (application as TushflixApp).localCatalog
+    private val hidden get() = (application as TushflixApp).hiddenContent.shown.value
 
     private val genres = Dictionary(Prefetch.GENRES_KEY, Genre.serializer(), { genre ->
         genre.id?.let { Option(it, genre.title.orEmpty(), genre.type) }
@@ -239,26 +257,55 @@ class FilterActivity : TushflixActivity() {
         adapter.submit(filterModels(rows))
     }
 
-    private fun typeLabel(id: String): String = getString(TYPE_LABELS[TYPE_IDS.indexOf(id)])
+    private fun typeLabel(id: String): String = getString(FILTER_TYPES.first { it.first == id }.second)
 
     private fun qualityLabel(): String? = quality?.let { "${it}p" }
 
     private fun pickType() {
-        val labels = TYPE_LABELS.map { getString(it) }
-        showChoice(R.string.filter_type_title, labels, TYPE_IDS.indexOf(type), withAny = false) { index ->
-            type = TYPE_IDS[index]
-            if (!genreFits(genreType, type)) {
-                genreId = null
-                genreTitle = null
-                genreType = null
-            }
+        val types = filterTypes(hidden)
+        val labels = types.map { getString(it.second) }
+        showChoice(R.string.filter_type_title, labels, types.indexOfFirst { it.first == type }, withAny = false) { index ->
+            setType(types[index].first)
             showPick()
         }
     }
 
+    /** A genre that does not fit the new type is dropped. */
+    private fun setType(next: String) {
+        type = next
+        if (!genreFits(genreType, type)) clearGenre()
+    }
+
+    private fun clearGenre() {
+        genreId = null
+        genreTitle = null
+        genreType = null
+    }
+
+    /** A picked value that a switch hides by now goes back to "any", the type to the first one. */
+    private fun dropHiddenPicks() {
+        val now = hidden
+        val typeHidden = now.hidesWhole(type = type)
+        val genreHidden = genreId?.let { now.hidesWhole(genreId = it) } == true
+        val countryHidden = countryId?.let { now.hidesWhole(countryId = it) } == true
+        if (!typeHidden && !genreHidden && !countryHidden) return
+        if (genreHidden) clearGenre()
+        if (countryHidden) {
+            countryId = null
+            countryTitle = null
+        }
+        if (typeHidden) setType(filterTypes(now).first().first)
+        if (phase == Phase.PICK) showPick()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        dropHiddenPicks()
+    }
+
     private fun pickGenre() {
         genres.open { stored ->
-            val options = stored.filter { genreFits(it.genreType, type) }
+            val options = stored.filter { genreFits(it.genreType, type) && !hidden.hidesWhole(genreId = it.id) }
             showChoice(R.string.filter_genre_title, options.map { it.title }, options.indexOfFirst { it.id == genreId }) { index ->
                 genreId = options.getOrNull(index)?.id
                 genreTitle = options.getOrNull(index)?.title
@@ -277,7 +324,8 @@ class FilterActivity : TushflixActivity() {
     }
 
     private fun pickCountry() {
-        countries.open { options ->
+        countries.open { stored ->
+            val options = stored.filterNot { hidden.hidesWhole(countryId = it.id) }
             showChoice(R.string.filter_country_title, options.map { it.title }, options.indexOfFirst { it.id == countryId }) { index ->
                 countryId = options.getOrNull(index)?.id
                 countryTitle = options.getOrNull(index)?.title
@@ -393,16 +441,6 @@ class FilterActivity : TushflixActivity() {
     }
 
     private companion object {
-        val TYPE_IDS = listOf("movie", "serial", "3D", "concert", "documovie", "docuserial", "tvshow")
-        val TYPE_LABELS = listOf(
-            R.string.row_movies,
-            R.string.row_serials,
-            R.string.row_3d,
-            R.string.row_concerts,
-            R.string.row_documentary,
-            R.string.row_documentary_series,
-            R.string.row_tv_shows,
-        )
         val QUALITIES = listOf("480", "720", "1080")
     }
 }
