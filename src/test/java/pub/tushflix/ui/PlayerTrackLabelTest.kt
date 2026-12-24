@@ -62,6 +62,10 @@ class PlayerTrackLabelTest {
         val cases = listOf(
             Triple(3840, 1600, "2160p"),
             Triple(1920, 800, "1080p"),
+            Triple(1488, 1072, "1080p"),
+            Triple(1472, 1072, "1080p"),
+            Triple(1376, 1072, "1080p"),
+            Triple(1280, 934, "720p"),
             Triple(1280, 534, "720p"),
             Triple(854, 356, "480p"),
             Triple(720, 300, "480p"),

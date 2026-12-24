@@ -1277,10 +1277,13 @@ internal fun trackLabel(
     return if (kind == TrackKind.AUDIO && channels == 6) "$base, 5.1" else base
 }
 
-/** Standard class from the width (letterboxed streams have a smaller height): 2160p, 1080p, 720p, 480p, else "<height>p". */
+/**
+ * Standard class from the width (letterboxed streams have a smaller height, 4:3 streams of 1080p are
+ * about 1380-1490 wide): 2160p, 1080p, 720p, 480p, else "<height>p".
+ */
 internal fun videoClassLabel(width: Int, height: Int): String = when {
     width >= 3200 -> "2160p"
-    width >= 1800 -> "1080p"
+    width >= 1300 -> "1080p"
     width >= 1200 -> "720p"
     width >= 600 -> "480p"
     else -> "${height}p"
