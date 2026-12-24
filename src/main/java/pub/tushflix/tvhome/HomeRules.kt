@@ -34,7 +34,6 @@ data class ViewRow(
     val episode: Int,
     val timeSec: Long,
     val durationSec: Long,
-    val finished: Boolean,
     val lastSeenSec: Long,
 ) {
     val isEpisode: Boolean get() = season > 0
@@ -45,7 +44,6 @@ fun isStarted(row: ViewRow): Boolean =
         (!row.isEpisode && row.durationSec > 0 && row.timeSec * 100 > row.durationSec * STARTED_PERCENT)
 
 fun isFinished(row: ViewRow): Boolean = when {
-    row.finished -> true
     row.durationSec <= 0 -> false
     row.isEpisode -> row.durationSec - row.timeSec < EPISODE_LEFT_SEC
     else -> (row.durationSec - row.timeSec) * 100 < row.durationSec * FILM_LEFT_PERCENT

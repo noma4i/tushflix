@@ -158,7 +158,6 @@ class HomeChannels(
                 episode = it.episode.toInt(),
                 timeSec = it.time,
                 durationSec = it.duration,
-                finished = it.finished,
                 lastSeenSec = it.lastSeen,
             )
         }

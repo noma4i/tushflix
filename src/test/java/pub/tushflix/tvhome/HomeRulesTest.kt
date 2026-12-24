@@ -12,11 +12,11 @@ import pub.tushflix.model.Item
 
 class HomeRulesTest {
 
-    private fun film(id: Int, time: Long, duration: Long = 6000, seen: Long = id.toLong(), finished: Boolean = false) =
-        ViewRow(id, "f$id", id, 0, 0, time, duration, finished, seen)
+    private fun film(id: Int, time: Long, duration: Long = 6000, seen: Long = id.toLong()) =
+        ViewRow(id, "f$id", id, 0, 0, time, duration, seen)
 
     private fun episode(id: Int, time: Long, duration: Long = 2400, seen: Long = id.toLong(), number: Int = 1) =
-        ViewRow(id, "s$id", id * 10 + number, 1, number, time, duration, false, seen)
+        ViewRow(id, "s$id", id * 10 + number, 1, number, time, duration, seen)
 
     private fun news(id: Int, count: Int = 1, updatedAt: Long = 0) = SerialNews(id, "n$id", count, updatedAt)
 
@@ -44,7 +44,7 @@ class HomeRulesTest {
     fun filmIsFinishedUnderFivePercentLeft() {
         assertFalse(isFinished(film(1, time = 5700, duration = 6000)))
         assertTrue(isFinished(film(1, time = 5701, duration = 6000)))
-        assertTrue(isFinished(film(1, time = 200, finished = true)))
+        assertFalse(isFinished(film(1, time = 200, duration = 0)))
     }
 
     @Test

@@ -63,7 +63,7 @@ class HistoryActivity : TushflixActivity() {
         key = {
             listOf(
                 it.apiId, it.mediaId, it.itemType, it.season, it.episode,
-                it.title, it.poster, it.year, it.time, it.duration, it.finished, it.lastSeen,
+                it.title, it.poster, it.year, it.time, it.duration, it.lastSeen,
             )
         },
     )
@@ -363,7 +363,7 @@ class HistoryActivity : TushflixActivity() {
                 android.util.Log.e("TushflixHistory", "clearItemHistory failed id=$apiId", e)
                 removed.forEach {
                     DbHistoryEntry.create(
-                        it.apiId, it.title, it.poster, it.year, it.time, it.duration, it.finished, it.lastSeen,
+                        it.apiId, it.title, it.poster, it.year, it.time, it.duration, lastSeen = it.lastSeen,
                         mediaId = it.mediaId, itemType = it.itemType, season = it.season, episode = it.episode,
                     )
                 }
@@ -399,11 +399,7 @@ class HistoryActivity : TushflixActivity() {
             posterUrl = poster?.takeIf { it.isNotBlank() },
             title = splitTitle(title).first,
             meta = meta,
-            progress = when {
-                finished -> 100
-                total > 0 -> (watched * 100L / total).toInt().coerceIn(0, 100)
-                else -> 0
-            },
+            progress = if (total > 0) (watched * 100L / total).toInt().coerceIn(0, 100) else 0,
         )
     }
 
