@@ -1,4 +1,6 @@
 // Install prompt: the first click on the panel opens the text, every next one copies all of it.
+import { track } from "./analytics.js";
+
 const panel = document.querySelector(".prompt");
 const button = panel.querySelector(".copy");
 const label = button.querySelector("span");
@@ -16,12 +18,14 @@ panel.addEventListener("click", async (event) => {
     button.removeAttribute("aria-expanded");
     label.textContent = idle;
     confetti = loadConfetti();
+    track("show_prompt");
     return;
   }
   // A visitor who selects a part of the text keeps the selection; the button always copies.
   if (!event.target.closest(".copy") && !getSelection().isCollapsed) return;
   try {
     await navigator.clipboard.writeText(prompt.textContent);
+    track("copy_prompt");
     say(button.dataset.copied);
     celebrate();
     reset = setTimeout(() => say(idle), 2000);

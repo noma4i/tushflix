@@ -1,4 +1,4 @@
-import { track } from '../analytics.js';
+import { track } from '../../../analytics.js';
 import t from '../config/locales/ru.js';
 import { backButton, button, el, image, loadInto, toast } from './dom.js';
 

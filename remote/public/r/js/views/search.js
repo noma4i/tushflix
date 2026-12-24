@@ -1,4 +1,4 @@
-import { track } from '../analytics.js';
+import { track } from '../../../analytics.js';
 import t from '../config/locales/ru.js';
 import { backButton, el } from './dom.js';
 import { pagedGrid } from './grid.js';

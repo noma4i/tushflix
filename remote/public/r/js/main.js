@@ -1,4 +1,4 @@
-import { track } from './analytics.js';
+import { track } from '../../analytics.js';
 import t from './config/locales/ru.js';
 import { Link } from './link.js';
 import { createNav } from './nav.js';

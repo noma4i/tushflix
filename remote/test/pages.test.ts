@@ -70,6 +70,16 @@ describe("site pages", () => {
       if (id !== undefined) expect(linked, reference).toContain(` id="${id}"`);
     }
 
+    for (const link of page.match(/<a\s[^>]*href="https:\/\/github\.com\/[^>]*>/g) ?? []) {
+      const href = one(link, / href="([^"]*)"/g);
+      const kind = href.endsWith(".apk") ? "download_apk"
+        : href.endsWith("/releases/latest") ? "open_releases"
+        : href.endsWith("/issues") ? "report_problem"
+        : "open_github";
+      expect(one(link, / data-event="([^"]*)"/g), link).toBe(kind);
+      expect(["corner", "hero", "text", "footer"], link).toContain(one(link, / data-place="([^"]*)"/g));
+    }
+
     expect(headers).toContain(await hash(one(page, /<script>([\s\S]*?)<\/script>/g)));
   });
 });

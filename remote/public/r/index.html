@@ -6,6 +6,7 @@
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
     gtag('set', {page_location: location.origin + '/r/', page_referrer: ''});
+    if (navigator.webdriver) gtag('set', {traffic_type: 'internal'});
     gtag('js', new Date());
   </script>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-MSHBLMJC"></script>

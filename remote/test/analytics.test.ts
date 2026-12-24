@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-// @ts-expect-error the phone page is plain JavaScript
-import { track } from "../public/r/js/analytics.js";
+// @ts-expect-error the site is plain JavaScript
+import { track } from "../public/analytics.js";
 // @ts-expect-error text of the file, loaded by Vite
 import headers from "../public/_headers?raw";
 // @ts-expect-error text of the file, loaded by Vite
@@ -15,6 +15,12 @@ const sent: [string, object | undefined, unknown][] = [
   ["open_item", { from: "search", id: 7 }, { from: "search" }],
   ["search", { result: "empty" }, { result: "empty" }],
   ["play", { kind: "resume", result: "failed" }, { kind: "resume", result: "failed" }],
+  ["download_apk", { place: "hero" }, { place: "hero" }],
+  ["open_releases", { place: "text" }, { place: "text" }],
+  ["open_github", { place: "corner", href: "x" }, { place: "corner" }],
+  ["report_problem", { place: "footer" }, { place: "footer" }],
+  ["show_prompt", undefined, {}],
+  ["copy_prompt", undefined, {}],
 ];
 
 const refused: [string, object | undefined][] = [
@@ -22,6 +28,8 @@ const refused: [string, object | undefined][] = [
   ["search", undefined],
   ["play", { kind: "movie" }],
   ["unknown", {}],
+  ["download_apk", { place: "free text" }],
+  ["open_github", {}],
 ];
 
 async function hash(script: string) {
@@ -29,7 +37,7 @@ async function hash(script: string) {
   return `'sha256-${btoa(String.fromCharCode(...new Uint8Array(digest)))}'`;
 }
 
-describe("phone page analytics", () => {
+describe("analytics", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });

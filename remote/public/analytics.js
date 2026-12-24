@@ -1,5 +1,12 @@
-// Every event the phone page may send, with every value it may carry: no free text reaches Google.
+// Every event the site and the phone page may send, with every value it may carry: no free text reaches Google.
+const places = ['corner', 'hero', 'text', 'footer'];
 const events = {
+  download_apk: { place: places },
+  open_releases: { place: places },
+  open_github: { place: places },
+  report_problem: { place: places },
+  show_prompt: {},
+  copy_prompt: {},
   connect: {},
   select_tab: { tab: ['popular', 'fresh', 'hot', 'watching', 'history', 'bookmarks'] },
   open_folder: {},
